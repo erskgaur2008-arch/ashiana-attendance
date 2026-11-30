@@ -645,7 +645,7 @@
 })();
 
 
-/* Admin dashboard Phase 3: student overview, fee summary and useful shortcuts.
+/* Admin dashboard Phase 3: student overview and fee summary.
    Fee totals are returned by the admin-authorized fee-management Edge Function. */
 (() => {
   "use strict";
@@ -661,12 +661,6 @@
   const money = (paise) => new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 0
   }).format(Number(paise || 0) / 100);
-  const menuTarget = (pattern) => {
-    const menu = document.getElementById("admin-side-menu");
-    if (!menu) return null;
-    return [...menu.querySelectorAll("button,a,[role='button']")].find((node) =>
-      pattern.test((node.innerText || node.textContent || "").replace(/\s+/g, " ").trim()));
-  };
   const ensurePanel = (root) => {
     let panel = root.querySelector(":scope > .ashiana-phase3-panel");
     if (panel) return panel;
@@ -697,34 +691,6 @@
     feesCard.append(el("p", "ashiana-phase3-fee-note", "Collected amounts reflect ledger entries only. Pending payment submissions are not counted as collections."));
     overview.append(studentsCard, feesCard);
     panel.append(overview);
-
-    const actions = el("article", "ashiana-phase3-card ashiana-phase3-actions-card");
-    const actionsHead = el("div", "ashiana-phase3-card-head");
-    actionsHead.append(el("h4", "", "Quick Actions"), el("span", "ashiana-phase3-chip", "ADMIN"));
-    actions.append(actionsHead);
-    const actionGrid = el("div", "ashiana-phase3-action-grid");
-    const shortcuts = [
-      { label: "Open Students", detail: "Student records and admissions", icon: "◎", match: /student management|students/i },
-      { label: "Open Fees", detail: "Fee structures and payment review", icon: "₹", match: /fee management|fees/i },
-      { label: "Attendance Reports", detail: "Daily and monthly attendance", icon: "▤", match: /attendance.*report|report.*attendance/i },
-      { label: "Faculty Management", detail: "Staff records and assignments", icon: "♙", match: /faculty|staff management/i }
-    ];
-    shortcuts.forEach((item) => {
-      const button = el("button", "ashiana-phase3-action");
-      button.type = "button";
-      button.append(el("span", "ashiana-phase3-action-icon", item.icon));
-      const copy = el("span", "ashiana-phase3-action-copy");
-      copy.append(el("strong", "", item.label), el("small", "", item.detail));
-      button.append(copy, el("span", "ashiana-phase3-action-arrow", "›"));
-      button.addEventListener("click", () => {
-        const target = menuTarget(item.match);
-        if (target) target.click();
-        else document.querySelector('[aria-controls="admin-side-menu"],#admin-menu-toggle')?.click();
-      });
-      actionGrid.append(button);
-    });
-    actions.append(actionGrid);
-    panel.append(actions);
 
     const phase2 = root.querySelector(":scope > .ashiana-phase2-panel");
     if (phase2) phase2.insertAdjacentElement("afterend", panel);

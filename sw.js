@@ -1,11 +1,11 @@
-const CACHE_NAME = "ashiana-attendance-v63";
+const CACHE_NAME = "ashiana-attendance-v64";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./portal-passkey-lock.js",
   "./event-photo-gallery.js",
-  "./dark-mode.css?v=7",
-  "./dark-mode.js?v=4",
+  "./dark-mode.css?v=8",
+  "./dark-mode.js?v=5",
   "./role-permissions.js?v=1",
   "./staff-push-registration.js",
   "./manifest.webmanifest",
@@ -72,10 +72,10 @@ self.addEventListener("fetch", (event) => {
             const hasStaffPushRegistration = /<script\b[^>]*\bsrc=["'][^"']*staff-push-registration\.js(?:\?[^"']*)?["'][^>]*>/i.test(html);
             let withTheme = html;
             if (!hasThemeCss) {
-              withTheme = withTheme.replace(/<\/head>/i, '<link rel="stylesheet" href="./dark-mode.css?v=3"></head>');
+              withTheme = withTheme.replace(/<\/head>/i, '<link rel="stylesheet" href="./dark-mode.css?v=8"></head>');
             }
             if (!hasThemeJs) {
-              withTheme = withTheme.replace(/<\/body>/i, '<script src="./dark-mode.js?v=3" defer></script></body>');
+              withTheme = withTheme.replace(/<\/body>/i, '<script src="./dark-mode.js?v=5" defer></script></body>');
             }
             if (!hasRolePermissions) {
               withTheme = withTheme.replace(/<\/body>/i, '<script src="./role-permissions.js?v=1" defer></script></body>');
