@@ -3715,6 +3715,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         <button type="button" data-admin-page="student-portal" onclick="window.openAdminMenuPage('student-portal')" title="Student Portal Management"><i data-lucide="panels-top-left"></i><span>Student Portal</span></button>
         <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
         <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
+        <button type="button" id="admin-nav-transfer-certificate" data-admin-page="transfer-certificate" onclick="window.openAdminMenuPage('transfer-certificate')" title="Issue a Transfer Certificate"><i data-lucide="file-check-2"></i><span>Issue Certificate</span></button>
         <button type="button" id="admin-nav-student-attendance" data-admin-page="student-attendance" onclick="window.openAdminMenuPage('student-attendance')" title="View Students Attendance"><i data-lucide="clipboard-check"></i><span>View Students Attendance</span></button>
         <button type="button" data-admin-page="attendance-report" onclick="window.openAdminMenuPage('attendance-report')" title="Students Attendance Report"><i data-lucide="clipboard-list"></i><span>Attendance Report</span></button>
         <button type="button" data-admin-page="analytics" onclick="window.openAdminMenuPage('analytics')" title="Advanced Attendance Analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics 2.0</span></button>
@@ -4643,6 +4644,85 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           </div>
         </section>
         <p class="px-1 text-[11px] text-slate-500">Administrator access remains full and cannot be disabled here. Staff accounts cannot be granted student attendance access unless their staff role is Teacher.</p>
+      </div>
+
+      <div id="admin-tab-transfer-certificate" class="hidden space-y-4" style="display:none">
+        <section class="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm sm:p-5">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Issue a Transfer Certificate</h2>
+              <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Select a student to prefill available roster details, complete the remaining entries, then download the certificate using the supplied school form.</p>
+            </div>
+            <button type="button" onclick="window.loadAdminTransferCertificateStudents()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh students</button>
+          </div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <label class="text-[11px] font-bold text-slate-700">Find student
+              <select id="tc-student-select" onchange="window.selectAdminTransferCertificateStudent(this.value)" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-semibold text-slate-800"><option value="">Loading student records…</option></select>
+            </label>
+            <p id="tc-student-status" class="self-end rounded-xl bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">Open this page to load the student roster.</p>
+          </div>
+          <p class="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-[11px] leading-relaxed text-sky-900">Student name, admission number, parents’ names, category, date of birth, and last class are prefilled when available. Review each entry before generating the PDF. Signature spaces remain on the school form.</p>
+        </section>
+
+        <form id="admin-transfer-certificate-form" onsubmit="event.preventDefault()" class="space-y-4">
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">Certificate numbers</h3>
+            <div class="mt-3 grid gap-3 sm:grid-cols-3">
+              <label class="text-[11px] font-bold text-slate-700">Sr. No.<input id="tc-serial-no" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" autocomplete="off"></label>
+              <label class="text-[11px] font-bold text-slate-700">Admission No.<input id="tc-admission-no" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" autocomplete="off"></label>
+              <label class="text-[11px] font-bold text-slate-700">P.E.N. No.<input id="tc-pen-no" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" autocomplete="off"></label>
+            </div>
+          </section>
+
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">Student particulars</h3>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="text-[11px] font-bold text-slate-700">1. Pupil’s Name<input id="tc-pupil-name" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">2. Father / Guardian’s Name<input id="tc-father-name" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">3. Mother’s Name<input id="tc-mother-name" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">4. Nationality<input id="tc-nationality" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">5. Category<input id="tc-category" placeholder="SC / ST / OBC / GEN" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">6. First admission date and class<input id="tc-first-admission" placeholder="Date and class" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">7. Date of birth (figures)<input id="tc-dob-figures" placeholder="DD/MM/YYYY" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Date of birth (in words)<input id="tc-dob-words" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">8. Last class studied (figures)<input id="tc-last-class-figures" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Last class studied (in words)<input id="tc-last-class-words" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">9. Last school / board examination and result<input id="tc-last-exam-result" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">10. Failed in the same class (if any)<input id="tc-failed-class" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+            </div>
+          </section>
+
+          <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">Academic record and dues</h3>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="text-[11px] font-bold text-slate-700">11. Subject studied 1<input id="tc-subject-1" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Subject studied 2<input id="tc-subject-2" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Subject studied 3<input id="tc-subject-3" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Subject studied 4<input id="tc-subject-4" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Subject studied 5<input id="tc-subject-5" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Subject studied 6<input id="tc-subject-6" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Subject studied 7<input id="tc-subject-7" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Subject studied 8<input id="tc-subject-8" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700 sm:col-span-2">Any other subjects<input id="tc-other-subjects" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">12. Qualified for promotion?<select id="tc-promotion-qualified" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">Select</option><option>Yes</option><option>No</option></select></label>
+              <label class="text-[11px] font-bold text-slate-700">Promoted class (figures)<input id="tc-promotion-class-figures" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Promoted class (in words)<input id="tc-promotion-class-words" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">13. Dues paid through (month / year)<input id="tc-dues-through" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700 sm:col-span-2">14. Fee concession and nature<input id="tc-fee-concession" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">15. Total working days<input id="tc-working-days" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">16. Working days present<input id="tc-days-present" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700 sm:col-span-2">17. General conduct<input id="tc-general-conduct" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">18. Date of issue<input id="tc-issue-date" type="date" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700 sm:col-span-2">19. Reason for leaving the school<textarea id="tc-leaving-reason" required rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea></label>
+            </div>
+          </section>
+
+          <section class="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+            <p class="text-[11px] leading-relaxed text-emerald-900">The downloaded PDF keeps the original Transfer Certificate layout. Class teacher, checked-by, and Principal signature spaces remain on the form.</p>
+            <button type="button" id="tc-generate-button" onclick="window.generateAdminTransferCertificate()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-900"><i data-lucide="file-down" class="h-4 w-4"></i>Generate Transfer Certificate PDF</button>
+          </section>
+          <p id="tc-generation-status" class="hidden rounded-xl p-3 text-xs" role="status" aria-live="polite"></p>
+        </form>
       </div>
 
     </div>
@@ -12073,7 +12153,7 @@ window.addEventListener('load',async function(){
     }
 
     function switchAdminTab(tab) {
-      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks'];
+      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate'];
       if (!allowedTabs.includes(tab)) return;
       if (tab === "attendance-rules") loadStaffAttendanceRules();
 
@@ -12099,7 +12179,7 @@ window.addEventListener('load',async function(){
       });
 
       // Keep the selected quick-action visibly active.
-      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks"].forEach(t => {
+      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks","transfer-certificate"].forEach(t => {
         const quickBtn = document.getElementById(`admin-nav-${t}`);
         if (quickBtn) {
           quickBtn.style.borderColor = t === tab ? "#0A7E46" : "";
@@ -12146,6 +12226,9 @@ window.addEventListener('load',async function(){
         }
         if (tab === 'tasks' && currentAuthUser?.type === 'ADMIN') {
           void window.loadAdminTeacherTasks?.();
+        }
+        if (tab === 'transfer-certificate' && currentAuthUser?.type === 'ADMIN') {
+          void window.loadAdminTransferCertificateStudents?.();
         }
         if (tab === 'permissions' && currentAuthUser?.type === 'ADMIN') {
           void window.AshianaRolePermissions?.loadAdminPanel(supabaseClient,currentAuthUser);
@@ -17709,10 +17792,130 @@ body.admin-utility-page-open{overflow:hidden!important}
 </style>
 <script id="admin-utility-pages-controller">
 (function(){
+  let transferCertificateStudents=[];
+  const tcEscape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  function setTransferCertificateStatus(message,isError=false){
+    const status=document.getElementById('tc-generation-status');if(!status)return;
+    status.textContent=String(message||'');
+    status.className='rounded-xl border p-3 text-xs '+(isError?'border-rose-200 bg-rose-50 text-rose-800':'border-emerald-200 bg-emerald-50 text-emerald-800');
+  }
+  function certificateDateToDisplay(value){
+    const match=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match?match[3]+'/'+match[2]+'/'+match[1]:String(value||'');
+  }
+  function loadTransferCertificateTemplate(){
+    if(typeof window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE==='string')return Promise.resolve(window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE);
+    return new Promise((resolve,reject)=>{
+      const script=document.createElement('script');script.src=new URL('./assets/transfer-certificate-template.js',location.href).href;script.async=true;
+      script.onload=()=>typeof window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE==='string'?resolve(window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE):reject(new Error('The supplied school Transfer Certificate form could not be loaded.'));
+      script.onerror=()=>reject(new Error('The supplied school Transfer Certificate form could not be loaded.'));
+      document.head.appendChild(script);
+    });
+  }
+  window.loadAdminTransferCertificateStudents=async function(){
+    const select=document.getElementById('tc-student-select'),status=document.getElementById('tc-student-status');
+    if(!select)return;
+    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient){if(status)status.textContent='Administrator sign-in is required to load student records.';return;}
+    const issueDate=document.getElementById('tc-issue-date');
+    if(issueDate&&!issueDate.value){const today=new Date();issueDate.value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');}
+    const previous=select.value;select.disabled=true;select.innerHTML='<option value="">Loading student records…</option>';
+    if(status)status.textContent='Loading the student roster…';
+    try{
+      const rows=[];
+      for(let from=0;from<5000;from+=1000){
+        const {data,error}=await supabaseClient.from('student_roster')
+          .select('id,admission_number,enroll_no,student_name,class_name,section,gender,category,status,dob,mother_name,father_name')
+          .eq('school_code',APS_STUDENT_SCHOOL).order('student_name',{ascending:true}).range(from,from+999);
+        if(error)throw error;
+        rows.push(...(data||[]));
+        if(!data||data.length<1000)break;
+      }
+      transferCertificateStudents=rows;
+      select.innerHTML='<option value="">Choose a student…</option>'+rows.map(student=>{
+        const admission=student.admission_number||student.enroll_no||'No admission number';
+        return '<option value="'+tcEscape(student.id)+'">'+tcEscape(student.student_name)+' · '+tcEscape(admission)+' · Class '+tcEscape(student.class_name||'—')+'-'+tcEscape(student.section||'—')+' · '+tcEscape(student.status||'')+'</option>';
+      }).join('');
+      select.disabled=!rows.length;
+      if(rows.some(student=>String(student.id)===String(previous)))select.value=previous;
+      if(select.value)window.selectAdminTransferCertificateStudent(select.value);
+      if(status)status.textContent=rows.length?rows.length+' student record(s) loaded.':'No student records were found.';
+    }catch(error){
+      select.disabled=false;select.innerHTML='<option value="">Could not load student records</option>';
+      if(status)status.textContent='Roster unavailable: '+(error?.message||error);
+    }
+  };
+  window.selectAdminTransferCertificateStudent=function(id){
+    const student=transferCertificateStudents.find(row=>String(row.id)===String(id));
+    if(!student)return;
+    const values={
+      'tc-admission-no':student.admission_number||student.enroll_no||'',
+      'tc-pupil-name':student.student_name||'',
+      'tc-father-name':student.father_name||'',
+      'tc-mother-name':student.mother_name||'',
+      'tc-category':student.category||'',
+      'tc-dob-figures':certificateDateToDisplay(student.dob),
+      'tc-last-class-figures':student.class_name||''
+    };
+    Object.entries(values).forEach(([fieldId,value])=>{const field=document.getElementById(fieldId);if(field)field.value=value;});
+    const status=document.getElementById('tc-generation-status');if(status)status.classList.add('hidden');
+  };
+  window.generateAdminTransferCertificate=async function(){
+    if(currentAuthUser?.type!=='ADMIN')return showToast('Administrator access is required to issue a certificate.','error');
+    const form=document.getElementById('admin-transfer-certificate-form'),select=document.getElementById('tc-student-select'),button=document.getElementById('tc-generate-button');
+    if(!form||!select?.value){setTransferCertificateStatus('Choose a student from the roster before generating a certificate.',true);return;}
+    if(!form.reportValidity())return;
+    const buttonText=button?.textContent||'Generate Transfer Certificate PDF';
+    if(button){button.disabled=true;button.textContent='Preparing PDF…';}
+    setTransferCertificateStatus('Preparing the Transfer Certificate PDF…');
+    try{
+      if(typeof ensureIdCardExportLibraries==='function')await ensureIdCardExportLibraries();
+      else if(!window.jspdf?.jsPDF)throw new Error('The PDF generator could not be loaded. Check your internet connection and try again.');
+      const PDF=window.jspdf?.jsPDF;if(!PDF)throw new Error('PDF generator is unavailable. Reload the app and try again.');
+      const imageData=await loadTransferCertificateTemplate();
+      const pdf=new PDF({orientation:'portrait',unit:'pt',format:[612,1008],compress:true});
+      pdf.addImage(imageData,'JPEG',0,0,612,1008,undefined,'FAST');
+      pdf.setTextColor(18,18,18);pdf.setFont('helvetica','normal');
+      const x=p=>p*612/1110,y=p=>p*1008/1829;
+      const draw=(id,left,baseline,width,maxSize=9)=>{
+        const field=document.getElementById(id),rawValue=id==='tc-issue-date'?certificateDateToDisplay(field?.value):field?.value,value=String(rawValue||'').replace(/\s+/g,' ').trim();
+        if(!value)return;
+        let size=maxSize;pdf.setFontSize(size);
+        while(size>6&&pdf.getTextWidth(value)>x(width)){size-=0.25;pdf.setFontSize(size);}
+        if(pdf.getTextWidth(value)>x(width))throw new Error((field?.labels?.[0]?.textContent||'A certificate entry')+' is too long for the printed line. Shorten it and try again.');
+        pdf.text(value,x(left),y(baseline));
+      };
+      const rows=[
+        ['tc-serial-no',165,458,272],['tc-admission-no',600,458,394],['tc-pen-no',890,413,105],
+        ['tc-pupil-name',270,509,725],['tc-father-name',340,553,655],['tc-mother-name',318,596,321],['tc-nationality',733,596,261],
+        ['tc-category',397,639,597],['tc-first-admission',484,682,510],['tc-dob-figures',656,724,338],
+        ['tc-dob-words',239,769,755],['tc-last-class-figures',726,810,188],['tc-last-class-words',917,810,77],
+        ['tc-last-exam-result',697,854,297],['tc-failed-class',580,898,414],
+        ['tc-subject-1',293,942,151],['tc-subject-2',492,942,143],['tc-subject-3',664,942,165],['tc-subject-4',866,942,128],
+        ['tc-subject-5',252,986,155],['tc-subject-6',425,986,233],['tc-subject-7',683,986,223],['tc-subject-8',920,986,74],
+        ['tc-other-subjects',239,1028,755],['tc-promotion-qualified',611,1072,383],['tc-promotion-class-figures',379,1114,168],
+        ['tc-promotion-class-words',607,1114,387],['tc-dues-through',602,1158,392],['tc-fee-concession',692,1202,302],
+        ['tc-working-days',376,1244,618],['tc-days-present',552,1287,442],['tc-general-conduct',294,1330,700],
+        ['tc-issue-date',487,1375,507],['tc-leaving-reason',463,1417,531]
+      ];
+      rows.forEach(([id,left,baseline,width])=>draw(id,left,baseline,width,9));
+      pdf.setProperties({title:'Ashiana Public School Transfer Certificate',subject:'Transfer Certificate'});
+      const clean=value=>String(value||'').normalize('NFKD').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'Student';
+      const admission=document.getElementById('tc-admission-no')?.value||'';
+      const name=document.getElementById('tc-pupil-name')?.value||'';
+      pdf.save('Transfer-Certificate-'+clean(admission)+'-'+clean(name)+'.pdf');
+      setTransferCertificateStatus('Transfer Certificate PDF generated. Review the details and collect the required signatures.');
+    }catch(error){
+      console.error('Transfer Certificate generation failed:',error);
+      setTransferCertificateStatus(error?.message||'Could not generate the Transfer Certificate PDF.',true);
+    }finally{
+      if(button){button.disabled=false;button.innerHTML='<i data-lucide="file-down" class="h-4 w-4"></i>'+tcEscape(buttonText);if(window.lucide)window.lucide.createIcons();}
+    }
+  };
   const pages={
     'student-portal':{title:'Student Portal',tab:'student-portal'},
     'report-cards':{title:'Report Cards',tab:'report-cards'},
     'students':{title:'Students',tab:'students'},
+    'transfer-certificate':{title:'Issue Certificate',tab:'transfer-certificate'},
     'student-attendance':{title:'View Students Attendance',modalId:'admin-student-attendance-records-modal',open:()=>window.openAdminStudentAttendanceRecordsModal(),close:()=>window.closeAdminStudentAttendanceRecordsModal()},
     'attendance-report':{title:'Attendance Report',modalId:'admin-student-attendance-report-modal',open:()=>window.openAdminStudentAttendanceReport(),close:()=>window.closeAdminStudentAttendanceReport()},
     'analytics':{title:'Analytics 2.0',modalId:'admin-attendance-analytics-modal',open:()=>window.openAdminAttendanceAnalytics(),close:()=>window.closeAdminAttendanceAnalytics()},
