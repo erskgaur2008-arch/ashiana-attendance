@@ -1786,7 +1786,7 @@ html[data-ashiana-theme="dark"] .ashiana-phase2-search { color: #e2f7ec; backgro
 html[data-ashiana-theme="dark"] .ashiana-phase2-status.is-leave { color: #ddd6fe; background: #4c1d95; }
 
 
-/* Admin dashboard Phase 3: student overview, fee summary and shortcuts. */
+/* Admin dashboard Phase 3: student overview and fee summary. */
 #admin-portal-view > .ashiana-phase3-panel {
   display: flex; flex-direction: column; gap: 14px; width: 100%; min-width: 0;
   color: #173f32;
@@ -1832,40 +1832,20 @@ html[data-ashiana-theme="dark"] .ashiana-phase2-status.is-leave { color: #ddd6fe
 .ashiana-phase3-class-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#34d399,#047857); }
 .ashiana-phase3-class-count { color: #315a49; font-size: 10px; text-align: right; }
 .ashiana-phase3-fee-note { margin: 8px 0 0; color: #7b8e85; font-size: 10px; line-height: 1.45; }
-.ashiana-phase3-actions-card { padding: 15px 17px; }
-.ashiana-phase3-action-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-top: 12px; }
-.ashiana-phase3-action {
-  display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 56px;
-  padding: 10px; border: 1px solid #e0eee7; border-radius: 12px;
-  color: #174737; background: linear-gradient(145deg,#fff,#f6fbf8);
-  text-align: left; cursor: pointer;
-}
-.ashiana-phase3-action-icon { display: grid; place-items: center; flex: 0 0 31px; width: 31px; height: 31px; border-radius: 9px; color: #047857; background: #e8f7ef; font-size: 16px; font-weight: 800; }
-.ashiana-phase3-action-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
-.ashiana-phase3-action-copy strong { color: #174737; font-size: 10px; line-height: 1.2; }
-.ashiana-phase3-action-copy small { color: #7c9086; font-size: 9px; line-height: 1.2; }
-.ashiana-phase3-action-arrow { margin-left: auto; color: #8aa397; font-size: 18px; }
 .ashiana-phase3-empty { padding: 10px 0; color: #87968f; font-size: 11px; }
 html[data-ashiana-theme="dark"] .ashiana-phase3-card { color: #dcece5; background: #122d25; border-color: #315446; }
 html[data-ashiana-theme="dark"] .ashiana-phase3-header h3,
 html[data-ashiana-theme="dark"] .ashiana-phase3-card h4,
-html[data-ashiana-theme="dark"] .ashiana-phase3-metric strong,
-html[data-ashiana-theme="dark"] .ashiana-phase3-action-copy strong { color: #d7f5e7; }
+html[data-ashiana-theme="dark"] .ashiana-phase3-metric strong { color: #d7f5e7; }
 html[data-ashiana-theme="dark"] .ashiana-phase3-header p,
 html[data-ashiana-theme="dark"] .ashiana-phase3-metric span,
-html[data-ashiana-theme="dark"] .ashiana-phase3-fee-note,
-html[data-ashiana-theme="dark"] .ashiana-phase3-action-copy small { color: #a9c1b6; }
+html[data-ashiana-theme="dark"] .ashiana-phase3-fee-note { color: #a9c1b6; }
 html[data-ashiana-theme="dark"] .ashiana-phase3-metric { background: #1b3c30; }
 html[data-ashiana-theme="dark"] .ashiana-phase3-class-name,
 html[data-ashiana-theme="dark"] .ashiana-phase3-class-count,
 html[data-ashiana-theme="dark"] .ashiana-phase3-subheading { color: #b9d5c8; }
 html[data-ashiana-theme="dark"] .ashiana-phase3-class-track { background: #294b3e; }
-html[data-ashiana-theme="dark"] .ashiana-phase3-action { color: #d7f5e7; background: #18372d; border-color: #315446; }
-html[data-ashiana-theme="dark"] .ashiana-phase3-action-icon { color: #a7f3d0; background: #24523f; }
 html[data-ashiana-theme="dark"] .ashiana-phase3-year { color: #c3d8cd; background: #244538; }
-@media (max-width: 900px) {
-  .ashiana-phase3-action-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
 @media (max-width: 700px) {
   #admin-portal-view > .ashiana-phase3-panel { gap: 10px; }
   .ashiana-phase3-header h3 { font-size: 17px; }
@@ -1874,12 +1854,6 @@ html[data-ashiana-theme="dark"] .ashiana-phase3-year { color: #c3d8cd; backgroun
   .ashiana-phase3-student-kpis,.ashiana-phase3-fee-kpis { gap: 7px; }
   .ashiana-phase3-metric { padding: 9px; }
   .ashiana-phase3-metric strong { font-size: 17px; }
-  .ashiana-phase3-actions-card { padding: 13px; }
-  .ashiana-phase3-action-grid { gap: 7px; }
-  .ashiana-phase3-action { min-height: 54px; padding: 8px; gap: 7px; }
-  .ashiana-phase3-action-icon { flex-basis: 27px; width: 27px; height: 27px; }
-  .ashiana-phase3-action-copy strong { font-size: 9px; }
-  .ashiana-phase3-action-copy small { font-size: 8px; }
 }
 
 
@@ -1938,14 +1912,10 @@ html[data-ashiana-theme="dark"] .ashiana-phase3-chip {
   color: #a7f3d0;
   background: #174b37;
 }
-html[data-ashiana-theme="dark"] .ashiana-phase3-action-arrow {
-  color: #a7c7b8;
-}
 html[data-ashiana-theme="dark"] .ashiana-phase2-refresh:focus-visible,
 html[data-ashiana-theme="dark"] .ashiana-phase2-open-roster:focus-visible,
 html[data-ashiana-theme="dark"] .ashiana-phase2-range button:focus-visible,
-html[data-ashiana-theme="dark"] .ashiana-phase3-refresh:focus-visible,
-html[data-ashiana-theme="dark"] .ashiana-phase3-action:focus-visible {
+html[data-ashiana-theme="dark"] .ashiana-phase3-refresh:focus-visible {
   outline-color: #6ee7b7;
 }
 @media (max-width: 480px) {
@@ -1980,16 +1950,6 @@ html[data-ashiana-theme="dark"] .ashiana-phase3-action:focus-visible {
   .ashiana-phase3-class-name,
   .ashiana-phase3-class-count {
     font-size: 9px;
-  }
-  .ashiana-phase3-action-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ashiana-phase3-action {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .ashiana-phase3-action-copy small {
-    overflow-wrap: anywhere;
   }
 }
 @media (prefers-reduced-motion: reduce) {
