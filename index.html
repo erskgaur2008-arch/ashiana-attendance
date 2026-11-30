@@ -17922,7 +17922,31 @@ body.admin-utility-page-open{overflow:hidden!important}
   white-space:nowrap!important;
 }
 #admin-side-menu .ashiana-admin-menu-signout-inline svg{width:19px!important;height:19px!important;flex:0 0 19px!important}
+
+/* Keep the six dashboard summary cards compact while preserving their labels. */
+#admin-portal-view > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div{
+  min-height:94px!important;
+  padding:10px 12px!important;
+  border-radius:16px!important;
+}
+#admin-portal-view > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:first-child{
+  line-height:1.2!important;
+}
+#admin-portal-view > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:nth-child(2){
+  display:block!important;
+  font-size:24px!important;
+  line-height:1.1!important;
+}
+#admin-portal-view > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:last-child{
+  margin-top:2px!important;
+  line-height:1.2!important;
+}
 @media(max-width:640px){
+  #admin-portal-view > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div{
+    min-height:86px!important;
+    padding:9px 10px!important;
+  }
+  #admin-portal-view > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:nth-child(2){font-size:22px!important}
   #admin-side-menu.admin-side-menu{width:min(92vw,420px)!important}
   #admin-side-menu .admin-side-menu-header{min-height:128px!important;padding:16px 18px 14px!important}
   #admin-side-menu .admin-side-menu-close{right:12px!important;width:42px!important;height:42px!important}
