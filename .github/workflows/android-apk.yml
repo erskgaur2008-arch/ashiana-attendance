@@ -16,6 +16,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'assets/vendor/**'
+      - 'assets/transfer-certificate-template.js'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -66,6 +67,7 @@ jobs:
           cp sw.js mobile/www/
           cp "logo 2.png" mobile/www/
           cp -R assets/vendor/. mobile/www/assets/vendor
+          cp assets/transfer-certificate-template.js mobile/www/assets/
           python3 - <<'PY'
           import os
           from pathlib import Path
@@ -91,6 +93,7 @@ jobs:
           path.write_text(html)
           PY
           test -s mobile/www/assets/vendor/supabase.js
+          test -s mobile/www/assets/transfer-certificate-template.js
           test -s mobile/www/event-photo-gallery.js
       - name: Install dependencies
         shell: bash
