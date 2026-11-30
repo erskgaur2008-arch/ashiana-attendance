@@ -3656,27 +3656,27 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 </div><nav class="admin-side-menu-items" aria-label="Admin menu">
 <div class="admin-quick-actions">
 
-        <button type="button" onclick="window.switchAdminTab('student-portal')" title="Student Portal Management"><i data-lucide="panels-top-left"></i><span>Student Portal</span></button>
-        <button type="button" id="admin-nav-report-cards" onclick="window.switchAdminTab('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
-        <button type="button" onclick="window.switchAdminTab('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
-        <button type="button" id="admin-nav-student-attendance" onclick="window.openAdminStudentAttendanceRecordsModal()" title="View Students Attendance"><i data-lucide="clipboard-check"></i><span>View Students Attendance</span></button>
-        <button type="button" onclick="openAdminStudentAttendanceReport()" title="Students Attendance Report"><i data-lucide="clipboard-list"></i><span>Attendance Report</span></button>
-        <button type="button" onclick="window.openAdminAttendanceAnalytics()" title="Advanced Attendance Analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics 2.0</span></button>
-        <button type="button" onclick="window.switchAdminTab('directory')"><i data-lucide="users"></i><span>Faculty</span></button>
-        <button type="button" id="admin-nav-tasks" onclick="window.switchAdminTab('tasks')" title="Assign staff tasks and track progress"><i data-lucide="list-checks"></i><span>Staff Tasks</span></button>
-        <button type="button" id="admin-nav-permissions" onclick="window.switchAdminTab('permissions')" title="Assign portal modules by role"><i data-lucide="shield-check"></i><span>Role Permissions</span></button>
-        <button type="button" id="admin-live-location-launch" onclick="openStaffLiveLocationAdmin()" title="View live staff locations"><i data-lucide="map-pin"></i><span>Live Staff Location</span></button>
-        <button type="button" onclick="openStaffAdminCommunication()" title="Staff ↔ Administration Communication"><i data-lucide="messages-square"></i><span>Communication</span></button>
-        <button type="button" onclick="window.openParentSchoolMessages()" title="Messages from parents and guardians"><i data-lucide="message-square-text"></i><span>Parent Messages</span></button>
-        <button type="button" id="admin-nav-fees" onclick="openFeesAdminConsole()" title="Review fee payments and Principal confirmations"><i data-lucide="wallet"></i><span>Fees Management</span></button>
-        <button type="button" onclick="window.switchAdminTab('live')"><i data-lucide="radio"></i><span>Live Attendance</span></button>
-        <button type="button" onclick="window.switchAdminTab('qr')"><i data-lucide="qr-code"></i><span>Daily QR</span></button>
-        <button type="button" id="admin-nav-reports" onclick="window.switchAdminTab('reports')"><i data-lucide="file-spreadsheet"></i><span>Report</span></button>
-        <button type="button" id="admin-nav-working-days" onclick="openMonthlyWorkingDaysCalendar()" title="Mark working days, weekly offs, and school holidays for a month"><i data-lucide="calendar-days"></i><span>Monthly Working Days</span></button>
-        <button type="button" id="admin-nav-push-monitor" onclick="window.openAdminPushMonitor()" title="Monitor student push registrations"><i data-lucide="bell-ring"></i><span>Push Monitor</span></button>
-        <button type="button" id="admin-nav-attendance-rules" onclick="window.switchAdminTab('attendance-rules')" title="Manage staff attendance calculation rules"><i data-lucide="sliders-horizontal"></i><span>Attendance Rules</span></button>
-        <button type="button" id="admin-nav-leave" onclick="window.switchAdminTab('leave')" title="Faculty Leave Applications"><i data-lucide="calendar-check"></i><span>Leaves</span></button>
-        <button type="button" id="admin-nav-corrections" onclick="window.switchAdminTab('corrections')" title="Manual Attendance Corrections"><i data-lucide="file-pen"></i><span>Corrections</span></button>
+        <button type="button" data-admin-page="student-portal" onclick="window.openAdminMenuPage('student-portal')" title="Student Portal Management"><i data-lucide="panels-top-left"></i><span>Student Portal</span></button>
+        <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
+        <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
+        <button type="button" id="admin-nav-student-attendance" data-admin-page="student-attendance" onclick="window.openAdminMenuPage('student-attendance')" title="View Students Attendance"><i data-lucide="clipboard-check"></i><span>View Students Attendance</span></button>
+        <button type="button" data-admin-page="attendance-report" onclick="window.openAdminMenuPage('attendance-report')" title="Students Attendance Report"><i data-lucide="clipboard-list"></i><span>Attendance Report</span></button>
+        <button type="button" data-admin-page="analytics" onclick="window.openAdminMenuPage('analytics')" title="Advanced Attendance Analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics 2.0</span></button>
+        <button type="button" data-admin-page="faculty" onclick="window.openAdminMenuPage('faculty')"><i data-lucide="users"></i><span>Faculty</span></button>
+        <button type="button" id="admin-nav-tasks" data-admin-page="staff-tasks" onclick="window.openAdminMenuPage('staff-tasks')" title="Assign staff tasks and track progress"><i data-lucide="list-checks"></i><span>Staff Tasks</span></button>
+        <button type="button" id="admin-nav-permissions" data-admin-page="role-permissions" onclick="window.openAdminMenuPage('role-permissions')" title="Assign portal modules by role"><i data-lucide="shield-check"></i><span>Role Permissions</span></button>
+        <button type="button" id="admin-live-location-launch" data-admin-page="live-location" onclick="window.openAdminMenuPage('live-location')" title="View live staff locations"><i data-lucide="map-pin"></i><span>Live Staff Location</span></button>
+        <button type="button" data-admin-page="communication" onclick="window.openAdminMenuPage('communication')" title="Staff ↔ Administration Communication"><i data-lucide="messages-square"></i><span>Communication</span></button>
+        <button type="button" data-admin-page="parent-messages" onclick="window.openAdminMenuPage('parent-messages')" title="Messages from parents and guardians"><i data-lucide="message-square-text"></i><span>Parent Messages</span></button>
+        <button type="button" id="admin-nav-fees" data-admin-page="fees-management" onclick="window.openAdminMenuPage('fees-management')" title="Review fee payments and Principal confirmations"><i data-lucide="wallet"></i><span>Fees Management</span></button>
+        <button type="button" data-admin-page="live-attendance" onclick="window.openAdminMenuPage('live-attendance')"><i data-lucide="radio"></i><span>Live Attendance</span></button>
+        <button type="button" data-admin-page="daily-qr" onclick="window.openAdminMenuPage('daily-qr')"><i data-lucide="qr-code"></i><span>Daily QR</span></button>
+        <button type="button" id="admin-nav-reports" data-admin-page="report" onclick="window.openAdminMenuPage('report')"><i data-lucide="file-spreadsheet"></i><span>Report</span></button>
+        <button type="button" id="admin-nav-working-days" data-admin-page="working-days" onclick="window.openAdminMenuPage('working-days')" title="Mark working days, weekly offs, and school holidays for a month"><i data-lucide="calendar-days"></i><span>Monthly Working Days</span></button>
+        <button type="button" id="admin-nav-push-monitor" data-admin-page="push-monitor" onclick="window.openAdminMenuPage('push-monitor')" title="Monitor student push registrations"><i data-lucide="bell-ring"></i><span>Push Monitor</span></button>
+        <button type="button" id="admin-nav-attendance-rules" data-admin-page="attendance-rules" onclick="window.openAdminMenuPage('attendance-rules')" title="Manage staff attendance calculation rules"><i data-lucide="sliders-horizontal"></i><span>Attendance Rules</span></button>
+        <button type="button" id="admin-nav-leave" data-admin-page="leaves" onclick="window.openAdminMenuPage('leaves')" title="Faculty Leave Applications"><i data-lucide="calendar-check"></i><span>Leaves</span></button>
+        <button type="button" id="admin-nav-corrections" data-admin-page="corrections" onclick="window.openAdminMenuPage('corrections')" title="Manual Attendance Corrections"><i data-lucide="file-pen"></i><span>Corrections</span></button>
       </div>
 </nav>
 <div class="admin-side-menu-footer">
@@ -3763,7 +3763,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 
       <!-- TAB 2: DAILY QR CODE STATION -->
       <div id="admin-tab-qr" class="hidden space-y-3">
-        <div class="max-w-4xl mx-auto flex items-center justify-between gap-3 px-1">
+        <div class="admin-utility-page-header max-w-4xl mx-auto flex items-center justify-between gap-3 px-1">
           <div>
             <h2 class="text-lg font-black text-slate-800">Daily Attendance QR</h2>
           </div>
@@ -9797,11 +9797,12 @@ async function assignClassTeacher(){const cls=document.getElementById('assign-cl
     async function deleteAssignment(id,type){if(!confirm('Delete this assignment?'))return;const table=type==='Class Teacher'?'student_class_assignments':'student_subject_assignments';try{const {error}=await supabaseClient.from(table).delete().eq('id',id).eq('school_code',APS_STUDENT_SCHOOL);if(error)throw error;showToast('Assignment deleted.','success');await loadAdminAssignments();}catch(e){showToast('Delete failed: '+(e.message||e),'error');}}
     async function openAdminStudentAttendanceReport(){
   const m=document.getElementById("admin-student-attendance-report-modal"),d=document.getElementById("admin-student-report-date");
+  if(!m||!window.showAdminUtilityPage?.('attendance-report',m))return;
   if(d&&!d.value)d.value=studentDateToday();
-  m?.classList.remove("hidden");document.body.classList.add("overflow-hidden");
+  m.classList.remove("hidden");document.body.classList.add("overflow-hidden");
   loadAdminStudentAttendanceReport();
 }
-function closeAdminStudentAttendanceReport(){document.getElementById("admin-student-attendance-report-modal")?.classList.add("hidden");document.body.classList.remove("overflow-hidden");}
+function closeAdminStudentAttendanceReport(){const m=document.getElementById("admin-student-attendance-report-modal");m?.classList.add("hidden");window.hideAdminUtilityPage?.('attendance-report',m);document.body.classList.remove("overflow-hidden");}
 function adminAttendanceBucket(v,type){
   const x=String(v||"").trim().toUpperCase();
   if(type==="gender"){if(["M","MALE","BOY","BOYS"].includes(x))return"M";if(["F","FEMALE","GIRL","GIRLS"].includes(x))return"F";if(["TG","TRANSGENDER","T"].includes(x))return"TG";return null;}
@@ -11709,6 +11710,7 @@ window.addEventListener('load',async function(){
     function closeAdminDailyQRPage() {
       const qrTab = document.getElementById("admin-tab-qr");
       if (qrTab) qrTab.classList.remove("admin-qr-page-active");
+      window.hideAdminUtilityPage?.('daily-qr',qrTab);
       switchAdminTab("live");
       const adminView = document.getElementById("admin-portal-view");
       if (adminView) adminView.scrollIntoView({ behavior: "auto", block: "start" });
@@ -15521,7 +15523,7 @@ function addMessage(text,type){
       showToast("Staff communication is disabled for your role.","error");
       return;
     }
-    const m=commModal(); if(!m)return; m.classList.add('open');
+    const m=commModal(); if(!m)return; m.classList.add('open');window.showAdminUtilityPage?.('communication',m);
     const card=m.querySelector('.staff-comm-card');
     card?.classList.remove('composer-open','thread-open');
     document.getElementById('staff-comm-compose-form')?.classList.add('hidden');
@@ -15530,7 +15532,7 @@ function addMessage(text,type){
     await loadStaffComm();
   };
   window.closeStaffAdminCommunication=function(){
-    commModal()?.classList.remove('open'); commModal()?.querySelector('.staff-comm-card')?.classList.remove('thread-open'); staffCommCurrentThread=null;
+    const modal=commModal();modal?.classList.remove('open');modal?.querySelector('.staff-comm-card')?.classList.remove('thread-open');window.hideAdminUtilityPage?.('communication',modal);staffCommCurrentThread=null;
     if(window.__ashianaStaffCommChannel){try{supabaseClient.removeChannel(window.__ashianaStaffCommChannel);}catch(_){} window.__ashianaStaffCommChannel=null;}
   };
   async function loadStaffComm(){
@@ -16489,13 +16491,16 @@ function addMessage(text,type){
     if(!isAdmin()){alert("Only an authorized Admin can manage monthly working days.");return;}
     const modal=document.getElementById("monthly-working-days-modal");
     modal.classList.remove("hidden");modal.classList.add("flex");
+    if(!window.showAdminUtilityPage?.('working-days',modal))return;
     const picker=document.getElementById("monthly-working-days-month");
     if(!picker.value)picker.value=currentMonthKey();
     await window.loadMonthlyWorkingDaysCalendar(false);
   };
   window.closeMonthlyWorkingDaysCalendar=function(){
-    document.getElementById("monthly-working-days-modal")?.classList.add("hidden");
-    document.getElementById("monthly-working-days-modal")?.classList.remove("flex");
+    const modal=document.getElementById("monthly-working-days-modal");
+    modal?.classList.add("hidden");
+    modal?.classList.remove("flex");
+    window.hideAdminUtilityPage?.('working-days',modal);
   };
   window.loadMonthlyWorkingDaysCalendar=async function(askOnDirty){
     if(!isAdmin())return;
@@ -16847,7 +16852,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     }catch(_){}
     return (error&&error.message)||fallback;
   }
-  window.closeFeesAdminConsole=function(){$("fees-admin-console")?.classList.add("hidden");$("fees-admin-console")?.classList.remove("flex");setPrincipalMode(false);};
+  window.closeFeesAdminConsole=function(){const panel=$("fees-admin-console");panel?.classList.add("hidden");panel?.classList.remove("flex");window.hideAdminUtilityPage?.('fees-management',panel);setPrincipalMode(false);};
   window.openPrincipalFeesConsole=async function(){
     const panel=$("fees-admin-console");
     try{
@@ -16902,6 +16907,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       // Open the panel before loading remote data so the user gets immediate feedback.
       panel.classList.remove("hidden");
       panel.classList.add("flex");
+      window.showAdminUtilityPage?.('fees-management',panel);
       setPrincipalMode(false);
       setStatus("Opening Fees Management…");
       await Promise.all([
@@ -17495,11 +17501,13 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     if(currentAuthUser?.type!=='ADMIN'){if(window.showToast)showToast('Administrator access required.','error');return;}
     const modal=$('staff-live-location-modal');if(!modal)return;
     modal.classList.remove('hidden');modal.classList.add('flex');
+    if(!window.showAdminUtilityPage?.('live-location',modal))return;
     await loadStaffLiveLocationAdmin();
     if(adminTimer)clearInterval(adminTimer);adminTimer=setInterval(loadStaffLiveLocationAdmin,15000);
   };
   window.closeStaffLiveLocationAdmin=function(){
     const modal=$('staff-live-location-modal');if(modal){modal.classList.add('hidden');modal.classList.remove('flex');}
+    window.hideAdminUtilityPage?.('live-location',modal);
     window.showStaffLiveLocationList();
     if(adminTimer)clearInterval(adminTimer);adminTimer=null;
   };
@@ -17616,26 +17624,104 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 body.admin-utility-page-open{overflow:hidden!important}
 .admin-utility-page{position:fixed!important;inset:0!important;z-index:12000!important;display:block!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:0!important;overflow-y:auto!important;overscroll-behavior:contain;background:#f8fafc!important;backdrop-filter:none!important;align-items:stretch!important;justify-content:flex-start!important}
 .admin-utility-page>div:first-child,.admin-utility-page>section:first-child{width:100%!important;max-width:none!important;min-height:100dvh!important;max-height:none!important;margin:0!important;border-radius:0!important;box-shadow:none!important}
+.admin-tab-full-page{position:fixed!important;inset:0!important;z-index:12000!important;display:block!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:1rem!important;overflow-y:auto!important;overscroll-behavior:contain;background:#f8fafc!important}
+.admin-tab-full-page>.admin-tab-page-header{margin:-1rem -1rem 1rem!important;width:calc(100% + 2rem)!important}
 .admin-utility-page-header{position:sticky;top:0;z-index:5;padding-top:max(1rem,env(safe-area-inset-top))!important}
 #parent-school-messages-modal.admin-utility-page{display:flex!important;align-items:stretch!important;justify-content:stretch!important}
 #parent-school-messages-modal.admin-utility-page .staff-comm-card{width:100vw!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
+#staff-admin-communication-modal.admin-utility-page{display:flex!important;align-items:stretch!important;justify-content:stretch!important}
+#staff-admin-communication-modal.admin-utility-page .staff-comm-card{width:100vw!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
 #admin-push-monitor-modal.admin-utility-page>section:first-child{height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;overflow:hidden!important}
 #admin-push-monitor-modal.admin-utility-page>section>.p-4.overflow-auto{flex:1 1 auto;min-height:0;overflow:auto!important}
 </style>
 <script id="admin-utility-pages-controller">
 (function(){
-  const pageModalIds={
-    'student-attendance':'admin-student-attendance-records-modal',
-    'analytics':'admin-attendance-analytics-modal',
-    'parent-messages':'parent-school-messages-modal',
-    'push-monitor':'admin-push-monitor-modal'
+  const pages={
+    'student-portal':{title:'Student Portal',tab:'student-portal'},
+    'report-cards':{title:'Report Cards',tab:'report-cards'},
+    'students':{title:'Students',tab:'students'},
+    'student-attendance':{title:'View Students Attendance',modalId:'admin-student-attendance-records-modal',open:()=>window.openAdminStudentAttendanceRecordsModal(),close:()=>window.closeAdminStudentAttendanceRecordsModal()},
+    'attendance-report':{title:'Attendance Report',modalId:'admin-student-attendance-report-modal',open:()=>window.openAdminStudentAttendanceReport(),close:()=>window.closeAdminStudentAttendanceReport()},
+    'analytics':{title:'Analytics 2.0',modalId:'admin-attendance-analytics-modal',open:()=>window.openAdminAttendanceAnalytics(),close:()=>window.closeAdminAttendanceAnalytics()},
+    'faculty':{title:'Faculty',tab:'directory'},
+    'staff-tasks':{title:'Staff Tasks',tab:'tasks'},
+    'role-permissions':{title:'Role Permissions',tab:'permissions'},
+    'live-location':{title:'Live Staff Location',modalId:'staff-live-location-modal',open:()=>window.openStaffLiveLocationAdmin(),close:()=>window.closeStaffLiveLocationAdmin()},
+    'communication':{title:'Communication',modalId:'staff-admin-communication-modal',open:()=>window.openStaffAdminCommunication(),close:()=>window.closeStaffAdminCommunication()},
+    'parent-messages':{title:'Parent Messages',modalId:'parent-school-messages-modal',open:()=>window.openParentSchoolMessages(),close:()=>window.closeParentSchoolMessages()},
+    'fees-management':{title:'Fees Management',modalId:'fees-admin-console',open:()=>window.openFeesAdminConsole(),close:()=>window.closeFeesAdminConsole()},
+    'live-attendance':{title:'Live Attendance',tab:'live'},
+    'daily-qr':{title:'Daily QR',tab:'qr',close:()=>window.closeAdminDailyQRPage()},
+    'report':{title:'Report',tab:'reports'},
+    'working-days':{title:'Monthly Working Days',modalId:'monthly-working-days-modal',open:()=>window.openMonthlyWorkingDaysCalendar(),close:()=>window.closeMonthlyWorkingDaysCalendar()},
+    'push-monitor':{title:'Push Monitor',modalId:'admin-push-monitor-modal',open:()=>window.openAdminPushMonitor(),close:()=>window.closeAdminPushMonitor()},
+    'attendance-rules':{title:'Attendance Rules',tab:'attendance-rules'},
+    'leaves':{title:'Leaves',tab:'leave'},
+    'corrections':{title:'Corrections',tab:'corrections'},
+    'event-gallery':{title:'Event Photo Gallery',modalId:'admin-event-gallery-overlay',open:()=>window.openAdminEventPhotoGallery(),close:()=>window.closeAdminEventPhotoGallery()}
   };
-  window.showAdminUtilityPage=function(page,modal){
-    if(currentAuthUser?.type!=='ADMIN'||!pageModalIds[page]||!modal)return false;
+  const targetIdFor=page=>{const config=pages[page];return config?.tab?'admin-tab-'+config.tab:config?.modalId||'';};
+  function ensureAdminTabHeader(page,target){
+    if(target.querySelector(':scope > [data-admin-page-header]'))return;
+    const config=pages[page],header=document.createElement('header');
+    header.className='admin-utility-page-header admin-tab-page-header flex items-center justify-between gap-3 rounded-2xl bg-emerald-950 px-4 py-3 text-white shadow-sm';
+    header.dataset.adminPageHeader=page;
+    const copy=document.createElement('div');
+    copy.innerHTML='<p class="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">Administrator</p><h1 class="text-base font-extrabold">'+config.title+'</h1>';
+    const back=document.createElement('button');
+    back.type='button';back.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
+    back.setAttribute('aria-label','Back to administrator dashboard');
+    back.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
+    back.addEventListener('click',()=>window.closeActiveAdminUtilityPage());
+    header.append(copy,back);target.insertBefore(header,target.firstChild);
+    if(window.lucide)window.lucide.createIcons();
+  }
+  function ensureAdminModalHeader(page,target){
+    if(target.querySelector('.admin-utility-page-header'))return;
+    const config=pages[page],host=target.querySelector(':scope > div:first-child,:scope > section:first-child')||target;
+    if(host.querySelector(':scope > [data-admin-page-header]'))return;
+    const existingHeader=host.firstElementChild;
+    if(existingHeader&&existingHeader.querySelector('h1,h2,h3')&&existingHeader.querySelector('button')){
+      existingHeader.classList.add('admin-utility-page-header');
+      const closeButton=[...existingHeader.querySelectorAll('button')].find(button=>{
+        const label=(button.getAttribute('aria-label')||'')+' '+(button.getAttribute('onclick')||'')+' '+(button.textContent||'');
+        return button.hasAttribute('data-close-gallery')||/close|back|✕|×/i.test(label);
+      });
+      if(closeButton){
+        closeButton.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
+        closeButton.setAttribute('aria-label','Back to administrator dashboard');
+        closeButton.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
+      }else{
+        const back=document.createElement('button');
+        back.type='button';back.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
+        back.setAttribute('aria-label','Back to administrator dashboard');
+        back.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
+        back.addEventListener('click',()=>window.closeActiveAdminUtilityPage());
+        existingHeader.appendChild(back);
+      }
+      if(window.lucide)window.lucide.createIcons();
+      return;
+    }
+    const header=document.createElement('header');
+    header.className='admin-utility-page-header flex items-center justify-between gap-3 bg-emerald-950 px-4 py-3 text-white';
+    header.dataset.adminPageHeader=page;
+    const copy=document.createElement('div');
+    copy.innerHTML='<p class="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">Administrator</p><h1 class="text-base font-extrabold">'+config.title+'</h1>';
+    const back=document.createElement('button');
+    back.type='button';back.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
+    back.setAttribute('aria-label','Back to administrator dashboard');
+    back.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
+    back.addEventListener('click',()=>window.closeActiveAdminUtilityPage());
+    header.append(copy,back);host.insertBefore(header,host.firstChild);
+    if(window.lucide)window.lucide.createIcons();
+  }
+  window.showAdminUtilityPage=function(page,target){
+    const config=pages[page],isTab=!!config?.tab;
+    if(currentAuthUser?.type!=='ADMIN'||!config||!target||target.id!==targetIdFor(page))return false;
     if(document.body.dataset.adminUtilityPage===page)return true;
-    document.querySelectorAll('.admin-utility-page').forEach(openPage=>{
-      if(openPage!==modal){
-        openPage.classList.remove('admin-utility-page');
+    document.querySelectorAll('.admin-utility-page,.admin-tab-full-page').forEach(openPage=>{
+      if(openPage!==target){
+        openPage.classList.remove('admin-utility-page','admin-tab-full-page');
         delete openPage.dataset.adminUtilityPage;
       }
     });
@@ -17644,18 +17730,20 @@ body.admin-utility-page-open{overflow:hidden!important}
     const utilityUrl='#admin-'+page;
     if(openedFromAdminMenu){delete nextState.adminSideMenu;history.replaceState(nextState,'',utilityUrl);}
     else history.pushState(nextState,'',utilityUrl);
-    modal.classList.add('admin-utility-page');
-    modal.dataset.adminUtilityPage=page;
+    target.classList.add(isTab?'admin-tab-full-page':'admin-utility-page');
+    target.dataset.adminUtilityPage=page;
     document.body.classList.add('admin-utility-page-open');
     document.body.dataset.adminUtilityPage=page;
+    if(!isTab)ensureAdminModalHeader(page,target);
     return true;
   };
-  window.hideAdminUtilityPage=function(page,modal){
-    if(!modal||modal.dataset.adminUtilityPage!==page)return;
+  window.hideAdminUtilityPage=function(page,target){
+    if(!target||target.dataset.adminUtilityPage!==page)return;
     const currentState=history.state;
     const returnToPreviousPage=currentState?.adminUtilityPage===page;
-    modal.classList.remove('admin-utility-page');
-    delete modal.dataset.adminUtilityPage;
+    target.classList.remove('admin-utility-page','admin-tab-full-page');
+    target.querySelector(':scope > [data-admin-page-header]')?.remove();
+    delete target.dataset.adminUtilityPage;
     if(document.body.dataset.adminUtilityPage===page){
       delete document.body.dataset.adminUtilityPage;
       document.body.classList.remove('admin-utility-page-open');
@@ -17668,13 +17756,25 @@ body.admin-utility-page-open{overflow:hidden!important}
       history.replaceState(nextState,'',location.pathname+location.search+returnHash);
     }
   };
+  window.openAdminMenuPage=function(page){
+    if(currentAuthUser?.type!=='ADMIN'){showToast('Administrator access is required to open this page.','error');return;}
+    const config=pages[page];if(!config){showToast('This administrator page is not available.','error');return;}
+    if(config.tab){
+      window.switchAdminTab(config.tab);
+      const target=document.getElementById(targetIdFor(page));
+      if(!window.showAdminUtilityPage(page,target))return;
+      ensureAdminTabHeader(page,target);
+      if(window.lucide)window.lucide.createIcons();
+      return;
+    }
+    config.open?.();
+  };
   function closeActiveUtilityPage(){
     const page=document.body.dataset.adminUtilityPage;
     if(!page)return false;
-    if(page==='student-attendance')window.closeAdminStudentAttendanceRecordsModal();
-    else if(page==='analytics')window.closeAdminAttendanceAnalytics();
-    else if(page==='parent-messages')window.closeParentSchoolMessages();
-    else if(page==='push-monitor')window.closeAdminPushMonitor();
+    const config=pages[page];if(!config)return false;
+    if(config.tab){if(config.close)config.close();else{const target=document.getElementById(targetIdFor(page));window.hideAdminUtilityPage(page,target);window.switchAdminTab('live');}}
+    else config.close?.();
     return true;
   }
   window.closeActiveAdminUtilityPage=closeActiveUtilityPage;

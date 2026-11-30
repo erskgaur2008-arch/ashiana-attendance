@@ -76,6 +76,7 @@ function installAdminDashboardCard(){
  card.id="admin-event-gallery-dashboard-card";
  card.type="button";
  card.className=firstCard.className;
+ card.dataset.adminPage="event-gallery";
  card.setAttribute("aria-label","Open Event Photo Gallery");
  card.innerHTML='<i data-lucide="images"></i><span>Event Photo Gallery</span>';
  grid.appendChild(card);
@@ -91,13 +92,12 @@ function installAdminDashboardCard(){
  // Move the existing manager once, preserving all existing event/photo handlers and state.
  contentHost.appendChild(section);
  section.classList.remove("mt-4");
- const close=()=>overlay.classList.add("hidden");
+ const close=()=>{overlay.classList.add("hidden");window.hideAdminUtilityPage?.("event-gallery",overlay);};
+ window.openAdminEventPhotoGallery=function(){overlay.classList.remove("hidden");if(!window.showAdminUtilityPage?.("event-gallery",overlay))return;if(window.lucide)window.lucide.createIcons();};
+ window.closeAdminEventPhotoGallery=close;
  overlay.querySelector("[data-close-gallery]").addEventListener("click",close);
  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
- card.addEventListener("click",()=>{
-  overlay.classList.remove("hidden");
-  if(window.lucide)window.lucide.createIcons();
- });
+ card.addEventListener("click",()=>window.openAdminEventPhotoGallery());
  if(window.lucide)window.lucide.createIcons();
 }
 
