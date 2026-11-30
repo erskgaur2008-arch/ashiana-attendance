@@ -484,6 +484,7 @@
       pointer-events:none;
     }
     #auth-gateway-view input,
+    #auth-gateway-view select,
     #auth-gateway-view button[type="submit"]{
       position:relative;
       z-index:21;
@@ -1937,6 +1938,10 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
 #admin-portal-view .admin-dashboard-compact-brand{display:flex!important;align-items:center!important;gap:13px!important;min-width:0!important}
 #admin-portal-view .admin-dashboard-compact-brand h1{display:block!important;margin:0!important;color:#064e3b!important;
  font-size:clamp(19px,4.8vw,25px)!important;font-weight:850!important;line-height:1.15!important;letter-spacing:-.025em!important}
+#admin-portal-view .admin-dashboard-session-context{display:inline-flex!important;align-items:center!important;gap:6px!important;
+ margin-left:9px;padding:5px 9px;border:1px solid #c8e8da;border-radius:999px;background:#e9faf3;color:#59756a;
+ vertical-align:middle;font-size:9px!important;font-weight:700!important;letter-spacing:0!important;white-space:nowrap}
+#admin-portal-view .admin-dashboard-session-context strong{color:#06704f;font-size:10px!important;font-weight:850!important}
 #admin-portal-view .admin-dashboard-menu-button{width:44px!important;height:44px!important;flex:0 0 44px!important;
  display:flex!important;align-items:center!important;justify-content:center!important;border:1px solid #bfe5d6!important;
  border-radius:13px!important;background:#e9faf3!important;color:#047857!important;padding:0!important}
@@ -1948,6 +1953,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
 @media(max-width:640px){
  #admin-portal-view .admin-dashboard-compact-header{min-height:64px!important;padding:8px 12px!important;margin:0!important;border-top:1px solid #d8eee5!important}
  #admin-portal-view .admin-dashboard-compact-brand h1{font-size:21px!important}
+ #admin-portal-view .admin-dashboard-session-context{display:flex!important;width:max-content;max-width:100%;margin:4px 0 0;padding:3px 7px}
  #admin-portal-view .admin-dashboard-menu-button{width:42px!important;height:42px!important;flex-basis:42px!important}
  #admin-portal-view .admin-dashboard-compact-logo{width:44px!important;height:44px!important;flex-basis:44px!important}
 }
@@ -2120,6 +2126,14 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           </div>
 
           <div>
+            <label for="admin-login-academic-session" class="block text-xs font-bold text-slate-700 mb-1">Academic Session</label>
+            <select id="admin-login-academic-session" required onchange="window.__ashianaSetAdminAcademicSession(this.value)" class="w-full text-xs px-3.5 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-ashiana-green focus:outline-none focus:bg-white font-semibold text-slate-800">
+              <option value="2026-2027">2026–2027 · Current session</option>
+              <option value="2027-2028">2027–2028 · Upcoming session</option>
+            </select>
+          </div>
+
+          <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Admin Username / Email</label>
             <div class="relative">
               <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -2167,6 +2181,47 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
            a later JavaScript error cannot leave the selected role on the wrong form. -->
       <script>
       (function () {
+        var ADMIN_ACADEMIC_SESSION_KEY = "aps_admin_academic_session_v1";
+        var ADMIN_ACADEMIC_SESSION_OPTIONS = ["2026-2027", "2027-2028"];
+
+        function normalizeAdminAcademicSessionLabel(value) {
+          var label = String(value || "").trim().replace(/[–—]/g, "-");
+          var match = label.match(/^(\d{4})-(\d{2}|\d{4})$/);
+          if (!match) return label;
+          return match[1] + "-" + (match[2].length === 2 ? match[1].slice(0, 2) + match[2] : match[2]);
+        }
+
+        function getAdminAcademicSession() {
+          try {
+            var saved = String(window.localStorage.getItem(ADMIN_ACADEMIC_SESSION_KEY) || "");
+            if (ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(saved) >= 0) return saved;
+          } catch (_) {}
+          try {
+            var temporary = String(window.sessionStorage.getItem(ADMIN_ACADEMIC_SESSION_KEY) || "");
+            if (ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(temporary) >= 0) return temporary;
+          } catch (_) {}
+          var selector = document.getElementById("admin-login-academic-session");
+          if (selector && ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(selector.value) >= 0) return selector.value;
+          return "2026-2027";
+        }
+
+        function setAdminAcademicSession(value) {
+          var session = ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(String(value)) >= 0 ? String(value) : "2026-2027";
+          var selector = document.getElementById("admin-login-academic-session");
+          if (selector && selector.value !== session) selector.value = session;
+          try { window.localStorage.setItem(ADMIN_ACADEMIC_SESSION_KEY, session); } catch (_) {}
+          try { window.sessionStorage.setItem(ADMIN_ACADEMIC_SESSION_KEY, session); } catch (_) {}
+          var sessionLabel = document.getElementById("admin-selected-academic-session");
+          if (sessionLabel) sessionLabel.textContent = session.replace("-", "–");
+          return session;
+        }
+
+        var adminAcademicSessionSelector = document.getElementById("admin-login-academic-session");
+        if (adminAcademicSessionSelector) adminAcademicSessionSelector.value = getAdminAcademicSession();
+        window.__ashianaGetAdminAcademicSession = getAdminAcademicSession;
+        window.__ashianaSetAdminAcademicSession = setAdminAcademicSession;
+        window.__ashianaNormalizeAcademicSessionLabel = normalizeAdminAcademicSessionLabel;
+
         // Direct-login routing:
         // ?login=admin | ?login=staff | ?login=student
         // No role selector is shown when one of these links is opened.
@@ -2399,7 +2454,8 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           const pendingAdminUser = {
             type: "ADMIN",
             username: String(adminAuthz.email || email).trim().toLowerCase(),
-            role: adminAuthz.role || "ADMIN"
+            role: adminAuthz.role || "ADMIN",
+            academicSession: setAdminAcademicSession(getAdminAcademicSession())
           };
           sessionStorage.setItem("aps_passkey_recent_auth_v1", "admin");
           sessionStorage.setItem("aps_current_auth_session_v1", JSON.stringify(pendingAdminUser));
@@ -3636,7 +3692,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <button type="button" id="admin-menu-open" class="admin-dashboard-menu-button" aria-label="Open navigation menu" aria-controls="admin-side-menu" aria-expanded="false">
             <i data-lucide="menu"></i>
           </button>
-          <h1>Dashboard</h1>
+          <h1>Dashboard <span class="admin-dashboard-session-context"><span>Academic session</span><strong id="admin-selected-academic-session">2026–2027</strong></span></h1>
         </div>
         <div class="admin-dashboard-actions admin-dashboard-compact-actions">
           <div class="admin-dashboard-logo admin-dashboard-compact-logo">
@@ -6962,7 +7018,12 @@ async function loadAdminReportCardLanguages(){
     const oldSession=sessionSelect.value,oldClass=classSelect?.value,oldSection=document.getElementById('admin-report-card-language-section')?.value;
     sessionSelect.innerHTML=sessions.map(item=>'<option value="'+studentEscape(item.id)+'">'+studentEscape(item.label)+(item.is_active?' · Active':'')+'</option>').join('')||'<option value="">No sessions</option>';
     if(sessions.some(item=>String(item.id)===String(oldSession)))sessionSelect.value=oldSession;
-    else sessionSelect.value=(sessions.find(item=>item.is_active)||sessions[0])?.id||'';
+    else {
+      const normalizeSessionLabel=window.__ashianaNormalizeAcademicSessionLabel||((value)=>String(value||'').trim());
+      const preferredLabel=normalizeSessionLabel(window.__ashianaGetAdminAcademicSession?.()||'');
+      const preferredSession=sessions.find(item=>normalizeSessionLabel(item.label)===preferredLabel);
+      sessionSelect.value=(preferredSession||sessions.find(item=>item.is_active)||sessions[0])?.id||'';
+    }
     const classes=[...new Set(sections.map(item=>item.class_name))];
     if(classSelect){classSelect.innerHTML=classes.map(item=>'<option value="'+studentEscape(item)+'">'+studentEscape(item)+'</option>').join('')||'<option value="">No classes</option>';if(classes.includes(oldClass))classSelect.value=oldClass;}
     adminReportCardLanguageClassChanged();
@@ -8283,6 +8344,14 @@ async function refreshStudentPortalData(){
           globalHeader?.classList.add("hidden");
           globalStatusBanner?.classList.add("hidden");
           return;
+        }
+
+        if (currentAuthUser.type === "ADMIN") {
+          const selectedSession = window.__ashianaSetAdminAcademicSession
+            ? window.__ashianaSetAdminAcademicSession(currentAuthUser.academicSession || window.__ashianaGetAdminAcademicSession?.() || "2026-2027")
+            : currentAuthUser.academicSession || "2026-2027";
+          currentAuthUser.academicSession = selectedSession;
+          try { sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(currentAuthUser)); } catch (_) {}
         }
 
         try {
@@ -16935,7 +17004,11 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
         const previous=select.value;
         select.innerHTML='<option value="">Select academic year</option>'+years.map(y=>'<option value="'+escapeHtml(y.academic_year_id)+'">'+escapeHtml(y.label)+(y.is_active?" (active)":"")+'</option>').join("");
         const active=years.find(y=>y.is_active);
+        const normalizeSessionLabel=window.__ashianaNormalizeAcademicSessionLabel||((value)=>String(value||"").trim());
+        const preferredLabel=normalizeSessionLabel(window.__ashianaGetAdminAcademicSession?.()||"");
+        const preferred=years.find(y=>normalizeSessionLabel(y.label)===preferredLabel);
         if(previous&&years.some(y=>y.academic_year_id===previous))select.value=previous;
+        else if(preferred)select.value=preferred.academic_year_id;
         else if(active)select.value=active.academic_year_id;
       });
       // Load the class selector independently; the discount search form is not guaranteed to run.
