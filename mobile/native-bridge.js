@@ -1,6 +1,7 @@
 import { Printer } from "@capgo/capacitor-printer";
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { Browser } from "@capacitor/browser";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { NativeBiometric, AccessControl } from "@capgo/capacitor-native-biometric";
@@ -61,6 +62,13 @@ async function saveBlob(blob, fileName, mimeType = "application/octet-stream") {
     dialogTitle: "Save or share " + safeName,
     files: [result.uri]
   });
+}
+
+async function openUrl(url) {
+  if (!isNativeAndroid()) throw new Error("The native browser is available only in the Android app.");
+  const parsedUrl = new URL(String(url || ""));
+  if (parsedUrl.protocol !== "https:") throw new Error("Only secure HTTPS links can be opened.");
+  await Browser.open({ url: parsedUrl.href, toolbarColor: "#064e3b" });
 }
 
 async function getCurrentPosition(options = {}) {
@@ -474,6 +482,7 @@ window.AshianaNative = Object.freeze({
   getCurrentPosition,
   printHtml,
   saveBlob,
+  openUrl,
   registerPushNotifications,
   getRegisteredPushToken,
   requestNotificationPermission,
