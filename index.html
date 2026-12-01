@@ -3716,6 +3716,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
         <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
         <button type="button" id="admin-nav-transfer-certificate" data-admin-page="transfer-certificate" onclick="window.openAdminMenuPage('transfer-certificate')" title="Issue a Transfer Certificate"><i data-lucide="file-check-2"></i><span>Issue Certificate</span></button>
+        <button type="button" id="admin-nav-transfer-certificate-archive" data-admin-page="transfer-certificate-archive" onclick="window.openAdminMenuPage('transfer-certificate-archive')" title="View and download issued certificates"><i data-lucide="archive"></i><span>Issued Certificate Archive</span></button>
         <button type="button" id="admin-nav-student-attendance" data-admin-page="student-attendance" onclick="window.openAdminMenuPage('student-attendance')" title="View Students Attendance"><i data-lucide="clipboard-check"></i><span>View Students Attendance</span></button>
         <button type="button" data-admin-page="attendance-report" onclick="window.openAdminMenuPage('attendance-report')" title="Students Attendance Report"><i data-lucide="clipboard-list"></i><span>Attendance Report</span></button>
         <button type="button" data-admin-page="analytics" onclick="window.openAdminMenuPage('analytics')" title="Advanced Attendance Analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics 2.0</span></button>
@@ -4737,11 +4738,12 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         </form>
       </div>
 
+    <div id="admin-tab-transfer-certificate-archive" class="hidden space-y-4" style="display:none">
       <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <div>
             <h2 class="text-sm font-extrabold text-slate-900">Issued Certificate Archive</h2>
-            <p class="mt-1 text-[11px] text-slate-500">Saved certificates stay here for later download.</p>
+            <p class="mt-1 text-[11px] text-slate-500">Saved certificates stay here for later viewing and download.</p>
           </div>
           <button type="button" onclick="window.loadAdminTransferCertificateArchive()" class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh archive</button>
         </div>
@@ -4759,7 +4761,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <button type="button" id="tc-archive-more" onclick="window.loadAdminTransferCertificateArchive({append:true})" class="mt-3 hidden rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Load older certificates</button>
         </div>
       </section>
-
+    </div>
     </div>
   </main>
 
@@ -12188,7 +12190,7 @@ window.addEventListener('load',async function(){
     }
 
     function switchAdminTab(tab) {
-      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate'];
+      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive'];
       if (!allowedTabs.includes(tab)) return;
       if (tab === "attendance-rules") loadStaffAttendanceRules();
 
@@ -12214,7 +12216,7 @@ window.addEventListener('load',async function(){
       });
 
       // Keep the selected quick-action visibly active.
-      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks","transfer-certificate"].forEach(t => {
+      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks","transfer-certificate","transfer-certificate-archive"].forEach(t => {
         const quickBtn = document.getElementById(`admin-nav-${t}`);
         if (quickBtn) {
           quickBtn.style.borderColor = t === tab ? "#0A7E46" : "";
@@ -12264,6 +12266,8 @@ window.addEventListener('load',async function(){
         }
         if (tab === 'transfer-certificate' && currentAuthUser?.type === 'ADMIN') {
           void window.loadAdminTransferCertificateClasses?.();
+        }
+        if (tab === 'transfer-certificate-archive' && currentAuthUser?.type === 'ADMIN') {
           void window.loadAdminTransferCertificateArchive?.();
         }
         if (tab === 'permissions' && currentAuthUser?.type === 'ADMIN') {
@@ -18036,7 +18040,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     if(!filtered.length){
       body.innerHTML='<tr><td colspan="6" class="p-4 text-center text-slate-400">'+(transferCertificateArchiveRows.length?'No loaded certificates match. Load older certificates to search further.':'No certificates have been issued yet.')+'</td></tr>';
     }else{
-      body.innerHTML=filtered.map(row=>'<tr class="hover:bg-slate-50"><td class="whitespace-nowrap p-3">'+tcEscape(certificateDateToDisplay(row.issue_date))+'</td><td class="p-3 font-semibold text-slate-800">'+tcEscape(row.student_name)+'</td><td class="p-3">'+tcEscape(row.admission_number)+'</td><td class="p-3">'+tcEscape(row.certificate_serial_number||'—')+'</td><td class="p-3">'+tcEscape(row.academic_session||'—')+'</td><td class="p-3 text-right"><button type="button" onclick="window.downloadAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-900"><i data-lucide="download" class="h-3.5 w-3.5"></i>Download</button></td></tr>').join('');
+      body.innerHTML=filtered.map(row=>'<tr class="hover:bg-slate-50"><td class="whitespace-nowrap p-3">'+tcEscape(certificateDateToDisplay(row.issue_date))+'</td><td class="p-3 font-semibold text-slate-800">'+tcEscape(row.student_name)+'</td><td class="p-3">'+tcEscape(row.admission_number)+'</td><td class="p-3">'+tcEscape(row.certificate_serial_number||'—')+'</td><td class="p-3">'+tcEscape(row.academic_session||'—')+'</td><td class="p-3 text-right"><div class="inline-flex items-center gap-2"><button type="button" onclick="window.viewAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="eye" class="h-3.5 w-3.5"></i>View</button><button type="button" onclick="window.downloadAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-900"><i data-lucide="download" class="h-3.5 w-3.5"></i>Download</button></div></td></tr>').join('');
     }
     const more=document.getElementById('tc-archive-more');if(more)more.classList.toggle('hidden',!transferCertificateArchiveHasMore);
     if(window.lucide)window.lucide.createIcons();
@@ -18080,6 +18084,37 @@ body.admin-utility-page-open{overflow:hidden!important}
       if(status)status.textContent='Download failed: '+(error?.message||error);
       showToast('Certificate download failed: '+(error?.message||error),'error');
     }finally{if(button){button.disabled=false;button.innerHTML=original||'Download';if(window.lucide)window.lucide.createIcons();}}
+  };
+  window.viewAdminTransferCertificate=async function(id,button){
+    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient)return showToast('Administrator access is required to view certificates.','error');
+    const native=Boolean(window.AshianaNative?.isAndroid?.());
+    let viewer=null;
+    if(!native){
+      viewer=window.open('about:blank','_blank');
+      if(!viewer)return showToast('Allow pop-ups for this app to view the certificate.','error');
+      viewer.document.title='Opening saved certificate…';
+      viewer.document.body.textContent='Opening saved certificate…';
+    }
+    const original=button?.innerHTML;if(button){button.disabled=true;button.textContent='Opening…';}
+    const status=document.getElementById('tc-archive-status');if(status)status.textContent='Opening saved certificate for viewing…';
+    try{
+      const {data:record,error:recordError}=await supabaseClient.from('transfer_certificates')
+        .select('student_name,admission_number,pdf_path').eq('id',id).eq('school_code',APS_STUDENT_SCHOOL).maybeSingle();
+      if(recordError)throw recordError;if(!record)throw new Error('This certificate is not available in the archive.');
+      const {data:signed,error}=await supabaseClient.storage.from('transfer-certificates').createSignedUrl(record.pdf_path,3600);
+      if(error)throw error;if(!signed?.signedUrl)throw new Error('Could not create a secure view link for this certificate.');
+      if(native){
+        if(typeof window.AshianaNative?.openUrl!=='function')throw new Error('The secure PDF viewer is unavailable. Update the Android app and try again.');
+        await window.AshianaNative.openUrl(signed.signedUrl);
+      }else{
+        viewer.opener=null;viewer.location.replace(signed.signedUrl);
+      }
+      if(status)status.textContent='Saved certificate opened for viewing.';
+    }catch(error){
+      viewer?.close();
+      if(status)status.textContent='Could not view certificate: '+(error?.message||error);
+      showToast('Certificate view failed: '+(error?.message||error),'error');
+    }finally{if(button){button.disabled=false;button.innerHTML=original||'View';if(window.lucide)window.lucide.createIcons();}}
   };
   function buildAdminTransferCertificatePdf(PDF){
     const pdf=new PDF({orientation:'portrait',unit:'pt',format:'a4',compress:true});
@@ -18253,6 +18288,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'report-cards':{title:'Report Cards',tab:'report-cards'},
     'students':{title:'Students',tab:'students'},
     'transfer-certificate':{title:'Issue Certificate',tab:'transfer-certificate'},
+    'transfer-certificate-archive':{title:'Issued Certificate Archive',tab:'transfer-certificate-archive'},
     'student-attendance':{title:'View Students Attendance',modalId:'admin-student-attendance-records-modal',open:()=>window.openAdminStudentAttendanceRecordsModal(),close:()=>window.closeAdminStudentAttendanceRecordsModal()},
     'attendance-report':{title:'Attendance Report',modalId:'admin-student-attendance-report-modal',open:()=>window.openAdminStudentAttendanceReport(),close:()=>window.closeAdminStudentAttendanceReport()},
     'analytics':{title:'Analytics 2.0',modalId:'admin-attendance-analytics-modal',open:()=>window.openAdminAttendanceAnalytics(),close:()=>window.closeAdminAttendanceAnalytics()},
