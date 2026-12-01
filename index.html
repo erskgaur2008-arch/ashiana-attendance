@@ -4681,7 +4681,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
             <h3 class="text-sm font-extrabold text-slate-900">Certificate numbers</h3>
             <div class="mt-3 grid gap-3 sm:grid-cols-3">
               <label class="text-[11px] font-bold text-slate-700">Sr. No.<input id="tc-serial-no" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" autocomplete="off"></label>
-              <label class="text-[11px] font-bold text-slate-700">Admission No.<input id="tc-admission-no" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" autocomplete="off"></label>
+              <label class="text-[11px] font-bold text-slate-700">Admission No.<input id="tc-admission-no" required onchange="window.normalizeAdminTransferCertificateAdmissionNumber()" placeholder="Last four digits" inputmode="numeric" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" autocomplete="off"></label>
               <label class="text-[11px] font-bold text-slate-700">P.E.N. No.<input id="tc-pen-no" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" autocomplete="off"></label>
             </div>
           </section>
@@ -17837,6 +17837,7 @@ body.admin-utility-page-open{overflow:hidden!important}
   const transferCertificateArchivePageSize=50;
   const tcEscape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const tcFilenamePart=value=>String(value||'').normalize('NFKD').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'Student';
+  const certificateAdmissionLastFour=value=>String(value||'').replace(/\D/g,'').slice(-4);
   function setTransferCertificateStatus(message,isError=false){
     const status=document.getElementById('tc-generation-status');if(!status)return;
     status.textContent=String(message||'');
@@ -18010,7 +18011,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     const student=transferCertificateStudents.find(row=>String(row.id)===String(id));
     if(!student)return;
     const values={
-      'tc-admission-no':student.admission_number||student.enroll_no||'',
+      'tc-admission-no':certificateAdmissionLastFour(student.admission_number||student.enroll_no||''),
       'tc-pupil-name':student.student_name||'',
       'tc-father-name':student.father_name||'',
       'tc-mother-name':student.mother_name||'',
@@ -18022,6 +18023,10 @@ body.admin-utility-page-open{overflow:hidden!important}
     };
     Object.entries(values).forEach(([fieldId,value])=>{const field=document.getElementById(fieldId);if(field)field.value=value;});
     const status=document.getElementById('tc-generation-status');if(status)status.classList.add('hidden');
+  };
+  window.normalizeAdminTransferCertificateAdmissionNumber=function(){
+    const field=document.getElementById('tc-admission-no');
+    if(field)field.value=certificateAdmissionLastFour(field.value);
   };
   window.updateAdminTransferCertificateDobWords=function(){
     const figures=document.getElementById('tc-dob-figures'),words=document.getElementById('tc-dob-words');
@@ -18089,6 +18094,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     if(currentAuthUser?.type!=='ADMIN')return showToast('Administrator access is required to issue a certificate.','error');
     const form=document.getElementById('admin-transfer-certificate-form'),select=document.getElementById('tc-student-select'),button=document.getElementById('tc-generate-button');
     if(!form||!select?.value){setTransferCertificateStatus('Choose a student from the roster before generating a certificate.',true);return;}
+    window.normalizeAdminTransferCertificateAdmissionNumber();
     if(!form.reportValidity())return;
     const buttonText=button?.textContent||'Generate Transfer Certificate PDF';
     if(button){button.disabled=true;button.textContent='Preparing PDF…';}
