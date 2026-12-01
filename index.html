@@ -18040,7 +18040,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     if(!filtered.length){
       body.innerHTML='<tr><td colspan="6" class="p-4 text-center text-slate-400">'+(transferCertificateArchiveRows.length?'No loaded certificates match. Load older certificates to search further.':'No certificates have been issued yet.')+'</td></tr>';
     }else{
-      body.innerHTML=filtered.map(row=>'<tr class="hover:bg-slate-50"><td class="whitespace-nowrap p-3">'+tcEscape(certificateDateToDisplay(row.issue_date))+'</td><td class="p-3 font-semibold text-slate-800">'+tcEscape(row.student_name)+'</td><td class="p-3">'+tcEscape(row.admission_number)+'</td><td class="p-3">'+tcEscape(row.certificate_serial_number||'—')+'</td><td class="p-3">'+tcEscape(row.academic_session||'—')+'</td><td class="p-3 text-right"><div class="inline-flex items-center gap-2"><button type="button" onclick="window.viewAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="eye" class="h-3.5 w-3.5"></i>View</button><button type="button" onclick="window.downloadAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-900"><i data-lucide="download" class="h-3.5 w-3.5"></i>Download</button></div></td></tr>').join('');
+      body.innerHTML=filtered.map(row=>'<tr class="hover:bg-slate-50"><td class="whitespace-nowrap p-3">'+tcEscape(certificateDateToDisplay(row.issue_date))+'</td><td class="p-3 font-semibold text-slate-800">'+tcEscape(row.student_name)+'</td><td class="p-3">'+tcEscape(row.admission_number)+'</td><td class="p-3">'+tcEscape(row.certificate_serial_number||'—')+'</td><td class="p-3">'+tcEscape(row.academic_session||'—')+'</td><td class="p-3 text-right"><div class="inline-flex items-center gap-2"><button type="button" onclick="window.deleteAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-2 text-[11px] font-bold text-rose-700 hover:bg-rose-50"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Delete</button><button type="button" onclick="window.viewAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="eye" class="h-3.5 w-3.5"></i>View</button><button type="button" onclick="window.downloadAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-900"><i data-lucide="download" class="h-3.5 w-3.5"></i>Download</button></div></td></tr>').join('');
     }
     const more=document.getElementById('tc-archive-more');if(more)more.classList.toggle('hidden',!transferCertificateArchiveHasMore);
     if(window.lucide)window.lucide.createIcons();
@@ -18084,6 +18084,41 @@ body.admin-utility-page-open{overflow:hidden!important}
       if(status)status.textContent='Download failed: '+(error?.message||error);
       showToast('Certificate download failed: '+(error?.message||error),'error');
     }finally{if(button){button.disabled=false;button.innerHTML=original||'Download';if(window.lucide)window.lucide.createIcons();}}
+  };
+  window.deleteAdminTransferCertificate=async function(id,button){
+    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient)return showToast('Administrator access is required to delete certificates.','error');
+    if(!window.confirm('Permanently delete this saved certificate and its PDF? This action cannot be undone.'))return;
+    const original=button?.innerHTML;if(button){button.disabled=true;button.textContent='Deleting…';}
+    const status=document.getElementById('tc-archive-status');if(status)status.textContent='Deleting the certificate and archived PDF…';
+    try{
+      const {data:record,error:recordError}=await supabaseClient.from('transfer_certificates')
+        .select('*').eq('id',id).eq('school_code',APS_STUDENT_SCHOOL).maybeSingle();
+      if(recordError)throw recordError;if(!record)throw new Error('This certificate is not available in the archive.');
+      const storage=supabaseClient.storage.from('transfer-certificates');
+      const {data:backup,error:backupError}=await storage.download(record.pdf_path);
+      if(backupError)throw new Error('The archived PDF could not be backed up, so nothing was deleted. '+(backupError.message||''));
+      const {error:storageError}=await storage.remove([record.pdf_path]);
+      if(storageError)throw storageError;
+      const {data:deleted,error:deleteError}=await supabaseClient.from('transfer_certificates')
+        .delete().eq('id',id).eq('school_code',APS_STUDENT_SCHOOL).select('id').maybeSingle();
+      if(deleteError||!deleted){
+        const {error:restoreError}=await storage.upload(record.pdf_path,backup,{contentType:'application/pdf',cacheControl:'31536000',upsert:false});
+        if(restoreError){
+          const {error:checkError}=await storage.download(record.pdf_path);
+          if(checkError)throw new Error('The archive record could not be deleted and the PDF could not be restored. Contact support before retrying.');
+        }
+        if(deleteError)throw deleteError;
+        throw new Error('The archive record could not be deleted; its PDF was restored.');
+      }
+      transferCertificateArchiveRows=transferCertificateArchiveRows.filter(row=>String(row.id)!==String(id));
+      transferCertificateArchiveOffset=Math.max(0,transferCertificateArchiveOffset-1);
+      renderAdminTransferCertificateArchive();
+      if(status)status.textContent='Certificate and PDF permanently deleted.';
+      showToast('Saved certificate deleted.','success');
+    }catch(error){
+      if(status)status.textContent='Delete failed: '+(error?.message||error);
+      showToast('Certificate delete failed: '+(error?.message||error),'error');
+    }finally{if(button){button.disabled=false;button.innerHTML=original||'Delete';if(window.lucide)window.lucide.createIcons();}}
   };
   window.viewAdminTransferCertificate=async function(id,button){
     if(currentAuthUser?.type!=='ADMIN'||!supabaseClient)return showToast('Administrator access is required to view certificates.','error');
