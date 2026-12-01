@@ -4725,6 +4725,29 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         </form>
       </div>
 
+      <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Issued Certificate Archive</h2>
+            <p class="mt-1 text-[11px] text-slate-500">Saved certificates stay here for later download.</p>
+          </div>
+          <button type="button" onclick="window.loadAdminTransferCertificateArchive()" class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh archive</button>
+        </div>
+        <div class="p-4 sm:p-5">
+          <label class="block max-w-md text-[11px] font-bold text-slate-700">Search loaded certificates
+            <input id="tc-archive-search" oninput="window.filterAdminTransferCertificateArchive()" type="search" placeholder="Student name, admission or certificate no." class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs font-medium">
+          </label>
+          <p id="tc-archive-status" class="mt-3 text-[11px] text-slate-500" role="status" aria-live="polite">Loading issued certificates…</p>
+          <div class="mt-3 overflow-x-auto rounded-xl border border-slate-100">
+            <table class="min-w-[760px] w-full text-left text-xs">
+              <thead class="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="p-3">Issue date</th><th class="p-3">Student</th><th class="p-3">Admission no.</th><th class="p-3">Certificate no.</th><th class="p-3">Session</th><th class="p-3 text-right">PDF</th></tr></thead>
+              <tbody id="tc-archive-body" class="divide-y divide-slate-100"><tr><td colspan="6" class="p-4 text-center text-slate-400">Loading issued certificates…</td></tr></tbody>
+            </table>
+          </div>
+          <button type="button" id="tc-archive-more" onclick="window.loadAdminTransferCertificateArchive({append:true})" class="mt-3 hidden rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Load older certificates</button>
+        </div>
+      </section>
+
     </div>
   </main>
 
@@ -12229,6 +12252,7 @@ window.addEventListener('load',async function(){
         }
         if (tab === 'transfer-certificate' && currentAuthUser?.type === 'ADMIN') {
           void window.loadAdminTransferCertificateStudents?.();
+          void window.loadAdminTransferCertificateArchive?.();
         }
         if (tab === 'permissions' && currentAuthUser?.type === 'ADMIN') {
           void window.AshianaRolePermissions?.loadAdminPanel(supabaseClient,currentAuthUser);
@@ -17793,7 +17817,13 @@ body.admin-utility-page-open{overflow:hidden!important}
 <script id="admin-utility-pages-controller">
 (function(){
   let transferCertificateStudents=[];
+  let transferCertificateArchiveRows=[];
+  let transferCertificateArchiveOffset=0;
+  let transferCertificateArchiveHasMore=false;
+  let transferCertificateArchiveLoading=false;
+  const transferCertificateArchivePageSize=50;
   const tcEscape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const tcFilenamePart=value=>String(value||'').normalize('NFKD').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'Student';
   function setTransferCertificateStatus(message,isError=false){
     const status=document.getElementById('tc-generation-status');if(!status)return;
     status.textContent=String(message||'');
@@ -17811,6 +17841,23 @@ body.admin-utility-page-open{overflow:hidden!important}
       script.onerror=()=>reject(new Error('The supplied school Transfer Certificate form could not be loaded.'));
       document.head.appendChild(script);
     });
+  }
+  function newTransferCertificateId(){
+    if(window.crypto?.randomUUID)return window.crypto.randomUUID();
+    const bytes=new Uint8Array(16);
+    if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+    bytes[6]=(bytes[6]&0x0f)|0x40;bytes[8]=(bytes[8]&0x3f)|0x80;
+    const hex=Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
+    return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+  }
+  async function downloadTransferCertificateBlob(blob,fileName){
+    const safeName=String(fileName||'Transfer-Certificate.pdf').replace(/[^a-zA-Z0-9._-]+/g,'-');
+    if(typeof isAshianaNativeAndroid==='function'&&isAshianaNativeAndroid()){
+      if(typeof shareGeneratedIdCardFile==='function')return await shareGeneratedIdCardFile(blob,safeName,'application/pdf');
+      if(window.AshianaNative?.saveBlob)return await window.AshianaNative.saveBlob(blob,safeName,'application/pdf');
+      throw new Error('The Android save/share service is unavailable.');
+    }
+    const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=safeName;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
   }
   window.loadAdminTransferCertificateStudents=async function(){
     const select=document.getElementById('tc-student-select'),status=document.getElementById('tc-student-status');
@@ -17859,6 +17906,60 @@ body.admin-utility-page-open{overflow:hidden!important}
     Object.entries(values).forEach(([fieldId,value])=>{const field=document.getElementById(fieldId);if(field)field.value=value;});
     const status=document.getElementById('tc-generation-status');if(status)status.classList.add('hidden');
   };
+  function renderAdminTransferCertificateArchive(){
+    const body=document.getElementById('tc-archive-body'),search=String(document.getElementById('tc-archive-search')?.value||'').trim().toLowerCase();
+    if(!body)return;
+    const filtered=transferCertificateArchiveRows.filter(row=>!search||[
+      row.student_name,row.admission_number,row.certificate_serial_number,row.academic_session,row.issue_date
+    ].some(value=>String(value||'').toLowerCase().includes(search)));
+    if(!filtered.length){
+      body.innerHTML='<tr><td colspan="6" class="p-4 text-center text-slate-400">'+(transferCertificateArchiveRows.length?'No loaded certificates match. Load older certificates to search further.':'No certificates have been issued yet.')+'</td></tr>';
+    }else{
+      body.innerHTML=filtered.map(row=>'<tr class="hover:bg-slate-50"><td class="whitespace-nowrap p-3">'+tcEscape(certificateDateToDisplay(row.issue_date))+'</td><td class="p-3 font-semibold text-slate-800">'+tcEscape(row.student_name)+'</td><td class="p-3">'+tcEscape(row.admission_number)+'</td><td class="p-3">'+tcEscape(row.certificate_serial_number||'—')+'</td><td class="p-3">'+tcEscape(row.academic_session||'—')+'</td><td class="p-3 text-right"><button type="button" onclick="window.downloadAdminTransferCertificate(\''+tcEscape(row.id)+'\',this)" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-900"><i data-lucide="download" class="h-3.5 w-3.5"></i>Download</button></td></tr>').join('');
+    }
+    const more=document.getElementById('tc-archive-more');if(more)more.classList.toggle('hidden',!transferCertificateArchiveHasMore);
+    if(window.lucide)window.lucide.createIcons();
+  }
+  window.filterAdminTransferCertificateArchive=renderAdminTransferCertificateArchive;
+  window.loadAdminTransferCertificateArchive=async function({append=false}={}){
+    const status=document.getElementById('tc-archive-status');
+    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient){if(status)status.textContent='Administrator sign-in is required to load the archive.';return;}
+    if(transferCertificateArchiveLoading)return;
+    if(!append){transferCertificateArchiveRows=[];transferCertificateArchiveOffset=0;transferCertificateArchiveHasMore=false;renderAdminTransferCertificateArchive();}
+    transferCertificateArchiveLoading=true;
+    if(status)status.textContent=append?'Loading older certificates…':'Loading issued certificates…';
+    try{
+      const from=transferCertificateArchiveOffset,to=from+transferCertificateArchivePageSize-1;
+      const {data,error}=await supabaseClient.from('transfer_certificates')
+        .select('id,student_name,admission_number,certificate_serial_number,issue_date,academic_session,created_at,pdf_path')
+        .eq('school_code',APS_STUDENT_SCHOOL).order('created_at',{ascending:false}).order('id',{ascending:true}).range(from,to);
+      if(error)throw error;
+      const rows=data||[];transferCertificateArchiveRows=append?transferCertificateArchiveRows.concat(rows):rows;
+      transferCertificateArchiveOffset=from+rows.length;transferCertificateArchiveHasMore=rows.length===transferCertificateArchivePageSize;
+      if(status)status.textContent=transferCertificateArchiveRows.length+' saved certificate(s) loaded'+(transferCertificateArchiveHasMore?' · load older certificates to continue.':'.');
+      renderAdminTransferCertificateArchive();
+    }catch(error){
+      if(status)status.textContent='Archive unavailable: '+(error?.message||error);
+      if(!transferCertificateArchiveRows.length){const body=document.getElementById('tc-archive-body');if(body)body.innerHTML='<tr><td colspan="6" class="p-4 text-center text-rose-700">Could not load the certificate archive.</td></tr>';}
+    }finally{transferCertificateArchiveLoading=false;}
+  };
+  window.downloadAdminTransferCertificate=async function(id,button){
+    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient)return showToast('Administrator access is required to download certificates.','error');
+    const original=button?.innerHTML;if(button){button.disabled=true;button.textContent='Loading…';}
+    const status=document.getElementById('tc-archive-status');if(status)status.textContent='Downloading saved certificate…';
+    try{
+      const {data:record,error:recordError}=await supabaseClient.from('transfer_certificates')
+        .select('student_name,admission_number,pdf_path').eq('id',id).eq('school_code',APS_STUDENT_SCHOOL).maybeSingle();
+      if(recordError)throw recordError;if(!record)throw new Error('This certificate is not available in the archive.');
+      const {data:blob,error}=await supabaseClient.storage.from('transfer-certificates').download(record.pdf_path);
+      if(error)throw error;
+      await downloadTransferCertificateBlob(blob,'Transfer-Certificate-'+tcFilenamePart(record.admission_number)+'-'+tcFilenamePart(record.student_name)+'.pdf');
+      if(status)status.textContent='Saved certificate downloaded.';
+    }catch(error){
+      if(status)status.textContent='Download failed: '+(error?.message||error);
+      showToast('Certificate download failed: '+(error?.message||error),'error');
+    }finally{if(button){button.disabled=false;button.innerHTML=original||'Download';if(window.lucide)window.lucide.createIcons();}}
+  };
   window.generateAdminTransferCertificate=async function(){
     if(currentAuthUser?.type!=='ADMIN')return showToast('Administrator access is required to issue a certificate.','error');
     const form=document.getElementById('admin-transfer-certificate-form'),select=document.getElementById('tc-student-select'),button=document.getElementById('tc-generate-button');
@@ -17899,11 +18000,33 @@ body.admin-utility-page-open{overflow:hidden!important}
       ];
       rows.forEach(([id,left,baseline,width])=>draw(id,left,baseline,width,9));
       pdf.setProperties({title:'Ashiana Public School Transfer Certificate',subject:'Transfer Certificate'});
-      const clean=value=>String(value||'').normalize('NFKD').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'Student';
       const admission=document.getElementById('tc-admission-no')?.value||'';
       const name=document.getElementById('tc-pupil-name')?.value||'';
-      pdf.save('Transfer-Certificate-'+clean(admission)+'-'+clean(name)+'.pdf');
-      setTransferCertificateStatus('Transfer Certificate PDF generated. Review the details and collect the required signatures.');
+      const fileName='Transfer-Certificate-'+tcFilenamePart(admission)+'-'+tcFilenamePart(name)+'.pdf';
+      const recordId=newTransferCertificateId(),pdfPath='ashiana/'+recordId+'.pdf',pdfBlob=pdf.output('blob');
+      const storage=supabaseClient.storage.from('transfer-certificates');
+      setTransferCertificateStatus('Saving the certificate securely to the archive…');
+      const {error:uploadError}=await storage.upload(pdfPath,pdfBlob,{contentType:'application/pdf',cacheControl:'31536000',upsert:false});
+      if(uploadError)throw uploadError;
+      const issuedBy=String(currentAuthUser?.username||'').trim().toLowerCase();
+      const {error:recordError}=await supabaseClient.from('transfer_certificates').insert({
+        id:recordId,school_code:APS_STUDENT_SCHOOL,student_id:select.value,
+        admission_number:admission.trim(),student_name:name.trim(),
+        certificate_serial_number:document.getElementById('tc-serial-no')?.value?.trim()||null,
+        issue_date:document.getElementById('tc-issue-date')?.value,
+        academic_session:currentAuthUser?.academicSession||window.__ashianaGetAdminAcademicSession?.()||null,
+        pdf_path:pdfPath,issued_by_email:issuedBy
+      });
+      if(recordError){const {error:cleanupError}=await storage.remove([pdfPath]);if(cleanupError)console.warn('Could not remove an unrecorded Transfer Certificate PDF:',cleanupError);throw recordError;}
+      await window.loadAdminTransferCertificateArchive();
+      let immediateDownloadError=null;
+      try{await downloadTransferCertificateBlob(pdfBlob,fileName);}catch(error){immediateDownloadError=error;}
+      if(immediateDownloadError){
+        setTransferCertificateStatus('Certificate saved permanently. The immediate download did not start; download it from the archive below.');
+        showToast('Certificate saved. Use the archive to download it.','info');
+      }else{
+        setTransferCertificateStatus('Certificate saved permanently and downloaded. Review it and collect the required signatures.');
+      }
     }catch(error){
       console.error('Transfer Certificate generation failed:',error);
       setTransferCertificateStatus(error?.message||'Could not generate the Transfer Certificate PDF.',true);
