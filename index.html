@@ -4653,13 +4653,25 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
               <h2 class="text-base font-extrabold text-slate-900">Issue a Transfer Certificate</h2>
               <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Select a student to prefill available roster details, complete the remaining entries, then download the certificate using the supplied school form.</p>
             </div>
-            <button type="button" onclick="window.loadAdminTransferCertificateStudents()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh students</button>
+            <button type="button" onclick="window.loadAdminTransferCertificateClasses()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh classes</button>
           </div>
-          <div class="mt-4 grid gap-3 sm:grid-cols-2">
-            <label class="text-[11px] font-bold text-slate-700">Find student
-              <select id="tc-student-select" onchange="window.selectAdminTransferCertificateStudent(this.value)" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-semibold text-slate-800"><option value="">Loading student records…</option></select>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(150px,0.75fr)_minmax(150px,0.75fr)_minmax(240px,1.5fr)_auto]">
+            <label class="text-[11px] font-bold text-slate-700">Class
+              <select id="tc-student-class" onchange="window.updateAdminTransferCertificateSections()" disabled class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-semibold text-slate-800"><option value="">Loading classes…</option></select>
             </label>
-            <p id="tc-student-status" class="self-end rounded-xl bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">Open this page to load the student roster.</p>
+            <label class="text-[11px] font-bold text-slate-700">Section
+              <select id="tc-student-section" disabled class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-semibold text-slate-800"><option value="">Choose a class first</option></select>
+            </label>
+            <label class="text-[11px] font-bold text-slate-700">Student name or admission number
+              <input id="tc-student-search" type="search" onkeydown="if(event.key==='Enter'){event.preventDefault();window.searchAdminTransferCertificateStudents()}" placeholder="Type a name or admission number" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-semibold text-slate-800">
+            </label>
+            <button id="tc-student-search-button" type="button" onclick="window.searchAdminTransferCertificateStudents()" class="inline-flex items-center justify-center gap-2 self-end rounded-xl bg-emerald-800 px-5 py-3 text-xs font-extrabold text-white hover:bg-emerald-900"><i data-lucide="search" class="h-4 w-4"></i>Search</button>
+          </div>
+          <div class="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(250px,1fr)]">
+            <label class="text-[11px] font-bold text-slate-700">Matching students
+              <select id="tc-student-select" onchange="window.selectAdminTransferCertificateStudent(this.value)" disabled class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-xs font-semibold text-slate-800"><option value="">Choose a class and section, then search</option></select>
+            </label>
+            <p id="tc-student-status" class="self-end rounded-xl bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">Choose a class and section, then search by name or admission number.</p>
           </div>
           <p class="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-[11px] leading-relaxed text-sky-900">Student name, admission number, parents’ names, category, date of birth, and last class are prefilled when available. Review each entry before generating the PDF. Signature spaces remain on the school form.</p>
         </section>
@@ -12251,7 +12263,7 @@ window.addEventListener('load',async function(){
           void window.loadAdminTeacherTasks?.();
         }
         if (tab === 'transfer-certificate' && currentAuthUser?.type === 'ADMIN') {
-          void window.loadAdminTransferCertificateStudents?.();
+          void window.loadAdminTransferCertificateClasses?.();
           void window.loadAdminTransferCertificateArchive?.();
         }
         if (tab === 'permissions' && currentAuthUser?.type === 'ADMIN') {
@@ -17817,6 +17829,7 @@ body.admin-utility-page-open{overflow:hidden!important}
 <script id="admin-utility-pages-controller">
 (function(){
   let transferCertificateStudents=[];
+  let transferCertificateClassSections=[];
   let transferCertificateArchiveRows=[];
   let transferCertificateArchiveOffset=0;
   let transferCertificateArchiveHasMore=false;
@@ -17904,36 +17917,93 @@ body.admin-utility-page-open{overflow:hidden!important}
     }
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=safeName;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);
   }
-  window.loadAdminTransferCertificateStudents=async function(){
+  function clearAdminTransferCertificateStudentMatches(message){
+    transferCertificateStudents=[];
     const select=document.getElementById('tc-student-select'),status=document.getElementById('tc-student-status');
-    if(!select)return;
-    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient){if(status)status.textContent='Administrator sign-in is required to load student records.';return;}
+    if(select){select.innerHTML='<option value="">Choose a class and section, then search</option>';select.disabled=true;}
+    if(status&&message)status.textContent=message;
+  }
+  window.updateAdminTransferCertificateSections=function(){
+    const classSelect=document.getElementById('tc-student-class'),sectionSelect=document.getElementById('tc-student-section');
+    const className=String(classSelect?.value||'').trim();
+    if(!sectionSelect)return;
+    const sections=[...new Set(transferCertificateClassSections.filter(row=>String(row.class_name||'').trim()===className).map(row=>String(row.section||'').trim()).filter(Boolean))]
+      .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    sectionSelect.innerHTML='<option value="">'+(className?(sections.length?'Choose a section':'No sections available'):'Choose a class first')+'</option>'+sections.map(section=>'<option value="'+tcEscape(section)+'">'+tcEscape(section)+'</option>').join('');
+    sectionSelect.disabled=!className||!sections.length;
+    clearAdminTransferCertificateStudentMatches(className?'Choose a section and search for a student.':'Choose a class and section, then search by name or admission number.');
+  };
+  window.loadAdminTransferCertificateClasses=async function(){
+    const classSelect=document.getElementById('tc-student-class'),status=document.getElementById('tc-student-status');
+    if(!classSelect)return;
+    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient){if(status)status.textContent='Administrator sign-in is required to load class options.';return;}
     const issueDate=document.getElementById('tc-issue-date');
     if(issueDate&&!issueDate.value){const today=new Date();issueDate.value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');}
-    const previous=select.value;select.disabled=true;select.innerHTML='<option value="">Loading student records…</option>';
-    if(status)status.textContent='Loading the student roster…';
+    const previousClass=classSelect.value;
+    classSelect.disabled=true;classSelect.innerHTML='<option value="">Loading classes…</option>';
+    if(status)status.textContent='Loading class and section options…';
     try{
-      const rows=[];
-      for(let from=0;from<5000;from+=1000){
-        const {data,error}=await supabaseClient.from('student_roster')
-          .select('id,admission_number,enroll_no,student_name,class_name,section,gender,category,status,dob,mother_name,father_name')
-          .eq('school_code',APS_STUDENT_SCHOOL).order('student_name',{ascending:true}).range(from,from+999);
+      const {data,error}=await supabaseClient.rpc('admin_transfer_certificate_class_sections',{p_school_code:APS_STUDENT_SCHOOL});
+      if(error)throw error;
+      transferCertificateClassSections=data||[];
+      const classes=[...new Set(transferCertificateClassSections.map(row=>String(row.class_name||'').trim()).filter(Boolean))]
+        .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+      classSelect.innerHTML='<option value="">Choose a class…</option>'+classes.map(className=>'<option value="'+tcEscape(className)+'">'+tcEscape(className)+'</option>').join('');
+      classSelect.disabled=!classes.length;
+      if(classes.includes(previousClass))classSelect.value=previousClass;
+      window.updateAdminTransferCertificateSections();
+      if(status&&!classes.length)status.textContent='No class or section options were found.';
+    }catch(error){
+      transferCertificateClassSections=[];
+      classSelect.disabled=false;classSelect.innerHTML='<option value="">Could not load classes</option>';
+      clearAdminTransferCertificateStudentMatches('Class options unavailable: '+(error?.message||error));
+    }
+  };
+  window.searchAdminTransferCertificateStudents=async function(){
+    const className=String(document.getElementById('tc-student-class')?.value||'').trim();
+    const section=String(document.getElementById('tc-student-section')?.value||'').trim();
+    const search=String(document.getElementById('tc-student-search')?.value||'').trim();
+    const select=document.getElementById('tc-student-select'),status=document.getElementById('tc-student-status');
+    const button=document.getElementById('tc-student-search-button');
+    if(currentAuthUser?.type!=='ADMIN'||!supabaseClient){if(status)status.textContent='Administrator sign-in is required to search students.';return;}
+    if(!className||!section){if(status)status.textContent='Choose both a class and section before searching.';return;}
+    if(!select)return;
+    transferCertificateStudents=[];
+    select.disabled=true;select.innerHTML='<option value="">Searching students…</option>';
+    if(button)button.disabled=true;
+    if(status)status.textContent='Searching this class and section…';
+    try{
+      const columns='id,admission_number,enroll_no,student_name,class_name,section,gender,category,status,dob,mother_name,father_name';
+      const baseQuery=()=>supabaseClient.from('student_roster').select(columns)
+        .eq('school_code',APS_STUDENT_SCHOOL).eq('class_name',className).eq('section',section);
+      let rows=[];
+      if(search){
+        const fields=['student_name','admission_number','enroll_no'];
+        const results=await Promise.all(fields.map(field=>baseQuery().ilike(field,'%'+search+'%').order('student_name',{ascending:true}).limit(25)));
+        const byId=new Map();
+        results.forEach(result=>{if(result.error)throw result.error;(result.data||[]).forEach(student=>byId.set(String(student.id),student));});
+        rows=[...byId.values()].sort((a,b)=>String(a.student_name||'').localeCompare(String(b.student_name||''),undefined,{numeric:true})).slice(0,50);
+      }else{
+        const {data,error}=await baseQuery().order('student_name',{ascending:true}).limit(50);
         if(error)throw error;
-        rows.push(...(data||[]));
-        if(!data||data.length<1000)break;
+        rows=data||[];
       }
       transferCertificateStudents=rows;
-      select.innerHTML='<option value="">Choose a student…</option>'+rows.map(student=>{
+      select.innerHTML='<option value="">Choose a matching student…</option>'+rows.map(student=>{
         const admission=student.admission_number||student.enroll_no||'No admission number';
-        return '<option value="'+tcEscape(student.id)+'">'+tcEscape(student.student_name)+' · '+tcEscape(admission)+' · Class '+tcEscape(student.class_name||'—')+'-'+tcEscape(student.section||'—')+' · '+tcEscape(student.status||'')+'</option>';
+        return '<option value="'+tcEscape(student.id)+'">'+tcEscape(student.student_name)+' · '+tcEscape(admission)+' · '+tcEscape(student.class_name)+'-'+tcEscape(student.section)+' · '+tcEscape(student.status||'')+'</option>';
       }).join('');
       select.disabled=!rows.length;
-      if(rows.some(student=>String(student.id)===String(previous)))select.value=previous;
-      if(select.value)window.selectAdminTransferCertificateStudent(select.value);
-      if(status)status.textContent=rows.length?rows.length+' student record(s) loaded.':'No student records were found.';
+      if(status){
+        if(!rows.length)status.textContent='No matching students were found. Check the name or admission number and search again.';
+        else if(rows.length===50)status.textContent='Showing up to 50 matching students. Refine the name or admission number to narrow the results.';
+        else status.textContent=rows.length+' matching student(s) found. Choose one to fill the certificate.';
+      }
     }catch(error){
-      select.disabled=false;select.innerHTML='<option value="">Could not load student records</option>';
-      if(status)status.textContent='Roster unavailable: '+(error?.message||error);
+      select.innerHTML='<option value="">Search failed</option>';
+      if(status)status.textContent='Student search unavailable: '+(error?.message||error);
+    }finally{
+      if(button)button.disabled=false;
     }
   };
   window.selectAdminTransferCertificateStudent=function(id){
