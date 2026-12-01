@@ -4651,7 +4651,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 class="text-base font-extrabold text-slate-900">Issue a Transfer Certificate</h2>
-              <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Select a student to prefill available roster details, complete the remaining entries, then download the certificate using the supplied school form.</p>
+              <p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Select a student to prefill available roster details, complete the remaining entries, then download a clean A4 certificate using the supplied form wording and layout.</p>
             </div>
             <button type="button" onclick="window.loadAdminTransferCertificateClasses()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"><i data-lucide="refresh-cw" class="h-4 w-4"></i>Refresh classes</button>
           </div>
@@ -4730,7 +4730,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           </section>
 
           <section class="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <p class="text-[11px] leading-relaxed text-emerald-900">The downloaded PDF keeps the original Transfer Certificate layout. Class teacher, checked-by, and Principal signature spaces remain on the form.</p>
+            <p class="text-[11px] leading-relaxed text-emerald-900">The downloaded PDF uses a clean black-and-white A4 layout with the original certificate wording. Class teacher, checked-by, and Principal signature spaces remain blank.</p>
             <button type="button" id="tc-generate-button" onclick="window.generateAdminTransferCertificate()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-emerald-900"><i data-lucide="file-down" class="h-4 w-4"></i>Generate Transfer Certificate PDF</button>
           </section>
           <p id="tc-generation-status" class="hidden rounded-xl p-3 text-xs" role="status" aria-live="polite"></p>
@@ -17892,15 +17892,6 @@ body.admin-utility-page-open{overflow:hidden!important}
     if(classNumber)return certificateNumberToWords(classNumber);
     return text;
   }
-  function loadTransferCertificateTemplate(){
-    if(typeof window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE==='string')return Promise.resolve(window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE);
-    return new Promise((resolve,reject)=>{
-      const script=document.createElement('script');script.src=new URL('./assets/transfer-certificate-template.js',location.href).href;script.async=true;
-      script.onload=()=>typeof window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE==='string'?resolve(window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE):reject(new Error('The supplied school Transfer Certificate form could not be loaded.'));
-      script.onerror=()=>reject(new Error('The supplied school Transfer Certificate form could not be loaded.'));
-      document.head.appendChild(script);
-    });
-  }
   function newTransferCertificateId(){
     if(window.crypto?.randomUUID)return window.crypto.randomUUID();
     const bytes=new Uint8Array(16);
@@ -18090,6 +18081,124 @@ body.admin-utility-page-open{overflow:hidden!important}
       showToast('Certificate download failed: '+(error?.message||error),'error');
     }finally{if(button){button.disabled=false;button.innerHTML=original||'Download';if(window.lucide)window.lucide.createIcons();}}
   };
+  function buildAdminTransferCertificatePdf(PDF){
+    const pdf=new PDF({orientation:'portrait',unit:'pt',format:'a4',compress:true});
+    const pageWidth=pdf.internal.pageSize.getWidth(),pageHeight=pdf.internal.pageSize.getHeight();
+    const right=555,ink=18;
+    pdf.setTextColor(ink,ink,ink);pdf.setDrawColor(ink,ink,ink);pdf.setLineWidth(0.42);
+    const valueFor=id=>{
+      const field=document.getElementById(id);
+      const raw=id==='tc-issue-date'?certificateDateToDisplay(field?.value):field?.value;
+      return String(raw||'').replace(/\s+/g,' ').trim();
+    };
+    const write=(value,x,bottomY,{size=8.6,bold=false,maxWidth,align}={})=>{
+      const clean=String(value||'').replace(/\s+/g,' ').trim();if(!clean)return;
+      let fontSize=size;pdf.setFont('helvetica',bold?'bold':'normal');pdf.setFontSize(fontSize);
+      const available=Number.isFinite(maxWidth)?maxWidth:pageWidth-x-40;
+      while(fontSize>6&&pdf.getTextWidth(clean)>available){fontSize=Math.max(6,fontSize-0.25);pdf.setFontSize(fontSize);}
+      if(pdf.getTextWidth(clean)>available+0.1)throw new Error('A certificate entry is too long for its printed line. Shorten it and try again.');
+      const options=align?{align}:undefined;
+      pdf.text(clean,x,pageHeight-bottomY,options);
+    };
+    const rule=(x1,x2,bottomY)=>{if(x2>x1)pdf.line(x1,pageHeight-bottomY,x2,pageHeight-bottomY);};
+    const centered=(value,bottomY,size=8.6,bold=false)=>write(value,pageWidth/2,bottomY,{size,bold,align:'center'});
+    const drawField=(number,label,id,bottomY,{size=8.6,labelX=61,numberX=42,lineRight=right}={})=>{
+      if(number)write(number+'.',numberX,bottomY,{size});
+      write(label,labelX,bottomY,{size});
+      pdf.setFont('helvetica','normal');pdf.setFontSize(size);
+      const start=labelX+pdf.getTextWidth(label)+6,value=valueFor(id);
+      if(value)write(value,start+3,bottomY,{size,maxWidth:lineRight-start-6});
+      rule(start,lineRight,bottomY-3.2);
+    };
+    const drawShortField=(x,label,id,bottomY,lineRight,{size=8.6}={})=>{
+      write(label,x,bottomY,{size});
+      pdf.setFont('helvetica','normal');pdf.setFontSize(size);
+      const start=x+pdf.getTextWidth(label)+5,value=valueFor(id);
+      if(value)write(value,start+2,bottomY,{size,maxWidth:lineRight-start-4});
+      rule(start,lineRight,bottomY-3.2);
+    };
+
+    centered('ASHIANA PUBLIC SCHOOL',802,17,true);
+    centered('Sector 46-A, Chandigarh',785,10);
+    centered('Affiliated to C.B.S.E. Affiliation No. 2630065',770,8.8);
+    centered('email : ashianapublicschool@gmail.com',756,8.6);
+    centered('website : www.ashianapublicschool.com',743,8.6);
+    centered('TRANSFER CERTIFICATE',718,12.5,true);rule(222,373,714);
+
+    write('Affiliation No. 2630065',42,692,{size:8.6,bold:true});
+    write('U-DISE No. 04011600306',335,692,{size:8.6,bold:true});
+    write('School Code : 23052',42,675,{size:8.6,bold:true});
+    write('P.E.N. No.',335,675,{size:8.6,bold:true});
+    pdf.setFont('helvetica','bold');pdf.setFontSize(8.6);
+    const penX=335+pdf.getTextWidth('P.E.N. No.')+5,pen=valueFor('tc-pen-no');
+    if(pen)write(pen,penX+2,675,{size:8.6,maxWidth:right-penX-4});rule(penX,right,671.8);
+    write('Sr. No.',42,655,{size:8.6,bold:true});
+    pdf.setFont('helvetica','bold');pdf.setFontSize(8.6);
+    const serialX=42+pdf.getTextWidth('Sr. No.')+6,serial=valueFor('tc-serial-no');
+    if(serial)write(serial,serialX+2,655,{size:8.6,maxWidth:272});rule(serialX,272,651.8);
+    write('Admission No.',286,655,{size:8.6,bold:true});
+    pdf.setFont('helvetica','bold');pdf.setFontSize(8.6);
+    const admissionX=286+pdf.getTextWidth('Admission No.')+5,admission=valueFor('tc-admission-no');
+    if(admission)write(admission,admissionX+2,655,{size:8.6,maxWidth:right-admissionX-4});rule(admissionX,right,651.8);
+
+    drawField(1,"Pupil's Name",'tc-pupil-name',631);
+    drawField(2,'Father/Guardians Name','tc-father-name',610);
+    write('3.',42,589,{size:8.6});drawShortField(61,"Mother's Name",'tc-mother-name',589,326);
+    write('4.',337,589,{size:8.6});drawShortField(354,'Nationality','tc-nationality',589,right);
+    drawField(5,'Category SC/ST/OBC/GEN.','tc-category',568);
+    drawField(6,'Date of first admission in the School with class','tc-first-admission',547);
+    drawField(7,'Date of birth according to Admission Register (in figures)','tc-dob-figures',526);
+    drawShortField(61,'(in words)','tc-dob-words',507,right);
+
+    write('8.',42,485,{size:8.6});
+    const classLabel='Class in which the pupil last studied (in figures)';
+    write(classLabel,61,485,{size:8.6});pdf.setFont('helvetica','normal');pdf.setFontSize(8.6);
+    const classX=61+pdf.getTextWidth(classLabel)+6,classFigures=valueFor('tc-last-class-figures');
+    if(classFigures)write(classFigures,classX+2,485,{size:8.6,maxWidth:370-classX-2});rule(classX,370,481.8);
+    write('(in words)',379,485,{size:8.6});const classWords=valueFor('tc-last-class-words');
+    if(classWords)write(classWords,438,485,{size:8.6,maxWidth:right-441});rule(433,right,481.8);
+    drawField(9,'School/Board Annual Examination last taken with result','tc-last-exam-result',464);
+    drawField(10,'Whether failed, if so once/twice in the same class','tc-failed-class',443);
+
+    write('11.',42,422,{size:8.6});write('Subjects Studied :',61,422,{size:8.6});
+    const subjectTop=[
+      [151,'1.','tc-subject-1',259],[267,'2.','tc-subject-2',373],
+      [381,'3.','tc-subject-3',489],[497,'4.','tc-subject-4',right]
+    ];
+    subjectTop.forEach(([x,number,id,lineRight])=>{
+      write(number,x,422,{size:8.6});const value=valueFor(id),valueX=x+15;
+      if(value)write(value,valueX,422,{size:8.6,maxWidth:lineRight-valueX});rule(valueX-3,lineRight,418.8);
+    });
+    const subjectBottom=[
+      [61,'5.','tc-subject-5',178],[190,'6.','tc-subject-6',306],
+      [318,'7.','tc-subject-7',434],[446,'8.','tc-subject-8',right]
+    ];
+    subjectBottom.forEach(([x,number,id,lineRight])=>{
+      write(number,x,402,{size:8.6});const value=valueFor(id),valueX=x+15;
+      if(value)write(value,valueX,402,{size:8.6,maxWidth:lineRight-valueX});rule(valueX-3,lineRight,398.8);
+    });
+    drawShortField(61,'Any other','tc-other-subjects',380,right);
+
+    drawField(12,'Whether qualified for promotion to the higher class','tc-promotion-qualified',358);
+    write('If so, which class (in fig.)',61,339,{size:8.6});const promotedFigures=valueFor('tc-promotion-class-figures');
+    if(promotedFigures)write(promotedFigures,186,339,{size:8.6,maxWidth:330-186});rule(181,330,335.8);
+    write('(in words)',340,339,{size:8.6});const promotedWords=valueFor('tc-promotion-class-words');
+    if(promotedWords)write(promotedWords,399,339,{size:8.6,maxWidth:right-402});rule(394,right,335.8);
+    drawField(13,'Month upto which the (pupil has paid) school dues','tc-dues-through',316);
+    drawField(14,'Any fee concessions availed of : if so, the nature of such concession','tc-fee-concession',295,{size:8.1});
+    drawField(15,'Total No. of working days','tc-working-days',274);
+    drawField(16,'Total No. of working days present','tc-days-present',253);
+    drawField(17,'General conduct','tc-general-conduct',232);
+    drawField(18,'Date of issue of certificate','tc-issue-date',211);
+    drawField(19,'Reason for leaving the school','tc-leaving-reason',190);
+
+    centered('Checked by',99,8.6);
+    centered('(State full name and designation)',87,8.1);
+    write('Signature of',143,99,{size:8.6,align:'center'});
+    write('Class teacher',143,87,{size:8.6,align:'center'});
+    write('Principal',420,99,{size:8.6,align:'center'});
+    return pdf;
+  }
   window.generateAdminTransferCertificate=async function(){
     if(currentAuthUser?.type!=='ADMIN')return showToast('Administrator access is required to issue a certificate.','error');
     const form=document.getElementById('admin-transfer-certificate-form'),select=document.getElementById('tc-student-select'),button=document.getElementById('tc-generate-button');
@@ -18103,33 +18212,7 @@ body.admin-utility-page-open{overflow:hidden!important}
       if(typeof ensureIdCardExportLibraries==='function')await ensureIdCardExportLibraries();
       else if(!window.jspdf?.jsPDF)throw new Error('The PDF generator could not be loaded. Check your internet connection and try again.');
       const PDF=window.jspdf?.jsPDF;if(!PDF)throw new Error('PDF generator is unavailable. Reload the app and try again.');
-      const imageData=await loadTransferCertificateTemplate();
-      const pdf=new PDF({orientation:'portrait',unit:'pt',format:[612,1008],compress:true});
-      pdf.addImage(imageData,'JPEG',0,0,612,1008,undefined,'FAST');
-      pdf.setTextColor(18,18,18);pdf.setFont('helvetica','normal');
-      const x=p=>p*612/1110,y=p=>p*1008/1829;
-      const draw=(id,left,baseline,width,maxSize=9)=>{
-        const field=document.getElementById(id),rawValue=id==='tc-issue-date'?certificateDateToDisplay(field?.value):field?.value,value=String(rawValue||'').replace(/\s+/g,' ').trim();
-        if(!value)return;
-        let size=maxSize;pdf.setFontSize(size);
-        while(size>6&&pdf.getTextWidth(value)>x(width)){size-=0.25;pdf.setFontSize(size);}
-        if(pdf.getTextWidth(value)>x(width))throw new Error((field?.labels?.[0]?.textContent||'A certificate entry')+' is too long for the printed line. Shorten it and try again.');
-        pdf.text(value,x(left),y(baseline));
-      };
-      const rows=[
-        ['tc-serial-no',165,458,272],['tc-admission-no',600,458,394],['tc-pen-no',890,413,105],
-        ['tc-pupil-name',270,509,725],['tc-father-name',340,553,655],['tc-mother-name',318,596,321],['tc-nationality',733,596,261],
-        ['tc-category',397,639,597],['tc-first-admission',484,682,510],['tc-dob-figures',656,724,338],
-        ['tc-dob-words',239,769,755],['tc-last-class-figures',726,810,188],['tc-last-class-words',917,810,77],
-        ['tc-last-exam-result',697,854,297],['tc-failed-class',580,898,414],
-        ['tc-subject-1',293,942,151],['tc-subject-2',492,942,143],['tc-subject-3',664,942,165],['tc-subject-4',866,942,128],
-        ['tc-subject-5',252,986,155],['tc-subject-6',425,986,233],['tc-subject-7',683,986,223],['tc-subject-8',920,986,74],
-        ['tc-other-subjects',239,1028,755],['tc-promotion-qualified',611,1072,383],['tc-promotion-class-figures',379,1114,168],
-        ['tc-promotion-class-words',607,1114,387],['tc-dues-through',602,1158,392],['tc-fee-concession',692,1202,302],
-        ['tc-working-days',376,1244,618],['tc-days-present',552,1287,442],['tc-general-conduct',294,1330,700],
-        ['tc-issue-date',487,1375,507],['tc-leaving-reason',463,1417,531]
-      ];
-      rows.forEach(([id,left,baseline,width])=>draw(id,left,baseline,width,9));
+      const pdf=buildAdminTransferCertificatePdf(PDF);
       pdf.setProperties({title:'Ashiana Public School Transfer Certificate',subject:'Transfer Certificate'});
       const admission=document.getElementById('tc-admission-no')?.value||'';
       const name=document.getElementById('tc-pupil-name')?.value||'';
