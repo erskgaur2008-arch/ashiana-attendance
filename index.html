@@ -4683,10 +4683,10 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
               <label class="text-[11px] font-bold text-slate-700">4. Nationality<input id="tc-nationality" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
               <label class="text-[11px] font-bold text-slate-700">5. Category<input id="tc-category" placeholder="SC / ST / OBC / GEN" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
               <label class="text-[11px] font-bold text-slate-700">6. First admission date and class<input id="tc-first-admission" placeholder="Date and class" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
-              <label class="text-[11px] font-bold text-slate-700">7. Date of birth (figures)<input id="tc-dob-figures" placeholder="DD/MM/YYYY" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
-              <label class="text-[11px] font-bold text-slate-700">Date of birth (in words)<input id="tc-dob-words" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
-              <label class="text-[11px] font-bold text-slate-700">8. Last class studied (figures)<input id="tc-last-class-figures" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
-              <label class="text-[11px] font-bold text-slate-700">Last class studied (in words)<input id="tc-last-class-words" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">7. Date of birth (figures)<input id="tc-dob-figures" oninput="window.updateAdminTransferCertificateDobWords()" placeholder="DD/MM/YYYY" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Date of birth (in words)<input id="tc-dob-words" placeholder="Filled automatically from date of birth" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">8. Last class studied (figures)<input id="tc-last-class-figures" oninput="window.updateAdminTransferCertificateClassWords()" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Last class studied (in words)<input id="tc-last-class-words" placeholder="Filled automatically from class" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
               <label class="text-[11px] font-bold text-slate-700">9. Last school / board examination and result<input id="tc-last-exam-result" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
               <label class="text-[11px] font-bold text-slate-700">10. Failed in the same class (if any)<input id="tc-failed-class" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
             </div>
@@ -17833,6 +17833,51 @@ body.admin-utility-page-open{overflow:hidden!important}
     const match=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);
     return match?match[3]+'/'+match[2]+'/'+match[1]:String(value||'');
   }
+  function certificateNumberToWords(value){
+    const number=Number(value);
+    if(!Number.isInteger(number)||number<0||number>9999)return '';
+    const small=['Zero','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+    const tens=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+    if(number<20)return small[number];
+    if(number<100)return tens[Math.floor(number/10)]+(number%10?' '+small[number%10]:'');
+    if(number<1000)return small[Math.floor(number/100)]+' Hundred'+(number%100?' '+certificateNumberToWords(number%100):'');
+    if(number<2000)return 'One Thousand'+(number%1000?' '+certificateNumberToWords(number%1000):'');
+    return certificateNumberToWords(Math.floor(number/1000))+' Thousand'+(number%1000?' '+certificateNumberToWords(number%1000):'');
+  }
+  function certificateOrdinalToWords(value){
+    const number=Number(value);
+    const ordinals={1:'First',2:'Second',3:'Third',4:'Fourth',5:'Fifth',6:'Sixth',7:'Seventh',8:'Eighth',9:'Ninth',10:'Tenth',11:'Eleventh',12:'Twelfth',13:'Thirteenth',14:'Fourteenth',15:'Fifteenth',16:'Sixteenth',17:'Seventeenth',18:'Eighteenth',19:'Nineteenth',20:'Twentieth',30:'Thirtieth'};
+    if(ordinals[number])return ordinals[number];
+    if(number>20&&number<30)return 'Twenty '+ordinals[number%10];
+    if(number===31)return 'Thirty First';
+    return '';
+  }
+  function certificateDateToWords(value){
+    const raw=String(value||'').trim();
+    const iso=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/),dmy=raw.match(/^(\d{1,2})(?:\/|\.|-)(\d{1,2})(?:\/|\.|-)(\d{4})$/);
+    const year=Number(iso?iso[1]:dmy?.[3]),month=Number(iso?iso[2]:dmy?.[2]),day=Number(iso?iso[3]:dmy?.[1]);
+    if(!year||month<1||month>12||day<1||day>31)return '';
+    const date=new Date(Date.UTC(year,month-1,day));
+    if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return '';
+    const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    let yearWords='';
+    if(year>=2000&&year<2100)yearWords='Two Thousand'+(year===2000?'':' '+certificateNumberToWords(year-2000));
+    else if(year>=1900&&year<2000)yearWords='Nineteen'+(year===1900?' Hundred':' '+certificateNumberToWords(year-1900));
+    else yearWords=certificateNumberToWords(year);
+    return certificateOrdinalToWords(day)+' '+months[month-1]+' '+yearWords;
+  }
+  function certificateClassToWords(value){
+    const text=String(value||'').trim();if(!text)return '';
+    const normalized=text.toUpperCase().replace(/[.\s_-]+/g,' ').trim();
+    const schoolLevels={'PRE NUR':'Pre Nursery','PRE NURSERY':'Pre Nursery','NUR':'Nursery','NURSERY':'Nursery','LKG':'Lower KG','LOWER KG':'Lower KG','LOWER KINDERGARTEN':'Lower KG','UKG':'Upper KG','UPPER KG':'Upper KG','UPPER KINDERGARTEN':'Upper KG','KG':'KG','KINDERGARTEN':'KG'};
+    if(schoolLevels[normalized])return schoolLevels[normalized];
+    const romanClasses={I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10,XI:11,XII:12};
+    const roman=normalized.match(/^(?:CLASS |STD )?(XII|XI|IX|VIII|VII|VI|V|IV|III|II|I|X)$/);
+    const numeric=normalized.match(/^(?:CLASS |STD )?(\d{1,2})(?:ST|ND|RD|TH)?$/);
+    const classNumber=roman?romanClasses[roman[1]]:numeric?Number(numeric[1]):0;
+    if(classNumber)return certificateNumberToWords(classNumber);
+    return text;
+  }
   function loadTransferCertificateTemplate(){
     if(typeof window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE==='string')return Promise.resolve(window.ASHIANA_TRANSFER_CERTIFICATE_TEMPLATE);
     return new Promise((resolve,reject)=>{
@@ -17901,10 +17946,20 @@ body.admin-utility-page-open{overflow:hidden!important}
       'tc-mother-name':student.mother_name||'',
       'tc-category':student.category||'',
       'tc-dob-figures':certificateDateToDisplay(student.dob),
-      'tc-last-class-figures':student.class_name||''
+      'tc-dob-words':certificateDateToWords(student.dob),
+      'tc-last-class-figures':student.class_name||'',
+      'tc-last-class-words':certificateClassToWords(student.class_name)
     };
     Object.entries(values).forEach(([fieldId,value])=>{const field=document.getElementById(fieldId);if(field)field.value=value;});
     const status=document.getElementById('tc-generation-status');if(status)status.classList.add('hidden');
+  };
+  window.updateAdminTransferCertificateDobWords=function(){
+    const figures=document.getElementById('tc-dob-figures'),words=document.getElementById('tc-dob-words');
+    if(words)words.value=certificateDateToWords(figures?.value);
+  };
+  window.updateAdminTransferCertificateClassWords=function(){
+    const figures=document.getElementById('tc-last-class-figures'),words=document.getElementById('tc-last-class-words');
+    if(words)words.value=certificateClassToWords(figures?.value);
   };
   function renderAdminTransferCertificateArchive(){
     const body=document.getElementById('tc-archive-body'),search=String(document.getElementById('tc-archive-search')?.value||'').trim().toLowerCase();
