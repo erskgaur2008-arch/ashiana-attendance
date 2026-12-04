@@ -186,7 +186,34 @@
   const dateLabel = () => new Intl.DateTimeFormat("en-IN", {
     weekday: "long", day: "numeric", month: "long", year: "numeric"
   }).format(new Date());
+  const syncBackToTopButton = () => {
+    const button = document.getElementById("ashiana-admin-back-to-top");
+    const root = document.getElementById(ROOT_ID);
+    if (!button) return;
+    const dashboardVisible = !!root && !root.classList.contains("hidden") && root.getClientRects().length > 0;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body?.scrollTop || 0;
+    const visible = dashboardVisible && scrollTop > 260;
+    button.classList.toggle("is-visible", visible);
+    button.setAttribute("aria-hidden", String(!visible));
+    button.tabIndex = visible ? 0 : -1;
+  };
+  const ensureBackToTopButton = () => {
+    if (!document.getElementById("ashiana-admin-back-to-top")) {
+      const button = document.createElement("button");
+      button.id = "ashiana-admin-back-to-top";
+      button.type = "button";
+      button.className = "ashiana-admin-back-to-top";
+      button.setAttribute("aria-label", "Go to top");
+      button.title = "Go to top";
+      button.tabIndex = -1;
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>';
+      button.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+      document.body.appendChild(button);
+    }
+    syncBackToTopButton();
+  };
   const enhance = () => {
+    syncBackToTopButton();
     const root = document.getElementById(ROOT_ID);
     if (!root || root.classList.contains("hidden")) return;
     const grid = getMetricGrid(root);
@@ -258,18 +285,21 @@
   };
 
   const start = () => {
+    ensureBackToTopButton();
     enhance();
+    window.addEventListener("scroll", syncBackToTopButton, { passive: true });
+    window.addEventListener("resize", syncBackToTopButton, { passive: true });
     if (window.MutationObserver && document.body) {
       let queued = false;
       const observer = new MutationObserver(() => {
         if (queued) return;
         queued = true;
-        requestAnimationFrame(() => { queued = false; enhance(); });
+        requestAnimationFrame(() => { queued = false; enhance(); syncBackToTopButton(); });
       });
       observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
     }
-    window.addEventListener("focus", enhance);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) enhance(); });
+    window.addEventListener("focus", () => { enhance(); syncBackToTopButton(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { enhance(); syncBackToTopButton(); } });
     window.setInterval(enhance, 60000);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });

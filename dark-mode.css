@@ -918,7 +918,7 @@ html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items .admin-q
 .ashiana-modern-section-heading { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .ashiana-modern-section-heading h3 { margin:0; color:#143c2e; font-size:16px; font-weight:850; }
 .ashiana-modern-section-heading > span { color:#81958a; font-size:11px; }
-.ashiana-modern-action-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.ashiana-modern-action-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
 .ashiana-modern-action { display:flex; align-items:center; gap:10px; min-width:0; min-height:82px; padding:13px 12px; text-align:left; border:1px solid #e0eee7; border-radius:16px; background:linear-gradient(145deg,#fff,#f6fbf8); color:#163d30; box-shadow:0 3px 12px rgba(16,65,46,.045); cursor:pointer; }
 .ashiana-modern-action:active { transform:scale(.985); }
 .ashiana-modern-action-icon { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:11px; color:#00845f; background:#e3f8ee; font-size:20px; font-weight:800; }
@@ -926,7 +926,14 @@ html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items .admin-q
 .ashiana-modern-action-copy strong { color:#153d30; font-size:12px; line-height:1.25; font-weight:800; }
 .ashiana-modern-action-copy small { color:#82938b; font-size:10px; line-height:1.35; }
 .ashiana-modern-action-arrow { margin-left:auto; color:#91a69b; font-size:22px; }
+.ashiana-admin-back-to-top { position:fixed; right:22px; bottom:calc(22px + env(safe-area-inset-bottom)); z-index:60; display:grid; place-items:center; width:48px; height:48px; padding:0; border:1px solid rgba(255,255,255,.72); border-radius:16px; background:#087e57; color:#fff; box-shadow:0 8px 24px rgba(4,65,49,.24); opacity:0; visibility:hidden; pointer-events:none; transform:translateY(10px); transition:opacity .18s ease,transform .18s ease,visibility .18s ease,background .18s ease; cursor:pointer; }
+.ashiana-admin-back-to-top.is-visible { opacity:1; visibility:visible; pointer-events:auto; transform:translateY(0); }
+.ashiana-admin-back-to-top:hover { background:#056447; }
+.ashiana-admin-back-to-top:focus-visible { outline:3px solid #34d399; outline-offset:3px; }
+.ashiana-admin-back-to-top svg { width:21px; height:21px; stroke:currentColor; stroke-width:2.5; fill:none; stroke-linecap:round; stroke-linejoin:round; }
 html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action { background:linear-gradient(145deg,#142b20,#102019); border-color:#294638; }
+html[data-ashiana-theme="dark"] .ashiana-admin-back-to-top { background:#10a879; color:#062e22; }
+html[data-ashiana-theme="dark"] .ashiana-admin-back-to-top:hover { background:#34d399; }
 html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-section-heading h3,
 html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action-copy strong { color:#e4f3eb; }
 html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action-copy small,
@@ -944,6 +951,10 @@ html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-section-headi
   .ashiana-modern-action-icon { width:30px; height:30px; font-size:18px; }
   .ashiana-modern-action-copy strong { font-size:11px; }
   .ashiana-modern-action-copy small { font-size:9px; }
+  .ashiana-admin-back-to-top { right:14px; bottom:calc(16px + env(safe-area-inset-bottom)); width:44px; height:44px; border-radius:15px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ashiana-admin-back-to-top { transition:none; }
 }
 
 
@@ -1075,7 +1086,7 @@ html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-section-headi
   }
 
   #admin-portal-view .ashiana-modern-action-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
     gap: 14px !important;
   }
 
