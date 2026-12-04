@@ -158,7 +158,8 @@
     { label: "Faculty Management", description: "Staff records and assignments", match: /faculty|staff management/i, icon: "♙" },
     { label: "Student Management", description: "Admissions and student records", match: /student management|students/i, icon: "◎" },
     { label: "Attendance Reports", description: "Daily and monthly attendance", match: /attendance.*report|report.*attendance/i, icon: "▤" },
-    { label: "Fee Management", description: "Collections and fee status", match: /fee management|fees/i, icon: "₹" }
+    { label: "Fee Management", description: "Collections and fee status", match: /fee management|fees/i, icon: "₹" },
+    { label: "Absent Today", description: "Record staff with no punches", icon: "×", run: () => window.recordAbsentStaffToday?.() }
   ];
   const findMenuAction = (pattern) => {
     const menu = document.getElementById("admin-side-menu");
@@ -240,6 +241,10 @@
         button.querySelector("strong").textContent = action.label;
         button.querySelector("small").textContent = action.description;
         button.addEventListener("click", () => {
+          if (typeof action.run === "function") {
+            action.run();
+            return;
+          }
           const target = findMenuAction(action.match);
           if (target) target.click();
           else {
