@@ -695,7 +695,15 @@ async function updateTripStudentBoarding(db: any, driver: any, tripId: string, s
   fail(409, "STUDENT_DEBOARD_FAILED");
 }
 
-async function signedDriverPhotoUrl(db: any, path: unknown) {\n  const safePath = clean(path, 220);\n  if (!safePath) return "";\n  const { data, error } = await db.storage.from("driver-photos").createSignedUrl(safePath, 3600);\n  if (error) { console.warn("Driver profile photo URL unavailable:", error.message); return ""; }\n  return data?.signedUrl || "";\n}\n\nasync function familyStatus(db: any, studentId: string) {
+async function signedDriverPhotoUrl(db: any, path: unknown) {
+  const safePath = clean(path, 220);
+  if (!safePath) return "";
+  const { data, error } = await db.storage.from("driver-photos").createSignedUrl(safePath, 3600);
+  if (error) { console.warn("Driver profile photo URL unavailable:", error.message); return ""; }
+  return data?.signedUrl || "";
+}
+
+async function familyStatus(db: any, studentId: string) {
   const { data: assignment, error: assignmentError } = await db.from("student_transport_assignments")
     .select("student_id,route_id,stop_id,active").eq("student_id", studentId).eq("active", true).maybeSingle();
   if (assignmentError) throw assignmentError;
