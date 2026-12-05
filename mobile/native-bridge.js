@@ -18,6 +18,10 @@ function isNativeAndroid() {
   return Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
 }
 
+function isDriverNativeApp() {
+  return String(document.documentElement?.dataset?.ashianaNativeRole || "").toLowerCase() === "driver";
+}
+
 let nativePasskeyInitError = null;
 const nativePasskeyInit = isNativeAndroid()
   ? CapacitorPasskey.autoShimWebAuthn().catch(error => {
@@ -140,6 +144,7 @@ async function stopTransportLocationTracking() {
 
 async function requestNotificationPermission() {
   if (!isNativeAndroid()) return false;
+  if (isDriverNativeApp()) return false;
   const permission = await PushNotifications.checkPermissions();
   const result = permission.receive === "granted" ? permission : await PushNotifications.requestPermissions();
   return result.receive === "granted";
@@ -154,6 +159,7 @@ function getRegisteredPushToken() {
 
 async function registerPushNotifications() {
   if (!isNativeAndroid()) throw new Error("Native push notifications are available only in the Android app.");
+  if (isDriverNativeApp()) throw new Error("Push notifications are not enabled in the Driver app.");
   const permission = await PushNotifications.checkPermissions();
   const result = permission.receive === "granted" ? permission : await PushNotifications.requestPermissions();
   if (result.receive !== "granted") throw new Error("Notification permission was not granted.");
@@ -478,7 +484,7 @@ const PUSH_FUNCTION_URL = "https://oalfzgluqroqbbrulhpr.supabase.co/functions/v1
 const PUSH_ANON_KEY = "sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg";
 let staffPushRegistrationInFlight = false;
 async function registerStaffPushForSession() {
-  if (!isNativeAndroid() || staffPushRegistrationInFlight) return false;
+  if (!isNativeAndroid() || isDriverNativeApp() || staffPushRegistrationInFlight) return false;
   let accessToken = "";
   try {
     const auth = JSON.parse(window.localStorage.getItem(STAFF_ADMIN_AUTH_KEY) || "null");
@@ -511,7 +517,7 @@ async function registerStaffPushForSession() {
 
 // Auth storage is written in the same tab, so periodically detect a completed
 // Staff/Admin sign-in. No student session token is read or persisted here.
-if (isNativeAndroid()) {
+if (isNativeAndroid() && !isDriverNativeApp()) {
   let lastStaffAuthToken = "";
   window.setInterval(() => {
     let current = "";

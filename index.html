@@ -16777,6 +16777,7 @@ function addMessage(text,type){
     }catch(e){console.warn("Ashiana notification setup:",e?.message||e);}
   }
   async function requestPermission(){
+    if(String(document.documentElement?.dataset?.ashianaNativeRole||"").toLowerCase()==="driver")return;
     if(window.AshianaNative?.isAndroid?.()){
       try{await window.AshianaNative.requestNotificationPermission?.();}catch(e){console.warn("Notification permission:",e?.message||e);}
       return;
