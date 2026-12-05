@@ -646,8 +646,8 @@
         latitude: Number(location.latitude ?? location.coords?.latitude),
         longitude: Number(location.longitude ?? location.coords?.longitude),
         accuracy_m: Number(location.accuracy ?? location.coords?.accuracy),
-        speed_kmh: (() => { const v = Number(location.speed ?? location.coords?.speed); return Number.isFinite(v) && v >= 0 ? v * 3.6 : null; })(),
-        heading_deg: (() => { const v = Number(location.heading ?? location.coords?.heading); return Number.isFinite(v) && v >= 0 && v < 360 ? v : null; })(),
+        speed_kmh: (() => { const raw = location.speed ?? location.coords?.speed; const v = raw == null ? NaN : Number(raw); return Number.isFinite(v) && v >= 0 ? v * 3.6 : null; })(),
+        heading_deg: (() => { const raw = location.heading ?? location.coords?.heading; const v = raw == null ? NaN : Number(raw); return Number.isFinite(v) && v >= 0 && v < 360 ? v : null; })(),
         captured_at: new Date(Number(location.time || location.timestamp || now)).toISOString(),
       });
       const statusEl = $("staff-transport-location-status");
