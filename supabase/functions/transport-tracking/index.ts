@@ -730,7 +730,8 @@ async function signedDriverPhotoUrl(db: any, path: unknown) {\n  const safePath 
     if (driverResult.error) throw driverResult.error;
     vehicle = vehicleResult.data;
     trip = tripResult.data;
-    driverName = driverResult.data?.driver_name || "";\n    driverProfile = driverResult.data || null;
+    driverName = driverResult.data?.driver_name || "";
+    driverProfile = driverResult.data || null;
     if (trip) {
       const { data, error } = await db.from("transport_live_locations")
         .select("latitude,longitude,accuracy_m,captured_at,updated_at").eq("trip_id", trip.id).maybeSingle();
@@ -747,6 +748,7 @@ async function signedDriverPhotoUrl(db: any, path: unknown) {\n  const safePath 
     stops: stopsResult.data || [],
     vehicle,
     driver_name: driverName,
+    driver: driverProfile ? { name: driverProfile.driver_name || "Driver", phone: driverProfile.phone || "", photo_url: await signedDriverPhotoUrl(db, driverProfile.photo_path) } : null,
     active_trip: trip,
     location: location ? { ...location, live } : null,
   };
