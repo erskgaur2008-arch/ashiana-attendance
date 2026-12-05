@@ -2118,6 +2118,14 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           <button type="button" id="staff-biometric-disable-button" onclick="window.__ashianaDisableStaffBiometric()" style="display:none" class="w-full py-1.5 text-[10px] font-semibold text-slate-500 hover:text-red-600">Remove fingerprint login from this phone</button>
         </form>
 
+        <!-- DRIVER LOGIN FORM: independent driver_code and PIN, no staff account -->
+        <form id="driver-login-form" class="space-y-3.5 hidden" onsubmit="return window.__ashianaStandaloneLogin('driver', event)">
+          <div class="p-2.5 bg-cyan-50 border border-cyan-200 rounded-xl flex items-center space-x-2 text-xs text-cyan-950"><i data-lucide="bus-front" class="w-4 h-4 text-cyan-800 flex-shrink-0"></i><span>Sign in with the Driver ID and PIN issued by your administrator.</span></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Driver ID</label><input type="text" id="driver-login-id" required autocomplete="username" autocapitalize="characters" maxlength="30" placeholder="e.g. DRV-00001" class="w-full text-xs px-3.5 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-700 focus:outline-none focus:bg-white font-mono font-bold uppercase"></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Driver PIN</label><input type="password" id="driver-login-pin" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="current-password" placeholder="••••" class="w-full text-xs px-3.5 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-700 focus:outline-none focus:bg-white font-mono tracking-widest text-base font-bold"></div>
+          <button type="submit" class="w-full py-3 bg-cyan-900 hover:bg-cyan-950 text-white font-bold rounded-xl text-xs flex items-center justify-center space-x-2 shadow-lg"><i data-lucide="log-in" class="w-4 h-4"></i><span>Sign In to Driver App</span></button>
+        </form>
+
         <!-- ADMIN LOGIN FORM -->
         <form id="admin-login-form" class="space-y-3.5 hidden" onsubmit="return window.__ashianaStandaloneLogin('admin', event)">
           <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center space-x-2 text-xs text-emerald-950">
@@ -2241,6 +2249,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
             }
             if (requested === "staff" || requested === "teacher" || requested === "teacher-staff") return "teacher";
             if (requested === "admin" || requested === "administrator") return "admin";
+            if (requested === "driver") return "driver";
             if (requested === "student") return "student";
           } catch (_) {}
           return "";
@@ -2251,6 +2260,12 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           var gateway = document.getElementById("auth-gateway-view");
           var selectorWrap = document.getElementById("login-role-select-wrap");
           if (!gateway) return routeRole;
+
+          var nativeRole = String(document.documentElement?.getAttribute("data-ashiana-native-role") || "").trim().toLowerCase();
+          if (routeRole === "driver" && !nativeRole) {
+            document.documentElement.setAttribute("data-ashiana-native-role", "driver");
+            document.documentElement.dataset.ashianaRuntimeDriverRole = "true";
+          }
 
           if (routeRole) {
             gateway.classList.add("login-route-only");
@@ -2275,11 +2290,12 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
         }
 
         function applyAshianaLoginRole(role) {
-          var selected = ["teacher", "admin", "student"].indexOf(String(role)) >= 0 ? String(role) : "teacher";
+          var selected = ["teacher", "admin", "student", "driver"].indexOf(String(role)) >= 0 ? String(role) : "teacher";
           var map = {
             teacher: document.getElementById("teacher-login-form"),
             admin: document.getElementById("admin-login-form"),
-            student: document.getElementById("student-login-form")
+            student: document.getElementById("student-login-form"),
+            driver: document.getElementById("driver-login-form")
           };
 
           Object.keys(map).forEach(function (key) {
@@ -2300,7 +2316,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           if (selector) selector.value = selected;
           var roleTitle = document.getElementById("login-role-title");
           var nativeAppRole = String(document.documentElement?.getAttribute("data-ashiana-native-role") || "").trim().toLowerCase();
-          if (roleTitle) roleTitle.textContent = nativeAppRole === "driver" ? "DRIVER LOGIN" : selected === "admin" ? "ADMIN LOGIN" : selected === "student" ? "STUDENT LOGIN" : "TEACHER LOGIN";
+          if (roleTitle) roleTitle.textContent = nativeAppRole === "driver" || selected === "driver" ? "DRIVER LOGIN" : selected === "admin" ? "ADMIN LOGIN" : selected === "student" ? "STUDENT LOGIN" : "TEACHER LOGIN";
           var nativeRole = document.getElementById("login-role-" + selected);
           if (nativeRole) nativeRole.checked = true;
 
@@ -2680,6 +2696,57 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
               return false;
             }
 
+            if (role === "driver") {
+              var driverId = String(document.getElementById("driver-login-id")?.value || "").trim().toUpperCase();
+              var driverPin = String(document.getElementById("driver-login-pin")?.value || "").trim();
+              if (!/^[A-Z0-9_-]{2,30}$/.test(driverId) || !/^\d{4}$/.test(driverPin)) {
+                throw new Error("Enter your Driver ID and 4-digit PIN.");
+              }
+              var driverClient = await ashianaGetStudentLoginClient();
+              var driverLogin = await driverClient.functions.invoke("transport-tracking", {
+                body: { action: "driver-login", driver_code: driverId, pin: driverPin }
+              });
+              if (driverLogin.error || !driverLogin.data?.success) {
+                var driverErrorMessage = driverLogin.data?.error || driverLogin.error?.message || "Driver sign-in failed.";
+                try {
+                  var driverErrorContext = driverLogin.error?.context;
+                  if (driverErrorContext) {
+                    var driverPayload = await driverErrorContext.clone().json();
+                    driverErrorMessage = driverPayload?.error || driverPayload?.message || driverErrorMessage;
+                  }
+                } catch (_) {}
+                throw new Error(driverErrorMessage);
+              }
+              var driverToken = String(driverLogin.data?.driver_session_token || "");
+              var driverProfile = driverLogin.data?.driver;
+              if (!/^[a-f0-9]{64}$/i.test(driverToken) || !driverProfile?.id || !driverProfile?.driver_code) {
+                throw new Error("Driver session could not be created. Please try again.");
+              }
+
+              // Driver sessions use their own revocable token and never create
+              // or inherit a teacher/staff Supabase Auth identity.
+              try {
+                var driverMainClient = await ashianaGetMainSupabaseClient();
+                await driverMainClient.auth.signOut({ scope: "local" });
+                await ashianaClearMainAuthStorage();
+              } catch (_) { await ashianaClearMainAuthStorage(); }
+              localStorage.setItem("aps_transport_driver_session_token_v1", driverToken);
+              sessionStorage.setItem("aps_transport_driver_session_token_v1", driverToken);
+              var pendingDriverUser = { type: "DRIVER", driverRecord: driverProfile };
+              sessionStorage.setItem("aps_current_auth_session_v1", JSON.stringify(pendingDriverUser));
+              sessionStorage.setItem("aps_login_handoff_v1", "DRIVER");
+              if (typeof window.__ashianaFinishDriverLogin === "function") {
+                var driverOpened = window.__ashianaFinishDriverLogin(pendingDriverUser);
+                if (driverOpened) {
+                  ashianaLoginMessage("Driver sign-in successful. Driver workspace loaded.", "success");
+                  return false;
+                }
+              }
+              ashianaLoginMessage("Driver sign-in successful. Opening your workspace…", "success");
+              window.location.replace(window.location.href.split("#")[0]);
+              return false;
+            }
+
             if (role === "student") {
               var admission = String(document.getElementById("student-login-admission")?.value || "").trim().toUpperCase();
               var dob = String(document.getElementById("student-login-dob")?.value || "").replace(/\D/g, "");
@@ -2796,6 +2863,8 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
               message = "ID card expired. Please contact the school administrator.";
             } else if (message.includes("INVALID_PIN") || message.includes("STAFF_NOT_FOUND")) {
               message = "Incorrect Employee ID/email or PIN.";
+            } else if (message.includes("INVALID_DRIVER_CREDENTIALS")) {
+              message = "Incorrect Driver ID or PIN.";
             } else if (/invalid login credentials|invalid password|user not found/i.test(message)) {
               message = role === "admin"
                 ? "Invalid Administrator email or password."
@@ -5163,11 +5232,6 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <input type="email" id="add-staff-email" required placeholder="faculty@ashianapublicschool.com" class="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-xl font-mono">
         </div>
 
-        <label class="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[10px] leading-relaxed text-emerald-900">
-          <input type="checkbox" id="add-staff-transport-driver" class="mt-0.5 h-4 w-4 accent-emerald-700">
-          <span><b class="block text-xs">Enable Transport Driver login</b>Uses this staff member’s Employee ID and 4-digit PIN. Route and vehicle assignment is completed in Transport Tracking.</span>
-        </label>
-        
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-[11px] font-bold text-slate-700 mb-1">Phone</label>
@@ -5952,6 +6016,36 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           if (!savedUser && savedStudentRaw) savedUser = JSON.parse(savedStudentRaw);
         } catch (_) {
           savedUser = null;
+        }
+        let secureDriverToken = "";
+        try {
+          secureDriverToken = String(localStorage.getItem("aps_transport_driver_session_token_v1") || sessionStorage.getItem("aps_transport_driver_session_token_v1") || "");
+        } catch (_) {}
+        if (/^[a-f0-9]{64}$/i.test(secureDriverToken)) {
+          savedUser = savedUser?.type === "DRIVER" ? savedUser : { type: "DRIVER", driverRecord: {} };
+        }
+        if (savedUser?.type === "DRIVER") {
+          // Revalidate the opaque driver session on every launch. Driver
+          // identities never use or restore the school staff Auth session.
+          const sharedAuthKey = "sb-oalfzgluqroqbbrulhpr-auth-token";
+          let hasSharedAuthSession = false;
+          try { hasSharedAuthSession = Boolean(localStorage.getItem(sharedAuthKey) || sessionStorage.getItem(sharedAuthKey)); } catch (_) {}
+          if (hasSharedAuthSession) { try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_) {} }
+          const { data: driverSession, error: driverSessionError } = await supabaseClient.functions.invoke("transport-tracking", {
+            body: { action: "driver-session", driver_session_token: secureDriverToken }
+          });
+          if (driverSessionError || !driverSession?.success || !driverSession?.driver?.id) {
+            try { localStorage.removeItem("aps_transport_driver_session_token_v1"); sessionStorage.removeItem("aps_transport_driver_session_token_v1"); sessionStorage.removeItem(STORAGE_KEY_CURRENT_USER); sessionStorage.removeItem("aps_login_handoff_v1"); } catch (_) {}
+            currentAuthUser = null;
+            currentStaffId = null;
+            return false;
+          }
+          const restoredDriverUser = { type: "DRIVER", driverRecord: driverSession.driver };
+          sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(restoredDriverUser));
+          sessionStorage.removeItem("aps_login_handoff_v1");
+          currentAuthUser = restoredDriverUser;
+          currentStaffId = null;
+          return true;
         }
         // The opaque native token survives Android WebView destruction.
         if (/^[a-f0-9]{64}$/i.test(secureStudentToken)) {
@@ -8415,6 +8509,10 @@ async function refreshStudentPortalData(){
 
     async function handleLogout(message = "Signed out safely.") {
       try { window.closeTeacherTaskRealtime?.(); } catch (_) {}
+      if (currentAuthUser?.type === "DRIVER") {
+        try { await window.__ashianaRevokeTransportDriverSession?.(); } catch (_) {}
+        try { window.resetTransportDriverPortal?.(); } catch (_) {}
+      }
       try { if (supabaseClient) await supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) {}
       try { sessionStorage.removeItem(staffPortalTabStorageKey(currentAuthUser)); } catch (_) {}
       currentAuthUser = null;
@@ -8434,6 +8532,8 @@ async function refreshStudentPortalData(){
       }
       sessionStorage.removeItem("aps_student_session_token_v1");
       localStorage.removeItem("aps_student_session_token_v1");
+      sessionStorage.removeItem("aps_transport_driver_session_token_v1");
+      localStorage.removeItem("aps_transport_driver_session_token_v1");
       try { localStorage.removeItem("sb-oalfzgluqroqbbrulhpr-auth-token"); } catch (_) {}
       try { localStorage.removeItem("aps_student_session_expiry_v1"); } catch (_) {}
       try { sessionStorage.removeItem("aps_student_session_expiry_v1"); } catch (_) {}
@@ -8483,6 +8583,24 @@ async function refreshStudentPortalData(){
       }
     };
 
+    window.__ashianaFinishDriverLogin = function (driverUser) {
+      try {
+        if (!driverUser || driverUser.type !== "DRIVER" || !driverUser.driverRecord?.id) return false;
+        currentAuthUser = driverUser;
+        currentStaffId = null;
+        currentPortal = "staff";
+        sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(driverUser));
+        sessionStorage.removeItem("aps_login_handoff_v1");
+        sessionStorage.removeItem("aps_admin_login_handoff_v1");
+        applyAuthenticatedUI();
+        try { if (window.lucide) lucide.createIcons(); } catch (_) {}
+        return true;
+      } catch (error) {
+        console.error("Ashiana Driver handoff failed:", error);
+        return false;
+      }
+    };
+
     // Direct Admin login handoff. The lightweight login bridge is declared
     // earlier in the HTML, so this global lets Android Chrome/PWA open the
     // console without a fragile full-page reload.
@@ -8517,6 +8635,7 @@ async function refreshStudentPortalData(){
       // failed just because a secondary dashboard widget cannot render.
       try {
         if (!currentAuthUser) {
+          window.resetTransportDriverPortal?.();
           authGateway?.classList.remove("hidden");
           staffPortal?.classList.add("hidden");
           adminPortal?.classList.add("hidden");
@@ -8535,7 +8654,7 @@ async function refreshStudentPortalData(){
           try { sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(currentAuthUser)); } catch (_) {}
         }
 
-        try {
+        if (currentAuthUser.type !== "DRIVER") try {
           const role=currentAuthUser.type==='STAFF'?getAccessRole(currentAuthUser):currentAuthUser.type;
           const permissionLoad=window.AshianaRolePermissions?.loadForUser({client:supabaseClient,user:currentAuthUser,role});
           applyPortalModulePermissions();
@@ -8543,7 +8662,7 @@ async function refreshStudentPortalData(){
         } catch(permissionError) {
           console.warn("Could not initialize role module permissions:",permissionError);
         }
-        if (currentAuthUser.type === "STAFF") setTimeout(() => window.initTransportDriverPortal?.(), 0);
+        if (currentAuthUser.type === "DRIVER") setTimeout(() => window.initTransportDriverPortal?.(), 0);
         else window.resetTransportDriverPortal?.();
 
         authGateway?.classList.add("hidden");
@@ -8588,6 +8707,27 @@ async function refreshStudentPortalData(){
             staffPortal?.classList.add("hidden");
             adminPortal?.classList.add("hidden");
             try { populateStudentPortal(currentAuthUser.studentRecord); } catch (_) {}
+          }
+          return;
+        } else if (currentAuthUser.type === "DRIVER") {
+          const driver = currentAuthUser.driverRecord || {};
+          if (navAvatar) {
+            navAvatar.innerText = "DR";
+            navAvatar.className = "w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-cyan-800 text-white font-bold flex items-center justify-center text-[10px]";
+            navAvatar.removeAttribute("role"); navAvatar.removeAttribute("tabindex"); navAvatar.removeAttribute("aria-label");
+            navAvatar.onclick = null; navAvatar.onkeydown = null;
+          }
+          if (navName) navName.innerText = driver.driver_name || driver.name || "Driver";
+          if (navRole) navRole.innerText = "Transport Driver";
+          const headerName = document.getElementById("staff-header-display-name");
+          if (headerName) headerName.innerText = driver.driver_name || driver.name || "Driver";
+          const drawerTitle = document.getElementById("staff-drawer-title");
+          const drawerRole = document.getElementById("staff-drawer-role");
+          if (drawerTitle) drawerTitle.innerText = "Driver Menu";
+          if (drawerRole) drawerRole.innerText = driver.driver_code || "Transport Driver";
+          try { switchPortal("staff"); } catch (error) {
+            console.warn("Driver workspace view switch warning:", error);
+            staffPortal?.classList.remove("hidden"); adminPortal?.classList.add("hidden"); studentPortal?.classList.add("hidden");
           }
           return;
         } else {
@@ -13890,9 +14030,6 @@ window.addEventListener('load',async function(){
       if (qualificationInput) qualificationInput.value = "";
       if (emailInput) emailInput.value = "";
       if (pinInput) pinInput.value = "";
-      const driverInput = document.getElementById("add-staff-transport-driver");
-      if (driverInput) driverInput.checked = false;
-
       document.getElementById("admin-add-staff-modal")?.classList.remove("hidden");
       if (window.lucide) lucide.createIcons();
     }
@@ -13913,8 +14050,6 @@ window.addEventListener('load',async function(){
       const address = document.getElementById("add-staff-address").value.trim();
       const validThru = document.getElementById("add-staff-valid-thru").value;
       const pin = document.getElementById("add-staff-pin").value.trim();
-      const enableTransportDriver = Boolean(document.getElementById("add-staff-transport-driver")?.checked);
-
       if (!/^\d{4}$/.test(pin)) {
         showToast("Staff PIN must be exactly 4 digits.", "error");
         return;
@@ -13951,19 +14086,6 @@ window.addEventListener('load',async function(){
           .eq('id', result.staff.id);
         if (profileError) throw profileError;
 
-        let driverSetupWarning = "";
-        if (enableTransportDriver) {
-          try {
-            const { data: driverResult, error: driverError } = await supabaseClient.functions.invoke("transport-tracking", {
-              body: { action: "driver-register", staff_id: result.staff.id }
-            });
-            if (driverError || !driverResult?.success) throw new Error(driverResult?.error || driverError?.message || "Transport driver setup is unavailable.");
-          } catch (driverError) {
-            console.warn("Staff account created but transport driver registration did not finish:", driverError?.message || driverError);
-            driverSetupWarning = " The staff login was created; finish its driver setup from Transport Tracking after the transport service is available.";
-          }
-        }
-
         const newStaff = {
           id: result.staff.id, empId, name, department, role, qualification, email,
           phone, address, validThru, pinHash: "", status: 'ACTIVE'
@@ -13973,7 +14095,7 @@ window.addEventListener('load',async function(){
 
         recordAuditLog("STAFF_ENROLLED", name, `Enrolled new faculty ${empId} (${role})`);
         playTone('SUCCESS');
-        showToast(driverSetupWarning ? `Staff login ${empId} was created.${driverSetupWarning}` : enableTransportDriver ? `Driver login ${empId} was created and enabled.` : `Faculty ${name} enrolled successfully with a secure 4-digit PIN!`, driverSetupWarning ? "info" : "success");
+        showToast(`Faculty ${name} enrolled successfully with a secure 4-digit PIN!`, "success");
         closeAddStaffModal();
         renderStaffDirectoryTable();
         updateKPICards();
@@ -17817,8 +17939,8 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
             <div class="grid grid-cols-2 gap-2"><label class="block text-[10px] font-bold text-slate-600">Vehicle type<input id="transport-vehicle-type" maxlength="60" value="School Bus" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label><label class="block text-[10px] font-bold text-slate-600">Seating capacity<input id="transport-vehicle-capacity" type="number" min="0" max="300" value="0" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label></div>
             <div class="flex gap-2"><button class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save vehicle</button><button type="button" onclick="resetTransportVehicleForm()" class="rounded-xl border px-4 py-2.5 text-xs font-bold text-slate-600">Clear</button></div>
           </form>
-          <div class="space-y-3 rounded-2xl border bg-white p-4 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-slate-900">Driver accounts</h3><p class="mt-1 text-[10px] text-slate-500">Create a staff login with a secure 4-digit PIN or enable an existing staff login.</p></div><button type="button" onclick="openTransportDriverCreate()" class="rounded-xl bg-cyan-800 px-3 py-2 text-[10px] font-extrabold text-white">Create driver login</button></div>
-            <form onsubmit="registerExistingTransportDriver(event)" class="flex gap-2"><select id="transport-available-staff" required class="min-w-0 flex-1 rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select active staff account</option></select><button class="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-[10px] font-extrabold text-cyan-900">Enable</button></form>
+          <div class="space-y-3 rounded-2xl border bg-white p-4 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-slate-900">Driver accounts</h3><p class="mt-1 text-[10px] text-slate-500">Independent driver IDs and PINs. Driver records are kept separately from teacher and staff accounts.</p></div><button type="button" onclick="openTransportDriverCreate()" class="rounded-xl bg-cyan-800 px-3 py-2 text-[10px] font-extrabold text-white">Create driver</button></div>
+            <p class="rounded-xl bg-cyan-50 p-3 text-[10px] leading-relaxed text-cyan-900">Each driver receives a unique Driver ID (automatically generated as DRV-00001) and a separate 4-digit PIN. You can edit the profile or reset the PIN at any time.</p>
           </div>
         </div>
         <div class="rounded-2xl border bg-white p-4 shadow-sm"><h3 class="font-extrabold text-slate-900">Assign driver to a vehicle and route</h3><form onsubmit="assignTransportDriver(event)" class="mt-3 grid gap-2 sm:grid-cols-4"><select id="transport-assignment-driver" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select driver</option></select><select id="transport-assignment-vehicle" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select vehicle</option></select><select id="transport-assignment-route" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select route</option></select><button class="rounded-xl bg-emerald-800 px-3 py-2.5 text-xs font-extrabold text-white">Save assignment</button></form><div id="transport-driver-list" class="mt-3 grid gap-2 md:grid-cols-2"></div></div>
@@ -17837,6 +17959,18 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       </section>
     </div>
   </section>
+</div>
+
+<div id="transport-driver-modal" class="hidden fixed inset-0 z-[250] items-center justify-center bg-slate-950/70 p-4" role="dialog" aria-modal="true" aria-labelledby="transport-driver-modal-title" onclick="if(event.target===this)closeTransportDriverForm()">
+  <form onsubmit="saveTransportDriver(event)" class="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-2xl">
+    <div class="flex items-start justify-between gap-3"><div><h2 id="transport-driver-modal-title" class="text-lg font-extrabold text-slate-900">Create driver account</h2><p class="mt-1 text-xs text-slate-500">This identity is stored separately from the staff database.</p></div><button type="button" onclick="closeTransportDriverForm()" class="rounded-lg border px-2.5 py-1.5 text-xs font-bold text-slate-600">Close</button></div>
+    <input id="transport-driver-id" type="hidden">
+    <label class="block text-xs font-bold text-slate-700">Driver name<input id="transport-driver-name" required minlength="2" maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Full name"></label>
+    <label class="block text-xs font-bold text-slate-700">Driver ID<input id="transport-driver-code" maxlength="30" pattern="[A-Za-z0-9_-]{2,30}" class="mt-1 w-full rounded-xl border border-slate-300 p-3 font-mono text-sm uppercase" placeholder="Auto-generate (DRV-00001)"><span class="mt-1 block text-[10px] font-normal text-slate-500">Leave blank to assign the next unique DRV ID. You can set a custom ID if needed.</span></label>
+    <label class="block text-xs font-bold text-slate-700">Phone (optional)<input id="transport-driver-phone" type="tel" maxlength="20" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Driver contact number"></label>
+    <label class="block text-xs font-bold text-slate-700">4-digit driver PIN<input id="transport-driver-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" class="mt-1 w-full rounded-xl border border-slate-300 p-3 font-mono tracking-widest" placeholder="••••"><span class="mt-1 block text-[10px] font-normal text-slate-500">Required when creating. Leave blank while editing to keep the current PIN.</span></label>
+    <div class="flex justify-end gap-2"><button type="button" onclick="closeTransportDriverForm()" class="rounded-xl border px-4 py-2.5 text-xs font-bold text-slate-600">Cancel</button><button class="rounded-xl bg-cyan-900 px-4 py-2.5 text-xs font-extrabold text-white">Save driver</button></div>
+  </form>
 </div>
 
 <!-- Live staff location tracker: explicit opt-in, last-known point only, foreground updates. -->
@@ -18103,6 +18237,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 html[data-ashiana-native-role="driver"] #staff-side-drawer [data-role-module],
 html[data-ashiana-native-role="driver"] #staff-drawer-parent-messages,
 html[data-ashiana-native-role="driver"] #staff-drawer-fees,
+html[data-ashiana-native-role="driver"] #staff-avatar-circle,
 html[data-ashiana-native-role="driver"] #staff-side-drawer .my-3,
 html[data-ashiana-native-role="driver"] #staff-tab-history,
 html[data-ashiana-native-role="driver"] #staff-tab-tasks,

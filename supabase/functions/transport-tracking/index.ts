@@ -24,14 +24,17 @@ function requiredId(value: unknown, label: string) {
   if (!uuidPattern.test(id)) fail(400, `INVALID_${label.toUpperCase().replace(/\s+/g, "_")}`);
   return id;
 }
-function requiredStaffId(value: unknown) {
-  const id = clean(value, 80);
-  if (!id) fail(400, "INVALID_STAFF_ID");
-  return id;
-}
 function validTime(value: unknown) {
   const time = clean(value, 8);
   return /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time) ? time : "";
+}
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function newDriverSessionToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 Deno.serve(async (req: Request) => {
@@ -61,23 +64,107 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, ...(await familyStatus(db, String(studentId))) });
     }
 
+    if (action === "driver-login") {
+      const driverCode = clean(body?.driver_code, 30).toUpperCase();
+      const pin = clean(body?.pin, 4);
+      if (!/^[A-Z0-9_-]{2,30}$/.test(driverCode) || !/^\d{4}$/.test(pin)) fail(401, "INVALID_DRIVER_CREDENTIALS");
+
+      const forwardedIp = clean(req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0], 80);
+      if (forwardedIp) {
+        const { data: ipLimit, error: ipLimitError } = await db.rpc("consume_student_login_attempt", {
+          p_login_key: "ip:" + forwardedIp,
+          p_max_attempts: 40,
+          p_window_seconds: 600,
+        });
+        if (ipLimitError) {
+          console.error("transport driver IP rate-limit check failed:", ipLimitError.message);
+          fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+        }
+        if (!ipLimit?.allowed) fail(429, "RATE_LIMIT");
+      }
+
+      const { data: limit, error: limitError } = await db.rpc("consume_student_login_attempt", {
+        p_login_key: "driver:" + driverCode,
+        p_max_attempts: 5,
+        p_window_seconds: 1800,
+      });
+      if (limitError) {
+        console.error("transport driver login rate-limit check failed:", limitError.message);
+        fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+      }
+      if (!limit?.allowed) fail(429, "RATE_LIMIT");
+
+      const { data: matches, error: verifyError } = await db.rpc("verify_transport_driver_login", {
+        p_driver_code: driverCode,
+        p_pin: pin,
+      });
+      if (verifyError) {
+        console.error("transport driver credential check failed:", verifyError.message);
+        fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+      }
+      const matched = Array.isArray(matches) ? matches[0] : matches;
+      if (!matched?.driver_id) fail(401, "INVALID_DRIVER_CREDENTIALS");
+      await db.rpc("clear_student_login_attempt", { p_login_key: "driver:" + driverCode });
+
+      const token = newDriverSessionToken();
+      const tokenHash = await sha256Hex(token);
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const { error: sessionError } = await db.from("transport_driver_sessions").insert({
+        token_hash: tokenHash,
+        driver_id: matched.driver_id,
+        expires_at: expiresAt,
+      });
+      if (sessionError) {
+        console.error("transport driver session creation failed:", sessionError.message);
+        fail(500, "DRIVER_SESSION_CREATE_FAILED");
+      }
+      return json({
+        success: true,
+        driver_session_token: token,
+        expires_at: expiresAt,
+        driver: { id: matched.driver_id, driver_code: matched.driver_code, driver_name: matched.driver_name, phone: matched.phone || "" },
+      });
+    }
+
+    if (action === "driver-session") {
+      const driver = await findDriverBySessionToken(db, body?.driver_session_token);
+      if (!driver) fail(401, "DRIVER_SESSION_EXPIRED");
+      return json({ success: true, driver: { id: driver.id, driver_code: driver.driver_code, driver_name: driver.driver_name, phone: driver.phone || "" } });
+    }
+
+    if (action === "driver-logout") {
+      const token = clean(body?.driver_session_token, 256);
+      if (!/^[a-f0-9]{64}$/i.test(token)) return json({ success: true });
+      const tokenHash = await sha256Hex(token);
+      const { error } = await db.from("transport_driver_sessions").update({ revoked_at: new Date().toISOString() }).eq("token_hash", tokenHash).is("revoked_at", null);
+      if (error) throw error;
+      return json({ success: true });
+    }
+
     const bearer = req.headers.get("Authorization") || "";
     const accessToken = bearer.startsWith("Bearer ") ? bearer.slice(7).trim() : "";
-    if (!accessToken) fail(401, "AUTHENTICATION_REQUIRED");
-    const { data: authData, error: authError } = await db.auth.getUser(accessToken);
+    const driverActions = new Set(["driver-context", "trip-start", "trip-location", "trip-end"]);
+    const driver = driverActions.has(action) ? await findDriverBySessionToken(db, body?.driver_session_token) : null;
+    if (!accessToken && !driverActions.has(action)) fail(401, "AUTHENTICATION_REQUIRED");
+    if (driverActions.has(action) && !driver) fail(401, "DRIVER_SESSION_EXPIRED");
+    const { data: authData, error: authError } = !driverActions.has(action) && accessToken
+      ? await db.auth.getUser(accessToken)
+      : { data: null, error: null };
     const user = authData?.user;
     const email = clean(user?.email, 200).toLowerCase();
-    if (authError || !user?.id || !email) fail(401, "AUTHENTICATION_REQUIRED");
+    if (!driverActions.has(action) && (authError || !user?.id || !email)) fail(401, "AUTHENTICATION_REQUIRED");
 
-    const { data: adminRow, error: adminLookupError } = await db.from("admin_users")
-      .select("email").ilike("email", escapeLike(email)).eq("active", true).maybeSingle();
+    const adminLookup = email
+      ? await db.from("admin_users").select("email").ilike("email", escapeLike(email)).eq("active", true).maybeSingle()
+      : { data: null, error: null };
+    const adminRow = adminLookup.data;
+    const adminLookupError = adminLookup.error;
     if (adminLookupError) {
       console.error("transport admin authorization lookup failed:", adminLookupError.message);
       fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
     }
     const isAdmin = Boolean(adminRow);
 
-    const driver = isAdmin ? null : await findDriverByEmail(db, email);
     const needAdmin = () => { if (!isAdmin) fail(403, "ADMINISTRATOR_ACCESS_REQUIRED"); };
     const needDriver = () => { if (!driver) fail(403, "ACTIVE_TRANSPORT_DRIVER_REQUIRED"); return driver; };
 
@@ -179,24 +266,54 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, id: query.data.id });
     }
 
-    if (action === "driver-register") {
+    if (action === "driver-save") {
       needAdmin();
-      const staffId = requiredStaffId(body?.staff_id);
-      const { data: staff, error: staffError } = await db.from("staff")
-        .select("id,status,emp_id,email").eq("id", staffId).maybeSingle();
-      if (staffError) throw staffError;
-      if (!staff || staff.status !== "ACTIVE" || !clean(staff.emp_id, 80) || !clean(staff.email, 200)) fail(404, "ACTIVE_STAFF_LOGIN_NOT_FOUND");
-      const { data, error } = await db.from("transport_drivers").upsert({ staff_id: staffId, active: true, updated_at: new Date().toISOString() }, { onConflict: "staff_id" }).select("id").single();
-      if (error) { console.error("transport driver register failed:", error.message); fail(500, "DRIVER_REGISTER_FAILED"); }
-      return json({ success: true, id: data.id });
+      const id = body?.id ? requiredId(body.id, "driver id") : null;
+      const driverName = clean(body?.driver_name, 120);
+      const driverCode = clean(body?.driver_code, 30).toUpperCase();
+      const phone = clean(body?.phone, 20).replace(/[^0-9+() -]/g, "");
+      const pin = clean(body?.pin, 4);
+      if (driverName.length < 2) fail(400, "DRIVER_NAME_REQUIRED");
+      if (driverCode && !/^[A-Z0-9_-]{2,30}$/.test(driverCode)) fail(400, "INVALID_DRIVER_ID");
+      if (pin && !/^\d{4}$/.test(pin)) fail(400, "DRIVER_PIN_MUST_BE_4_DIGITS");
+      if (!id && !/^\d{4}$/.test(pin)) fail(400, "DRIVER_PIN_REQUIRED");
+
+      const values: Record<string, unknown> = {
+        driver_name: driverName,
+        phone: phone || null,
+        updated_at: new Date().toISOString(),
+      };
+      if (driverCode) values.driver_code = driverCode;
+      const result = id
+        ? await db.from("transport_drivers").update(values).eq("id", id).select("id,driver_code").maybeSingle()
+        : await db.from("transport_drivers").insert({ ...values, active: true }).select("id,driver_code").single();
+      if (result.error) {
+        if (result.error.code === "23505") fail(409, "DRIVER_ID_ALREADY_EXISTS");
+        console.error("transport driver save failed:", result.error.message);
+        fail(500, "DRIVER_SAVE_FAILED");
+      }
+      if (!result.data?.id) fail(404, "TRANSPORT_DRIVER_NOT_FOUND");
+
+      if (pin) {
+        const { data: pinSaved, error: pinError } = await db.rpc("set_transport_driver_pin", { p_driver_id: result.data.id, p_pin: pin });
+        if (pinError) {
+          console.error("transport driver PIN update failed:", pinError.message);
+          fail(500, "DRIVER_PIN_SAVE_FAILED");
+        }
+        if (!pinSaved) fail(400, "DRIVER_PIN_SAVE_FAILED");
+        const { error: sessionError } = await db.from("transport_driver_sessions")
+          .update({ revoked_at: new Date().toISOString() }).eq("driver_id", result.data.id).is("revoked_at", null);
+        if (sessionError) throw sessionError;
+      }
+      return json({ success: true, id: result.data.id, driver_code: result.data.driver_code });
     }
 
     if (action === "driver-assign") {
       needAdmin();
-      const staffId = requiredStaffId(body?.staff_id);
+      const driverId = requiredId(body?.driver_id, "driver id");
       const active = body?.active !== false;
       const { data: driverRow, error: driverError } = await db.from("transport_drivers")
-        .select("id,active").eq("staff_id", staffId).maybeSingle();
+        .select("id,active").eq("id", driverId).maybeSingle();
       if (driverError) throw driverError;
       if (!driverRow?.active) fail(404, "TRANSPORT_DRIVER_NOT_FOUND");
       if (!active) {
@@ -232,22 +349,30 @@ Deno.serve(async (req: Request) => {
       return json({ success: true });
     }
 
-    if (action === "driver-disable") {
+    if (action === "driver-status") {
       needAdmin();
-      const staffId = requiredStaffId(body?.staff_id);
+      const driverId = requiredId(body?.driver_id, "driver id");
+      const active = body?.active === true;
       const { data: driverRow, error: driverError } = await db.from("transport_drivers")
-        .select("id").eq("staff_id", staffId).maybeSingle();
+        .select("id").eq("id", driverId).maybeSingle();
       if (driverError) throw driverError;
       if (!driverRow) fail(404, "TRANSPORT_DRIVER_NOT_FOUND");
-      const busy = await db.from("transport_trips").select("id").eq("driver_id", driverRow.id).eq("status", "ACTIVE").maybeSingle();
-      if (busy.error) throw busy.error;
-      if (busy.data) fail(409, "END_ACTIVE_TRIP_BEFORE_DISABLING_DRIVER");
-      const [{ error: driverUpdateError }, { error: assignmentUpdateError }] = await Promise.all([
-        db.from("transport_drivers").update({ active: false, updated_at: new Date().toISOString() }).eq("id", driverRow.id),
-        db.from("transport_driver_assignments").update({ active: false, updated_at: new Date().toISOString() }).eq("driver_id", driverRow.id),
-      ]);
+      if (!active) {
+        const busy = await db.from("transport_trips").select("id").eq("driver_id", driverRow.id).eq("status", "ACTIVE").maybeSingle();
+        if (busy.error) throw busy.error;
+        if (busy.data) fail(409, "END_ACTIVE_TRIP_BEFORE_DISABLING_DRIVER");
+      }
+      const { error: driverUpdateError } = await db.from("transport_drivers")
+        .update({ active, updated_at: new Date().toISOString() }).eq("id", driverRow.id);
       if (driverUpdateError) throw driverUpdateError;
-      if (assignmentUpdateError) throw assignmentUpdateError;
+      if (!active) {
+        const [{ error: assignmentUpdateError }, { error: sessionError }] = await Promise.all([
+          db.from("transport_driver_assignments").update({ active: false, updated_at: new Date().toISOString() }).eq("driver_id", driverRow.id),
+          db.from("transport_driver_sessions").update({ revoked_at: new Date().toISOString() }).eq("driver_id", driverRow.id).is("revoked_at", null),
+        ]);
+        if (assignmentUpdateError) throw assignmentUpdateError;
+        if (sessionError) throw sessionError;
+      }
       return json({ success: true });
     }
 
@@ -359,21 +484,24 @@ Deno.serve(async (req: Request) => {
   }
 });
 
-async function findDriverByEmail(db: any, email: string) {
-  const { data: staff, error: staffError } = await db.from("staff")
-    .select("id,name,emp_id,status,email").ilike("email", escapeLike(email)).eq("status", "ACTIVE").limit(2);
-  if (staffError) {
-    console.error("transport driver staff lookup failed:", staffError.message);
+async function findDriverBySessionToken(db: any, value: unknown) {
+  const token = clean(value, 256);
+  if (!/^[a-f0-9]{64}$/i.test(token)) return null;
+  const tokenHash = await sha256Hex(token);
+  const { data: session, error: sessionError } = await db.from("transport_driver_sessions")
+    .select("driver_id,expires_at,revoked_at").eq("token_hash", tokenHash).maybeSingle();
+  if (sessionError) {
+    console.error("transport driver session lookup failed:", sessionError.message);
     fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
   }
-  if (!staff || staff.length !== 1) return null;
+  if (!session || session.revoked_at || Date.parse(session.expires_at) <= Date.now()) return null;
   const { data: driver, error } = await db.from("transport_drivers")
-    .select("id,staff_id,active").eq("staff_id", staff[0].id).eq("active", true).maybeSingle();
+    .select("id,driver_code,driver_name,phone,active").eq("id", session.driver_id).eq("active", true).maybeSingle();
   if (error) {
     console.error("transport driver lookup failed:", error.message);
     fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
   }
-  return driver ? { ...driver, staff: staff[0] } : null;
+  return driver || null;
 }
 
 async function driverContext(db: any, driver: any) {
@@ -408,7 +536,7 @@ async function driverContext(db: any, driver: any) {
     if (error) throw error;
     location = data || null;
   }
-  return { driver: { id: driver.id, staff_id: driver.staff_id, name: driver.staff?.name || "Driver", emp_id: driver.staff?.emp_id || "" }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, active_trip: trip || null, location };
+  return { driver: { id: driver.id, driver_code: driver.driver_code, name: driver.driver_name || "Driver", phone: driver.phone || "" }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, active_trip: trip || null, location };
 }
 
 async function familyStatus(db: any, studentId: string) {
@@ -439,18 +567,14 @@ async function familyStatus(db: any, studentId: string) {
       db.from("transport_vehicles").select("id,registration_number,vehicle_type,active").eq("id", driverAssignment.vehicle_id).eq("active", true).maybeSingle(),
       db.from("transport_trips").select("id,direction,status,started_at,service_date,vehicle_id")
         .eq("route_id", assignment.route_id).eq("driver_id", driverAssignment.driver_id).eq("status", "ACTIVE").maybeSingle(),
-      db.from("transport_drivers").select("staff_id").eq("id", driverAssignment.driver_id).eq("active", true).maybeSingle(),
+      db.from("transport_drivers").select("driver_name").eq("id", driverAssignment.driver_id).eq("active", true).maybeSingle(),
     ]);
     if (vehicleResult.error) throw vehicleResult.error;
     if (tripResult.error) throw tripResult.error;
     if (driverResult.error) throw driverResult.error;
     vehicle = vehicleResult.data;
     trip = tripResult.data;
-    if (driverResult.data?.staff_id) {
-      const { data: staff, error } = await db.from("staff").select("name").eq("id", driverResult.data.staff_id).maybeSingle();
-      if (error) throw error;
-      driverName = staff?.name || "";
-    }
+    driverName = driverResult.data?.driver_name || "";
     if (trip) {
       const { data, error } = await db.from("transport_live_locations")
         .select("latitude,longitude,accuracy_m,captured_at,updated_at").eq("trip_id", trip.id).maybeSingle();
@@ -473,32 +597,24 @@ async function familyStatus(db: any, studentId: string) {
 }
 
 async function adminOverview(db: any) {
-  const [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentsResult, studentAssignmentsResult, tripsResult, locationsResult, activeStaffResult] = await Promise.all([
+  const [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentsResult, studentAssignmentsResult, tripsResult, locationsResult] = await Promise.all([
     db.from("transport_vehicles").select("*").order("registration_number"),
     db.from("transport_routes").select("*").order("route_name"),
     db.from("transport_route_stops").select("*").order("route_id").order("stop_order"),
-    db.from("transport_drivers").select("*").order("created_at", { ascending: false }),
+    db.from("transport_drivers").select("id,driver_code,driver_name,phone,active,created_at,updated_at,pin_hash").order("created_at", { ascending: false }),
     db.from("transport_driver_assignments").select("*").eq("active", true),
     db.from("student_roster").select("id,enroll_no,student_name,class_name,section,status").eq("school_code", "ashiana").eq("status", "ACTIVE").order("student_name").range(0, 4999),
     db.from("student_transport_assignments").select("*").eq("active", true),
     db.from("transport_trips").select("*").eq("status", "ACTIVE").order("started_at", { ascending: false }),
     db.from("transport_live_locations").select("*"),
-    db.from("staff").select("id,name,emp_id,email,role,status").eq("status", "ACTIVE").not("email", "is", null).order("name").range(0, 999),
   ]);
-  const results = [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentsResult, studentAssignmentsResult, tripsResult, locationsResult, activeStaffResult];
+  const results = [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentsResult, studentAssignmentsResult, tripsResult, locationsResult];
   const failed = results.find((result: any) => result.error);
   if (failed?.error) {
     console.error("transport admin overview query failed:", failed.error.message);
     fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
   }
   const driverRows = driversResult.data || [];
-  const staffIds = [...new Set(driverRows.map((row: any) => row.staff_id))];
-  const staffResult = staffIds.length
-    ? await db.from("staff").select("id,name,emp_id,email,role,status,phone").in("id", staffIds)
-    : { data: [], error: null };
-  if (staffResult.error) throw staffResult.error;
-  const staffById = new Map((staffResult.data || []).map((row: any) => [row.id, row]));
-  const registeredStaffIds = new Set(driverRows.filter((row: any) => row.active).map((row: any) => row.staff_id));
   const assignmentByDriver = new Map((driverAssignmentsResult.data || []).map((row: any) => [row.driver_id, row]));
   const studentsById = new Map((studentsResult.data || []).map((row: any) => [row.id, row]));
   const routesById = new Map((routesResult.data || []).map((row: any) => [row.id, row]));
@@ -509,15 +625,17 @@ async function adminOverview(db: any) {
   return {
     vehicles: vehiclesResult.data || [],
     routes: (routesResult.data || []).map((route: any) => ({ ...route, stops: (stopsResult.data || []).filter((stop: any) => stop.route_id === route.id) })),
-    drivers: driverRows.map((driver: any) => ({ ...driver, staff: staffById.get(driver.staff_id) || null, assignment: assignmentByDriver.get(driver.id) || null })),
-    available_staff: (activeStaffResult.data || []).filter((row: any) => !registeredStaffIds.has(row.id)),
+    drivers: driverRows.map((driver: any) => {
+      const { pin_hash: pinHash, ...profile } = driver;
+      return { ...profile, has_pin: Boolean(pinHash), assignment: assignmentByDriver.get(driver.id) || null };
+    }),
     students: studentsResult.data || [],
     student_assignments: (studentAssignmentsResult.data || []).map((row: any) => ({ ...row, student: studentsById.get(row.student_id) || null, route: routesById.get(row.route_id) || null, stop: stopsById.get(row.stop_id) || null })),
     active_trips: (tripsResult.data || []).map((trip: any) => {
       const driver = driverById.get(trip.driver_id);
       return {
         ...trip,
-        driver: driver ? staffById.get(driver.staff_id) || null : null,
+        driver: driver ? { name: driver.driver_name, driver_code: driver.driver_code } : null,
         vehicle: vehiclesById.get(trip.vehicle_id) || null,
         route: routesById.get(trip.route_id) || null,
         location: locationsByTrip.get(trip.id) || null,

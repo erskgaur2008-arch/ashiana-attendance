@@ -6,7 +6,7 @@
   const authUser = () => typeof currentAuthUser === "undefined" ? null : currentAuthUser;
   const isDriverApp = () => String(document.documentElement?.dataset?.ashianaNativeRole || "").toLowerCase() === "driver";
   const client = () => window.__ashianaMainSupabaseClient || window.supabaseClient || window.supabase;
-  let adminData = { vehicles: [], routes: [], drivers: [], students: [], student_assignments: [], active_trips: [], available_staff: [] };
+  let adminData = { vehicles: [], routes: [], drivers: [], students: [], student_assignments: [], active_trips: [] };
   let adminTimer = null;
   let adminLoading = false;
   let familyTimer = null;
@@ -20,8 +20,21 @@
   async function invoke(action, extra = {}) {
     const supabase = client();
     if (!supabase?.functions?.invoke) throw new Error("The school service is not available in this session.");
-    const { data, error } = await supabase.functions.invoke("transport-tracking", { body: { action, ...extra } });
-    if (error || !data?.success) throw new Error(data?.error || error?.message || "Transport request failed.");
+    const body = { action, ...extra };
+    if (authUser()?.type === "DRIVER" || action === "driver-session" || action === "driver-logout") {
+      try { body.driver_session_token = String(localStorage.getItem("aps_transport_driver_session_token_v1") || sessionStorage.getItem("aps_transport_driver_session_token_v1") || ""); } catch (_) {}
+    }
+    const { data, error } = await supabase.functions.invoke("transport-tracking", { body });
+    if (error || !data?.success) {
+      let message = data?.error || error?.message || "Transport request failed.";
+      try {
+        if (error?.context) {
+          const payload = await error.context.clone().json();
+          message = payload?.error || payload?.message || message;
+        }
+      } catch (_) {}
+      throw new Error(message);
+    }
     return data;
   }
 
@@ -99,7 +112,6 @@
       adminData.students ||= [];
       adminData.student_assignments ||= [];
       adminData.active_trips ||= [];
-      adminData.available_staff ||= [];
       renderAdminTransport();
       status("Transport records loaded · refreshed " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (error) {
@@ -122,14 +134,12 @@
 
     const routeLabel = (row) => row.route?.route_name || row.route_name || "Route";
     const vehicleLabel = (row) => row.vehicle?.registration_number || row.registration_number || "Vehicle";
-    const driverLabel = (row) => row.staff?.name ? row.staff.name + (row.staff.emp_id ? " · " + row.staff.emp_id : "") : "Driver";
+    const driverLabel = (row) => (row.driver_name || "Driver") + " · " + (row.driver_code || "No ID");
     selectOptions($("transport-assignment-driver"), activeDrivers, driverLabel, "Select driver");
     selectOptions($("transport-assignment-vehicle"), activeVehicles, vehicleLabel, "Select vehicle");
     selectOptions($("transport-assignment-route"), activeRoutes, routeLabel, "Select route");
     selectOptions($("transport-stop-route"), activeRoutes, routeLabel, "Create a route first");
     selectOptions($("transport-student-route"), activeRoutes, routeLabel, "Select route");
-    const usedStaff = new Set(adminData.drivers.map((driver) => String(driver.staff_id)));
-    selectOptions($("transport-available-staff"), adminData.available_staff.filter((staff) => !usedStaff.has(String(staff.id))), (staff) => (staff.name || "Staff") + " · " + (staff.emp_id || "No ID"), "Select active staff account");
     refreshTransportStudentStops();
     filterTransportStudents();
 
@@ -142,7 +152,9 @@
     const driverList = $("transport-driver-list");
     if (driverList) driverList.innerHTML = adminData.drivers.length ? adminData.drivers.map((driver) => {
       const assignment = driver.assignment;
-      return '<article class="flex items-center justify-between gap-3 rounded-xl border p-3 ' + (driver.active ? "bg-white" : "bg-slate-50 opacity-70") + '"><div class="min-w-0"><b class="block truncate text-xs text-slate-900">' + esc(driver.staff?.name || "Unknown staff") + ' · ' + esc(driver.staff?.emp_id || "") + '</b><span class="text-[10px] text-slate-500">' + (assignment?.active ? esc(vehicleLabel({ vehicle: byId(adminData.vehicles, assignment.vehicle_id) })) + " · " + esc(routeLabel({ route: byId(adminData.routes, assignment.route_id) })) : "Waiting for vehicle and route assignment") + (driver.active ? " · Login enabled" : " · Disabled") + '</span></div><div class="flex shrink-0 gap-1">' + (driver.active ? '<button type="button" onclick="editTransportDriverAssignment(\'' + esc(driver.staff_id) + '\')" class="rounded-lg border px-2 py-1.5 text-[9px] font-bold">Assign</button>' + (assignment?.active ? '<button type="button" onclick="unassignTransportDriver(\'' + esc(driver.staff_id) + '\')" class="rounded-lg bg-amber-50 px-2 py-1.5 text-[9px] font-bold text-amber-800">Unassign</button>' : '') + '<button type="button" onclick="disableTransportDriver(\'' + esc(driver.staff_id) + '\')" class="rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-bold text-slate-700">Disable</button>' : "") + '</div></article>';
+      const accountState = !driver.active ? "Disabled" : driver.has_pin ? "PIN set" : "Set driver PIN to allow login";
+      const assignmentLabel = assignment?.active ? esc(vehicleLabel({ vehicle: byId(adminData.vehicles, assignment.vehicle_id) })) + " · " + esc(routeLabel({ route: byId(adminData.routes, assignment.route_id) })) : "Waiting for vehicle and route assignment";
+      return '<article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ' + (driver.active ? "bg-white" : "bg-slate-50 opacity-70") + '"><div class="min-w-0 flex-1"><b class="block truncate text-xs text-slate-900">' + esc(driver.driver_name || "Driver") + ' · ' + esc(driver.driver_code || "") + '</b><span class="text-[10px] text-slate-500">' + esc(driver.phone || "No phone") + ' · ' + accountState + '</span><span class="block text-[10px] text-slate-500">' + assignmentLabel + '</span></div><div class="flex shrink-0 flex-wrap gap-1"><button type="button" onclick="editTransportDriver(\'' + esc(driver.id) + '\')" class="rounded-lg border px-2 py-1.5 text-[9px] font-bold">Edit / PIN</button>' + (driver.active ? '<button type="button" onclick="editTransportDriverAssignment(\'' + esc(driver.id) + '\')" class="rounded-lg border px-2 py-1.5 text-[9px] font-bold">Assign</button>' + (assignment?.active ? '<button type="button" onclick="unassignTransportDriver(\'' + esc(driver.id) + '\')" class="rounded-lg bg-amber-50 px-2 py-1.5 text-[9px] font-bold text-amber-800">Unassign</button>' : '') + '<button type="button" onclick="setTransportDriverStatus(\'' + esc(driver.id) + '\',false)" class="rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-bold text-slate-700">Disable</button>' : '<button type="button" onclick="setTransportDriverStatus(\'' + esc(driver.id) + '\',true)" class="rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-bold text-emerald-800">Enable</button>') + '</div></article>';
     }).join("") : '<p class="text-xs text-slate-500">No transport drivers are enabled.</p>';
 
     const routeList = $("transport-route-list");
@@ -200,45 +212,69 @@
   window.toggleTransportStop = async function (id, active) { const stop = adminData.routes.flatMap((route) => route.stops || []).find((row) => String(row.id) === String(id)); if (!stop) return; try { await invoke("stop-save", { id, route_id: stop.route_id, stop_name: stop.stop_name, stop_order: stop.stop_order, pickup_time: String(stop.pickup_time).slice(0, 5), drop_time: String(stop.drop_time).slice(0, 5), active }); await window.loadTransportAdmin(); } catch (error) { window.showToast?.(error?.message || "Stop status could not be changed.", "error"); } };
 
   window.openTransportDriverCreate = function () {
-    window.closeTransportAdmin();
-    if (typeof window.openAddStaffModal !== "function") return window.showToast?.("Open Staff Management to create the driver login.", "error");
-    window.openAddStaffModal();
-    const checkbox = $("add-staff-transport-driver"); if (checkbox) checkbox.checked = true;
-    const role = $("add-staff-role"); if (role && !role.value.trim()) role.value = "School Bus Driver";
-    const department = $("add-staff-department"); if (department) department.value = "Administration";
-    $("add-staff-name")?.focus();
+    window.resetTransportDriverForm();
+    const modal = $("transport-driver-modal");
+    if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+    $("transport-driver-name")?.focus();
   };
-  window.registerExistingTransportDriver = async function (event) {
+  window.closeTransportDriverForm = function () {
+    const modal = $("transport-driver-modal");
+    if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+  };
+  window.resetTransportDriverForm = function () {
+    ["transport-driver-id", "transport-driver-code", "transport-driver-name", "transport-driver-phone", "transport-driver-pin"].forEach((id) => { if ($(id)) $(id).value = ""; });
+    if ($("transport-driver-modal-title")) $("transport-driver-modal-title").textContent = "Create driver account";
+    if ($("transport-driver-code")) $("transport-driver-code").placeholder = "Auto-generate (DRV-00001)";
+    if ($("transport-driver-pin")) $("transport-driver-pin").required = true;
+  };
+  window.editTransportDriver = function (id) {
+    const driver = byId(adminData.drivers, id); if (!driver) return;
+    $("transport-driver-id").value = driver.id;
+    $("transport-driver-code").value = driver.driver_code || "";
+    $("transport-driver-name").value = driver.driver_name || "";
+    $("transport-driver-phone").value = driver.phone || "";
+    $("transport-driver-pin").value = "";
+    $("transport-driver-pin").required = false;
+    if ($("transport-driver-modal-title")) $("transport-driver-modal-title").textContent = "Edit driver · " + (driver.driver_code || "Driver");
+    const modal = $("transport-driver-modal"); if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
+    $("transport-driver-name")?.focus();
+  };
+  window.saveTransportDriver = async function (event) {
     event.preventDefault();
-    const staffId = $("transport-available-staff")?.value;
-    if (!staffId) return;
-    try { await invoke("driver-register", { staff_id: staffId }); await window.loadTransportAdmin(); window.showToast?.("Transport driver login enabled. Assign a vehicle and route next.", "success"); }
-    catch (error) { window.showToast?.("Driver login could not be enabled: " + (error?.message || error), "error"); }
+    const id = $("transport-driver-id")?.value || "";
+    const pin = $("transport-driver-pin")?.value || "";
+    if ((!id || pin) && !/^\d{4}$/.test(pin)) return window.showToast?.("Enter a 4-digit driver PIN.", "error");
+    try {
+      const saved = await invoke("driver-save", { id: id || undefined, driver_code: $("transport-driver-code")?.value, driver_name: $("transport-driver-name")?.value, phone: $("transport-driver-phone")?.value, pin });
+      window.closeTransportDriverForm(); await window.loadTransportAdmin();
+      window.showToast?.("Driver account saved · ID " + (saved.driver_code || ""), "success");
+    } catch (error) { window.showToast?.("Driver account could not be saved: " + (error?.message || error), "error"); }
   };
   window.assignTransportDriver = async function (event) {
     event.preventDefault();
     try {
-      await invoke("driver-assign", { staff_id: $("transport-assignment-driver")?.value, vehicle_id: $("transport-assignment-vehicle")?.value, route_id: $("transport-assignment-route")?.value });
+      await invoke("driver-assign", { driver_id: $("transport-assignment-driver")?.value, vehicle_id: $("transport-assignment-vehicle")?.value, route_id: $("transport-assignment-route")?.value });
       await window.loadTransportAdmin(); window.showToast?.("Driver, vehicle and route assignment saved.", "success");
     } catch (error) { window.showToast?.("Driver assignment could not be saved: " + (error?.message || error), "error"); }
   };
-  window.unassignTransportDriver = async function (staffId) {
+  window.unassignTransportDriver = async function (driverId) {
     if (!confirm("Remove this driver's vehicle and route assignment? The driver login will remain enabled.")) return;
-    try { await invoke("driver-assign", { staff_id: staffId, active: false }); await window.loadTransportAdmin(); window.showToast?.("Driver assignment removed.", "success"); }
+    try { await invoke("driver-assign", { driver_id: driverId, active: false }); await window.loadTransportAdmin(); window.showToast?.("Driver assignment removed.", "success"); }
     catch (error) { window.showToast?.(error?.message || "Driver assignment could not be removed.", "error"); }
   };
-  window.editTransportDriverAssignment = function (staffId) {
-    const driver = adminData.drivers.find((row) => String(row.staff_id) === String(staffId));
+  window.editTransportDriverAssignment = function (driverId) {
+    const driver = adminData.drivers.find((row) => String(row.id) === String(driverId));
     if (!driver) return;
     window.setTransportAdminTab("fleet");
     $("transport-assignment-driver").value = driver.id;
     if (driver.assignment) { $("transport-assignment-vehicle").value = driver.assignment.vehicle_id; $("transport-assignment-route").value = driver.assignment.route_id; }
     $("transport-assignment-driver")?.focus();
   };
-  window.disableTransportDriver = async function (staffId) {
-    if (!confirm("Disable this transport-driver login? The staff account will remain available for school attendance.")) return;
-    try { await invoke("driver-disable", { staff_id: staffId }); await window.loadTransportAdmin(); window.showToast?.("Transport-driver access disabled.", "success"); }
-    catch (error) { window.showToast?.(error?.message || "Driver access could not be disabled.", "error"); }
+  window.setTransportDriverStatus = async function (driverId, active) {
+    const driver = byId(adminData.drivers, driverId); if (!driver) return;
+    if (!active && !confirm("Disable this driver login? This revokes its sessions and removes the route assignment.")) return;
+    try { await invoke("driver-status", { driver_id: driverId, active }); await window.loadTransportAdmin(); window.showToast?.(active ? "Driver login enabled." : "Driver login disabled.", "success"); }
+    catch (error) { window.showToast?.(error?.message || "Driver status could not be changed.", "error"); }
   };
 
   window.refreshTransportStudentStops = function () {
@@ -336,7 +372,7 @@
     if (!card) return;
     card.classList.remove("hidden");
     if ($("staff-drawer-title") && isDriverApp()) $("staff-drawer-title").textContent = "Driver Menu";
-    if ($("staff-drawer-role")) $("staff-drawer-role").textContent = isDriverApp() ? "Transport Driver" : data.driver?.name || "Faculty";
+    if ($("staff-drawer-role")) $("staff-drawer-role").textContent = data.driver?.name || "Transport Driver";
     if ($("staff-transport-route")) $("staff-transport-route").textContent = data.assignment?.route?.route_name || "Waiting for route assignment";
     if ($("staff-transport-vehicle")) $("staff-transport-vehicle").textContent = data.assignment?.vehicle?.registration_number || "Not assigned";
     const trip = data.active_trip;
@@ -414,7 +450,7 @@
   }
 
   window.startAshianaTransportTrip = async function (direction) {
-    if (authUser()?.type !== "STAFF" || !driverContext?.assignment || driverContext.active_trip) return;
+    if (authUser()?.type !== "DRIVER" || !driverContext?.assignment || driverContext.active_trip) return;
     const button = $("staff-transport-start-actions");
     if (button) button.classList.add("opacity-60", "pointer-events-none");
     try {
@@ -455,38 +491,39 @@
 
   window.initTransportDriverPortal = async function () {
     const user = authUser();
-    if (user?.type !== "STAFF") {
+    if (user?.type !== "DRIVER") {
       window.resetTransportDriverPortal();
       if (isDriverApp() && user && typeof window.handleLogout === "function") await window.handleLogout("The Driver app requires a transport-driver login.");
       return;
     }
-    const staffId = String(user.staffRecord?.id || "");
-    if (!staffId || driverUserId === staffId) return;
-    driverUserId = staffId;
+    const driverId = String(user.driverRecord?.id || "");
+    if (!driverId || driverUserId === driverId) return;
+    driverUserId = driverId;
     const card = $("staff-transport-card");
     if (card && isDriverApp()) {
       card.classList.remove("hidden");
       if ($("staff-drawer-title")) $("staff-drawer-title").textContent = "Driver Menu";
       if ($("staff-drawer-role")) $("staff-drawer-role").textContent = "Transport Driver";
+      if ($("staff-header-display-name")) $("staff-header-display-name").textContent = user.driverRecord?.driver_name || user.driverRecord?.name || "Driver";
       if ($("staff-transport-route")) $("staff-transport-route").textContent = "Checking driver access…";
-      setDriverMessage("Verifying this staff account's transport-driver access.");
+      setDriverMessage("Checking your driver account and route assignment.");
     } else if (card) card.classList.add("hidden");
     try {
       const data = await invoke("driver-context");
-      if (String(authUser()?.staffRecord?.id || "") !== staffId) return;
+      if (String(authUser()?.driverRecord?.id || "") !== driverId) return;
       renderDriverContext(data);
       if (data.active_trip) {
         try { await startDriverLocationWatcher(); }
         catch (error) { setDriverMessage("An active trip was restored, but location tracking needs attention: " + (error?.message || error), true); }
       }
     } catch (error) {
-      if (String(error?.message || "").includes("ACTIVE_TRANSPORT_DRIVER_REQUIRED")) {
-        if (isDriverApp() && String(authUser()?.staffRecord?.id || "") === staffId && typeof window.handleLogout === "function") {
-          await window.handleLogout("This staff account is not enabled for transport driving. Ask an administrator to enable it in Transport Tracking.");
+      if (String(error?.message || "").includes("DRIVER_SESSION_EXPIRED")) {
+        if (String(authUser()?.driverRecord?.id || "") === driverId && typeof window.handleLogout === "function") {
+          await window.handleLogout("Your driver session expired. Sign in again with your Driver ID and PIN.");
         }
         return;
       }
-      if (isDriverApp() && String(authUser()?.staffRecord?.id || "") === staffId) {
+      if (isDriverApp() && String(authUser()?.driverRecord?.id || "") === driverId) {
         if ($("staff-transport-route")) $("staff-transport-route").textContent = "Driver service unavailable";
         setDriverMessage("Could not verify driver access. Check the network and try signing in again.", true);
         return;
@@ -498,6 +535,12 @@
     driverUserId = "";
     driverContext = null;
     const card = $("staff-transport-card"); if (card) card.classList.add("hidden");
+  };
+
+  window.__ashianaRevokeTransportDriverSession = async function () {
+    try { await invoke("driver-logout"); } catch (error) { console.warn("Driver session revoke failed:", error?.message || error); }
+    try { localStorage.removeItem("aps_transport_driver_session_token_v1"); } catch (_) {}
+    try { sessionStorage.removeItem("aps_transport_driver_session_token_v1"); } catch (_) {}
   };
 
   // A driver should finish an active trip before signing out, otherwise family
@@ -514,6 +557,6 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
-    if (authUser()?.type === "STAFF") window.initTransportDriverPortal();
+    if (authUser()?.type === "DRIVER") window.initTransportDriverPortal();
   }, { once: true });
 })();
