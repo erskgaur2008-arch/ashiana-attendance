@@ -495,6 +495,28 @@
       ? '<img src="' + esc(data.driver.photo_url) + '" alt="Driver profile" class="h-full w-full rounded-full object-cover">'
       : '<i data-lucide="user-round" class="h-6 w-6"></i>';
 
+    // Driver header mirrors the Teacher dashboard: menu on the left, live profile photo on the right.
+    if (authUser()?.type === "DRIVER") {
+      const driverName = data.driver?.name || data.driver?.driver_name || "Transport Driver";
+      const headerName = $("staff-header-display-name");
+      if (headerName) {
+        headerName.textContent = driverName;
+        headerName.title = driverName;
+      }
+      const headerAvatar = $("staff-avatar-circle");
+      if (headerAvatar) {
+        headerAvatar.className = "relative w-12 h-12 rounded-full bg-white/15 border-2 border-white/70 flex items-center justify-center font-bold text-sm text-white shadow-md overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-300";
+        headerAvatar.innerHTML = data.driver?.photo_url
+          ? '<img src="' + esc(data.driver.photo_url) + '" alt="Driver profile photo" class="h-full w-full rounded-full object-cover">'
+          : '<i data-lucide="user-round" class="w-6 h-6"></i>';
+        headerAvatar.onclick = window.openAshianaDriverProfile;
+        headerAvatar.title = "Edit Driver Profile";
+        headerAvatar.setAttribute("aria-label", "Edit Driver Profile");
+      }
+      if ($("staff-drawer-title")) $("staff-drawer-title").textContent = "Driver Menu";
+      if ($("staff-drawer-role")) $("staff-drawer-role").textContent = driverName;
+    }
+
     if (!data.assignment) setDriverMessage("Your driver login is enabled. An administrator must assign a vehicle and route before you can start a trip.");
     else if (active) setDriverMessage((trip.direction === "PICKUP" ? "Pickup" : "Drop") + " trip started at " + formatWhen(trip.started_at) + ". Keep the app installed and allow the ongoing location notification until the trip ends.");
     else setDriverMessage("Start the trip before moving the vehicle. Families assigned to this route can then view the latest location.");
