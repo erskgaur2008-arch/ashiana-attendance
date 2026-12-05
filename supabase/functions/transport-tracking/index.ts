@@ -565,7 +565,7 @@ async function driverContext(db: any, driver: any) {
     const studentAssignments = studentAssignmentsResult.data || [];
     const studentIds = [...new Set(studentAssignments.map((row: any) => row.student_id).filter(Boolean))];
     if (studentIds.length) {
-      const queries = [db.from("student_roster").select("id,enroll_no,student_name,class_name,section")
+      const queries = [db.from("student_roster").select("id,enroll_no,student_name,class_name,section,photo_path")
         .in("id", studentIds).eq("school_code", "ashiana").eq("status", "ACTIVE")];
       if (trip) queries.push(db.from("transport_trip_student_boarding")
         .select("student_id,boarded_at,deboarded_at").eq("trip_id", trip.id).in("student_id", studentIds));
@@ -575,10 +575,17 @@ async function driverContext(db: any, driver: any) {
       const stopById = new Map(stops.map((stop: any) => [stop.id, stop]));
       const assignmentByStudent = new Map(studentAssignments.map((row: any) => [row.student_id, row]));
       const boardingByStudent = new Map((boardingResult?.data || []).map((row: any) => [row.student_id, row]));
-      students = (studentsResult.data || []).map((student: any) => {
+      students = await Promise.all((studentsResult.data || []).map(async (student: any) => {
         const studentAssignment = assignmentByStudent.get(student.id);
-        return { ...student, stop: stopById.get(studentAssignment?.stop_id) || null, boarding: boardingByStudent.get(student.id) || null };
-      }).sort((a: any, b: any) => String(a.stop?.stop_order || 9999).localeCompare(String(b.stop?.stop_order || 9999), undefined, { numeric: true }) || String(a.student_name).localeCompare(String(b.student_name)));
+        let photoUrl = "";
+        if (student.photo_path) {
+          const { data: photoData, error: photoError } = await db.storage.from("student-photos").createSignedUrl(student.photo_path, 3600);
+          if (photoError) console.warn("Driver student photo URL unavailable:", photoError.message);
+          else photoUrl = photoData?.signedUrl || "";
+        }
+        return { id: student.id, enroll_no: student.enroll_no, student_name: student.student_name, class_name: student.class_name, section: student.section, photo_url: photoUrl, stop: stopById.get(studentAssignment?.stop_id) || null, boarding: boardingByStudent.get(student.id) || null };
+      }));
+      students.sort((a: any, b: any) => String(a.stop?.stop_order || 9999).localeCompare(String(b.stop?.stop_order || 9999), undefined, { numeric: true }) || String(a.student_name).localeCompare(String(b.student_name)));
     }
   }
   if (trip) {
