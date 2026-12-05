@@ -8641,21 +8641,30 @@ async function refreshStudentPortalData(){
     };
 
     window.__ashianaFinishDriverLogin = function (driverUser) {
+      // The server has already authenticated this driver and issued the
+      // revocable driver token. The in-memory portal handoff must not fail
+      // merely because optional browser session persistence is unavailable.
+      if (!driverUser || driverUser.type !== "DRIVER" || !driverUser.driverRecord?.id) return false;
+      currentAuthUser = driverUser;
+      currentStaffId = null;
+      currentPortal = "staff";
+      try { sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(driverUser)); }
+      catch (error) { console.warn("Driver profile could not be cached in session storage:", error?.message || error); }
+      try { sessionStorage.removeItem("aps_login_handoff_v1"); } catch (_) {}
+      try { sessionStorage.removeItem("aps_admin_login_handoff_v1"); } catch (_) {}
       try {
-        if (!driverUser || driverUser.type !== "DRIVER" || !driverUser.driverRecord?.id) return false;
-        currentAuthUser = driverUser;
-        currentStaffId = null;
-        currentPortal = "staff";
-        sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(driverUser));
-        sessionStorage.removeItem("aps_login_handoff_v1");
-        sessionStorage.removeItem("aps_admin_login_handoff_v1");
         applyAuthenticatedUI();
-        try { if (window.lucide) lucide.createIcons(); } catch (_) {}
-        return true;
       } catch (error) {
-        console.error("Ashiana Driver handoff failed:", error);
-        return false;
+        console.error("Driver portal UI handoff warning:", error);
+        // Fail-safe: never leave an authenticated driver at the login gateway.
+        document.getElementById("auth-gateway-view")?.classList.add("hidden");
+        document.getElementById("admin-portal-view")?.classList.add("hidden");
+        document.getElementById("student-portal-view")?.classList.add("hidden");
+        document.getElementById("staff-portal-view")?.classList.remove("hidden");
+        document.getElementById("authenticated-session-controls")?.classList.remove("hidden");
       }
+      try { if (window.lucide) lucide.createIcons(); } catch (_) {}
+      return true;
     };
 
     // Direct Admin login handoff. The lightweight login bridge is declared
