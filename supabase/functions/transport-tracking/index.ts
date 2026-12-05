@@ -143,7 +143,7 @@ Deno.serve(async (req: Request) => {
 
     const bearer = req.headers.get("Authorization") || "";
     const accessToken = bearer.startsWith("Bearer ") ? bearer.slice(7).trim() : "";
-    const driverActions = new Set(["driver-context", "trip-start", "trip-location", "trip-end"]);
+    const driverActions = new Set(["driver-context", "trip-start", "trip-location", "trip-end", "student-board", "student-deboard"]);
     const driver = driverActions.has(action) ? await findDriverBySessionToken(db, body?.driver_session_token) : null;
     if (!accessToken && !driverActions.has(action)) fail(401, "AUTHENTICATION_REQUIRED");
     if (driverActions.has(action) && !driver) fail(401, "DRIVER_SESSION_EXPIRED");
@@ -431,6 +431,14 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, ...(await driverContext(db, authenticatedDriver)) });
     }
 
+    if (action === "student-board" || action === "student-deboard") {
+      const authenticatedDriver = needDriver();
+      const tripId = requiredId(body?.trip_id, "trip id");
+      const studentId = requiredId(body?.student_id, "student id");
+      const boarding = await updateTripStudentBoarding(db, authenticatedDriver, tripId, studentId, action === "student-board" ? "board" : "deboard");
+      return json({ success: true, boarding });
+    }
+
     if (action === "trip-start") {
       const authenticatedDriver = needDriver();
       const direction = clean(body?.direction, 12).toUpperCase();
@@ -537,20 +545,41 @@ async function driverContext(db: any, driver: any) {
   if (tripResult.error) throw tripResult.error;
   const assignment = assignmentResult.data;
   const trip = tripResult.data;
-  let vehicle = null, route = null, stops: any[] = [], location = null;
+  let vehicle = null, route = null, stops: any[] = [], students: any[] = [], location = null;
   if (assignment) {
-    const [vehicleResult, routeResult, stopsResult] = await Promise.all([
+    const [vehicleResult, routeResult, stopsResult, studentAssignmentsResult] = await Promise.all([
       db.from("transport_vehicles").select("id,registration_number,vehicle_type,capacity,active").eq("id", assignment.vehicle_id).maybeSingle(),
       db.from("transport_routes").select("id,route_name,notes,active").eq("id", assignment.route_id).maybeSingle(),
       db.from("transport_route_stops").select("id,route_id,stop_order,stop_name,pickup_time,drop_time,active")
         .eq("route_id", assignment.route_id).eq("active", true).order("stop_order"),
+      db.from("student_transport_assignments").select("student_id,stop_id")
+        .eq("route_id", assignment.route_id).eq("active", true),
     ]);
     if (vehicleResult.error) throw vehicleResult.error;
     if (routeResult.error) throw routeResult.error;
     if (stopsResult.error) throw stopsResult.error;
+    if (studentAssignmentsResult.error) throw studentAssignmentsResult.error;
     vehicle = vehicleResult.data;
     route = routeResult.data;
     stops = stopsResult.data || [];
+    const studentAssignments = studentAssignmentsResult.data || [];
+    const studentIds = [...new Set(studentAssignments.map((row: any) => row.student_id).filter(Boolean))];
+    if (studentIds.length) {
+      const queries = [db.from("student_roster").select("id,enroll_no,student_name,class_name,section")
+        .in("id", studentIds).eq("school_code", "ashiana").eq("status", "ACTIVE")];
+      if (trip) queries.push(db.from("transport_trip_student_boarding")
+        .select("student_id,boarded_at,deboarded_at").eq("trip_id", trip.id).in("student_id", studentIds));
+      const [studentsResult, boardingResult] = await Promise.all(queries);
+      if (studentsResult.error) throw studentsResult.error;
+      if (boardingResult?.error) throw boardingResult.error;
+      const stopById = new Map(stops.map((stop: any) => [stop.id, stop]));
+      const assignmentByStudent = new Map(studentAssignments.map((row: any) => [row.student_id, row]));
+      const boardingByStudent = new Map((boardingResult?.data || []).map((row: any) => [row.student_id, row]));
+      students = (studentsResult.data || []).map((student: any) => {
+        const studentAssignment = assignmentByStudent.get(student.id);
+        return { ...student, stop: stopById.get(studentAssignment?.stop_id) || null, boarding: boardingByStudent.get(student.id) || null };
+      }).sort((a: any, b: any) => String(a.stop?.stop_order || 9999).localeCompare(String(b.stop?.stop_order || 9999), undefined, { numeric: true }) || String(a.student_name).localeCompare(String(b.student_name)));
+    }
   }
   if (trip) {
     const { data, error } = await db.from("transport_live_locations").select("latitude,longitude,accuracy_m,captured_at,updated_at")
@@ -558,7 +587,68 @@ async function driverContext(db: any, driver: any) {
     if (error) throw error;
     location = data || null;
   }
-  return { driver: { id: driver.id, driver_code: driver.driver_code, name: driver.driver_name || "Driver", phone: driver.phone || "" }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, active_trip: trip || null, location };
+  return { driver: { id: driver.id, driver_code: driver.driver_code, name: driver.driver_name || "Driver", phone: driver.phone || "" }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, students, active_trip: trip || null, location };
+}
+
+async function updateTripStudentBoarding(db: any, driver: any, tripId: string, studentId: string, action: "board" | "deboard") {
+  const tripResult = await db.from("transport_trips").select("id,route_id")
+    .eq("id", tripId).eq("driver_id", driver.id).eq("status", "ACTIVE").maybeSingle();
+  if (tripResult.error) throw tripResult.error;
+  const trip = tripResult.data;
+  if (!trip) fail(403, "ACTIVE_DRIVER_TRIP_REQUIRED");
+
+  const [assignmentResult, studentResult] = await Promise.all([
+    db.from("student_transport_assignments").select("student_id")
+      .eq("student_id", studentId).eq("route_id", trip.route_id).eq("active", true).maybeSingle(),
+    db.from("student_roster").select("id")
+      .eq("id", studentId).eq("school_code", "ashiana").eq("status", "ACTIVE").maybeSingle(),
+  ]);
+  if (assignmentResult.error) throw assignmentResult.error;
+  if (studentResult.error) throw studentResult.error;
+  if (!assignmentResult.data || !studentResult.data) fail(404, "ACTIVE_ROUTE_STUDENT_NOT_FOUND");
+
+  const currentResult = await db.from("transport_trip_student_boarding")
+    .select("trip_id,student_id,driver_id,boarded_at,deboarded_at,updated_at")
+    .eq("trip_id", tripId).eq("student_id", studentId).maybeSingle();
+  if (currentResult.error) throw currentResult.error;
+  const current = currentResult.data;
+  if (action === "board") {
+    if (current?.boarded_at) return current;
+    const now = new Date().toISOString();
+    const { data, error } = await db.from("transport_trip_student_boarding").insert({
+      trip_id: tripId, student_id: studentId, driver_id: driver.id, boarded_at: now, updated_at: now,
+    }).select("trip_id,student_id,driver_id,boarded_at,deboarded_at,updated_at").maybeSingle();
+    if (!error) return data;
+    if (error.code === "23505") {
+      const duplicate = await db.from("transport_trip_student_boarding")
+        .select("trip_id,student_id,driver_id,boarded_at,deboarded_at,updated_at")
+        .eq("trip_id", tripId).eq("student_id", studentId).maybeSingle();
+      if (duplicate.error) throw duplicate.error;
+      if (duplicate.data?.boarded_at) return duplicate.data;
+    }
+    console.error("transport student board failed:", error.message);
+    fail(500, "STUDENT_BOARD_FAILED");
+  }
+
+  if (!current?.boarded_at) fail(409, "STUDENT_NOT_BOARDED_YET");
+  if (current.deboarded_at) return current;
+  const now = new Date().toISOString();
+  const { data, error } = await db.from("transport_trip_student_boarding")
+    .update({ deboarded_at: now, updated_at: now })
+    .eq("trip_id", tripId).eq("student_id", studentId).eq("driver_id", driver.id)
+    .is("deboarded_at", null)
+    .select("trip_id,student_id,driver_id,boarded_at,deboarded_at,updated_at").maybeSingle();
+  if (error) {
+    console.error("transport student de-board failed:", error.message);
+    fail(500, "STUDENT_DEBOARD_FAILED");
+  }
+  if (data) return data;
+  const duplicate = await db.from("transport_trip_student_boarding")
+    .select("trip_id,student_id,driver_id,boarded_at,deboarded_at,updated_at")
+    .eq("trip_id", tripId).eq("student_id", studentId).maybeSingle();
+  if (duplicate.error) throw duplicate.error;
+  if (duplicate.data?.deboarded_at) return duplicate.data;
+  fail(409, "STUDENT_DEBOARD_FAILED");
 }
 
 async function familyStatus(db: any, studentId: string) {

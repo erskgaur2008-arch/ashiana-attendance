@@ -449,7 +449,50 @@
 
     const stops = $("staff-transport-stops");
     if (stops) stops.innerHTML = data.stops?.length ? '<p class="mb-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-500">Assigned route stops</p><ol class="grid gap-1.5 sm:grid-cols-2">' + data.stops.map((stop) => '<li class="rounded-xl border border-white bg-white/80 p-2"><b class="text-[10px] text-slate-800">' + esc(stop.stop_order) + ". " + esc(stop.stop_name) + '</b><span class="block text-[9px] text-slate-500">Pickup ' + timeLabel(stop.pickup_time) + ' · Drop ' + timeLabel(stop.drop_time) + '</span></li>').join("") + '</ol>' : "";
+
+    const studentHost = $("staff-transport-students");
+    if (studentHost) {
+      const students = data.students || [];
+      studentHost.innerHTML = data.assignment ? '<section class="rounded-2xl border border-cyan-100 bg-white/85 p-3"><div class="mb-2 flex items-center justify-between gap-2"><h4 class="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">Students assigned to this route</h4><span class="rounded-full bg-cyan-50 px-2 py-1 text-[9px] font-extrabold text-cyan-800">' + students.length + '</span></div>' + (students.length ? '<div class="space-y-2">' + students.map((student) => {
+        const boarding = student.boarding;
+        const boarded = Boolean(boarding?.boarded_at);
+        const deboarded = Boolean(boarding?.deboarded_at);
+        const progress = deboarded
+          ? '<span class="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-extrabold text-slate-700">DE-BOARDED · ' + esc(formatWhen(boarding.deboarded_at)) + '</span>'
+          : boarded
+            ? '<span class="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-extrabold text-emerald-800">ON BOARD · ' + esc(formatWhen(boarding.boarded_at)) + '</span>'
+            : '<span class="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-extrabold text-amber-800">NOT BOARDED</span>';
+        const action = !active
+          ? '<span class="text-[9px] font-semibold text-slate-500">Start a trip to record boarding</span>'
+          : deboarded
+            ? ''
+            : boarded
+              ? '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\'' + esc(student.id) + '\',\'deboard\')" class="rounded-lg bg-rose-700 px-3 py-2 text-[10px] font-extrabold text-white">De-board</button>'
+              : '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\'' + esc(student.id) + '\',\'board\')" class="rounded-lg bg-emerald-800 px-3 py-2 text-[10px] font-extrabold text-white">Mark boarded</button>';
+        const classLabel = [student.class_name, student.section].filter(Boolean).join("-") || "Class not set";
+        const stopLabel = student.stop ? esc(student.stop.stop_order) + ". " + esc(student.stop.stop_name) : "Stop not set";
+        return '<article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5"><div class="min-w-0 flex-1"><b class="block truncate text-[11px] font-extrabold text-slate-900">' + esc(student.student_name || "Student") + '</b><span class="block text-[9px] text-slate-600">' + esc(student.enroll_no || "No admission no.") + ' · ' + esc(classLabel) + '</span><span class="block text-[9px] text-cyan-800">' + stopLabel + '</span><div class="mt-1.5">' + progress + '</div></div><div class="shrink-0">' + action + '</div></article>';
+      }).join("") + '</div>' : '<p class="rounded-xl bg-slate-50 p-3 text-[10px] text-slate-600">No active students are assigned to this route.</p>') + '</section>' : "";
+    }
   }
+
+  window.setAshianaTransportStudentBoarding = async function (studentId, action) {
+    const trip = driverContext?.active_trip;
+    const student = (driverContext?.students || []).find((row) => String(row.id) === String(studentId));
+    if (!trip?.id || !student || !["board", "deboard"].includes(action)) return;
+    const host = $("staff-transport-students");
+    const buttons = host ? [...host.querySelectorAll("button[data-driver-student-id]")].filter((button) => button.dataset.driverStudentId === String(studentId)) : [];
+    buttons.forEach((button) => { button.disabled = true; button.classList.add("opacity-60", "pointer-events-none"); });
+    try {
+      const result = await invoke(action === "board" ? "student-board" : "student-deboard", { trip_id: trip.id, student_id: studentId });
+      student.boarding = result.boarding || student.boarding;
+      renderDriverContext(driverContext);
+      window.showToast?.(action === "board" ? "Student marked on board." : "Student marked de-boarded.", "success");
+    } catch (error) {
+      buttons.forEach((button) => { button.disabled = false; button.classList.remove("opacity-60", "pointer-events-none"); });
+      window.showToast?.(error?.message || "Student boarding status could not be saved.", "error");
+    }
+  };
 
   async function pushDriverLocation(location) {
     const trip = driverContext?.active_trip;
