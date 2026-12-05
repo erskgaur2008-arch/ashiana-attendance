@@ -12,6 +12,11 @@ verify_jwt = false
 [functions.portal-passkeys]
 verify_jwt = false
 
+# Family transport requests use the existing opaque student session token;
+# the function verifies family sessions and driver/admin Supabase Auth itself.
+[functions.transport-tracking]
+verify_jwt = false
+
 # Admin users authenticate through Supabase Auth passkeys. The relying-party
 # origin for native Android builds must also include each app signing
 # certificate's android:apk-key-hash origin in the project Auth settings.

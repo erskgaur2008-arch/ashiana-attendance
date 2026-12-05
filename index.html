@@ -3103,6 +3103,7 @@ id="student-portal-view" class="hidden flex-col w-full max-w-2xl space-y-4 stude
             <button data-role-module="notice" onclick="studentDashboardSection('notice')" class="p-4 rounded-2xl border bg-amber-50 text-left"><i data-lucide="megaphone" class="w-5 h-5 text-amber-700"></i><b class="block mt-2 text-sm">Notice</b><span id="student-count-notices" class="text-[10px] text-slate-500">0 notices</span></button>
             <button type="button" data-role-module="messages" onclick="studentDashboardSection('messages')" class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50 text-left"><i data-lucide="messages-square" class="w-5 h-5 text-emerald-700"></i><b class="block mt-2 text-sm">Message School</b><span class="text-[10px] text-slate-600">Contact a teacher or school leader</span></button>
             <button data-role-module="attendance" onclick="studentDashboardSection('attendance')" class="p-4 rounded-2xl border bg-emerald-50 text-left"><i data-lucide="calendar-check" class="w-5 h-5 text-emerald-700"></i><b class="block mt-2 text-sm">Attendance</b><span id="student-count-attendance" class="text-[10px] text-slate-500">0 records</span></button>
+            <button type="button" onclick="studentDashboardSection('transport')" class="p-4 rounded-2xl border border-cyan-200 bg-cyan-50 text-left"><i data-lucide="bus-front" class="w-5 h-5 text-cyan-800"></i><b class="block mt-2 text-sm">Transport Tracking</b><span class="text-[10px] text-slate-600">Route, pickup & live bus</span></button>
             <button type="button" data-role-module="report-card" onclick="studentDashboardSection('report-card')" class="p-4 rounded-2xl border border-indigo-100 bg-indigo-50 text-left"><i data-lucide="graduation-cap" class="w-5 h-5 text-indigo-700"></i><b class="block mt-2 text-sm">Report Card</b><span class="text-[10px] text-slate-500">Full-year marks & grades</span></button>
             <button type="button" data-role-module="fees" onclick="studentDashboardSection('fees')" class="p-4 rounded-2xl border border-amber-200 bg-amber-50 text-left"><i data-lucide="wallet" class="w-5 h-5 text-amber-700"></i><b class="block mt-2 text-sm text-slate-900">Fees Management</b><span class="text-[10px] text-slate-600">Due, payments & receipts</span></button>
             <button data-role-module="homework" onclick="studentDashboardSection('homework')" class="p-4 rounded-2xl border bg-blue-50 text-left"><i data-lucide="book-open-check" class="w-5 h-5 text-blue-700"></i><b class="block mt-2 text-sm">Homework</b><span id="student-count-homework" class="text-[10px] text-slate-500">0 items</span></button>
@@ -3225,6 +3226,27 @@ id="student-dashboard-panel-body" class="space-y-3 text-xs"></div>
 
         <!-- TAB 1: TODAY'S PUNCH DASHBOARD BODY -->
         <div id="staff-tab-punch" data-role-module="punch" data-role-module-mode="panel" class="staff-dashboard-scroll staff-dashboard-content flex-1 overflow-y-auto hide-scrollbar space-y-3">
+
+          <section id="staff-transport-card" class="hidden rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-emerald-50 p-4 shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-900 text-white"><i data-lucide="bus-front" class="h-5 w-5"></i></span>
+                <div class="min-w-0"><p class="text-[9px] font-extrabold uppercase tracking-[.16em] text-emerald-700">Driver workspace</p><h3 class="truncate text-sm font-extrabold text-slate-900">Transport Trip</h3><p id="staff-transport-route" class="mt-0.5 truncate text-[10px] text-slate-600">Loading your route…</p></div>
+              </div>
+              <span id="staff-transport-status" class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-extrabold text-slate-600">READY</span>
+            </div>
+            <div class="mt-3 grid grid-cols-2 gap-2 text-[10px]">
+              <div class="rounded-xl border border-white bg-white/80 p-2.5"><span class="block text-slate-500">Vehicle</span><b id="staff-transport-vehicle" class="mt-0.5 block text-slate-800">—</b></div>
+              <div class="rounded-xl border border-white bg-white/80 p-2.5"><span class="block text-slate-500">Location sharing</span><b id="staff-transport-location-status" class="mt-0.5 block text-slate-800">Only during active trips</b></div>
+            </div>
+            <p id="staff-transport-message" class="mt-3 rounded-xl bg-white/80 p-3 text-[10px] leading-relaxed text-slate-600" aria-live="polite">Start the trip before moving the vehicle. Families assigned to this route can then view the latest location.</p>
+            <div class="mt-3 grid grid-cols-2 gap-2" id="staff-transport-start-actions">
+              <button type="button" onclick="startAshianaTransportTrip('PICKUP')" class="rounded-xl bg-emerald-800 px-3 py-3 text-xs font-extrabold text-white shadow-sm"><i data-lucide="sunrise" class="mr-1 inline h-4 w-4"></i>Start Pickup</button>
+              <button type="button" onclick="startAshianaTransportTrip('DROP')" class="rounded-xl bg-cyan-800 px-3 py-3 text-xs font-extrabold text-white shadow-sm"><i data-lucide="sunset" class="mr-1 inline h-4 w-4"></i>Start Drop</button>
+            </div>
+            <button id="staff-transport-end-trip" type="button" onclick="endAshianaTransportTrip()" class="hidden mt-3 w-full rounded-xl bg-rose-700 px-3 py-3 text-xs font-extrabold text-white shadow-sm"><i data-lucide="square" class="mr-1 inline h-4 w-4"></i>End Trip & Stop Sharing</button>
+            <div id="staff-transport-stops" class="mt-3 space-y-1.5"></div>
+          </section>
           
           <!-- PRIMARY ACTION BUTTON: MARK ATTENDANCE -->
           <div class="staff-action-card bg-gradient-to-br from-emerald-50 to-green-50/80 rounded-2xl p-4 border border-emerald-200 shadow-sm text-center">
@@ -3725,6 +3747,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         <button type="button" id="admin-nav-tasks" data-admin-page="staff-tasks" onclick="window.openAdminMenuPage('staff-tasks')" title="Assign staff tasks and track progress"><i data-lucide="list-checks"></i><span>Staff Tasks</span></button>
         <button type="button" id="admin-nav-permissions" data-admin-page="role-permissions" onclick="window.openAdminMenuPage('role-permissions')" title="Assign portal modules by role"><i data-lucide="shield-check"></i><span>Role Permissions</span></button>
         <button type="button" id="admin-live-location-launch" data-admin-page="live-location" onclick="window.openAdminMenuPage('live-location')" title="View live staff locations"><i data-lucide="map-pin"></i><span>Live Staff Location</span></button>
+        <button type="button" id="admin-nav-transport" data-admin-page="transport" onclick="window.openAdminMenuPage('transport')" title="Manage buses, routes, drivers and family live tracking"><i data-lucide="bus-front"></i><span>Transport Tracking</span></button>
         <button type="button" data-admin-page="communication" onclick="window.openAdminMenuPage('communication')" title="Staff ↔ Administration Communication"><i data-lucide="messages-square"></i><span>Communication</span></button>
         <button type="button" data-admin-page="parent-messages" onclick="window.openAdminMenuPage('parent-messages')" title="Messages from parents and guardians"><i data-lucide="message-square-text"></i><span>Parent Messages</span></button>
         <button type="button" id="admin-nav-fees" data-admin-page="fees-management" onclick="window.openAdminMenuPage('fees-management')" title="Review fee payments and Principal confirmations"><i data-lucide="wallet"></i><span>Fees Management</span></button>
@@ -5127,6 +5150,11 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <label class="block text-[11px] font-bold text-slate-700 mb-1">Official Email *</label>
           <input type="email" id="add-staff-email" required placeholder="faculty@ashianapublicschool.com" class="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-xl font-mono">
         </div>
+
+        <label class="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-[10px] leading-relaxed text-emerald-900">
+          <input type="checkbox" id="add-staff-transport-driver" class="mt-0.5 h-4 w-4 accent-emerald-700">
+          <span><b class="block text-xs">Enable Transport Driver login</b>Uses this staff member’s Employee ID and 4-digit PIN. Route and vehicle assignment is completed in Transport Tracking.</span>
+        </label>
         
         <div class="grid grid-cols-2 gap-2">
           <div>
@@ -8503,6 +8531,8 @@ async function refreshStudentPortalData(){
         } catch(permissionError) {
           console.warn("Could not initialize role module permissions:",permissionError);
         }
+        if (currentAuthUser.type === "STAFF") setTimeout(() => window.initTransportDriverPortal?.(), 0);
+        else window.resetTransportDriverPortal?.();
 
         authGateway?.classList.add("hidden");
         sessionControls?.classList.remove("hidden");
@@ -13848,6 +13878,8 @@ window.addEventListener('load',async function(){
       if (qualificationInput) qualificationInput.value = "";
       if (emailInput) emailInput.value = "";
       if (pinInput) pinInput.value = "";
+      const driverInput = document.getElementById("add-staff-transport-driver");
+      if (driverInput) driverInput.checked = false;
 
       document.getElementById("admin-add-staff-modal")?.classList.remove("hidden");
       if (window.lucide) lucide.createIcons();
@@ -13869,6 +13901,7 @@ window.addEventListener('load',async function(){
       const address = document.getElementById("add-staff-address").value.trim();
       const validThru = document.getElementById("add-staff-valid-thru").value;
       const pin = document.getElementById("add-staff-pin").value.trim();
+      const enableTransportDriver = Boolean(document.getElementById("add-staff-transport-driver")?.checked);
 
       if (!/^\d{4}$/.test(pin)) {
         showToast("Staff PIN must be exactly 4 digits.", "error");
@@ -13906,6 +13939,19 @@ window.addEventListener('load',async function(){
           .eq('id', result.staff.id);
         if (profileError) throw profileError;
 
+        let driverSetupWarning = "";
+        if (enableTransportDriver) {
+          try {
+            const { data: driverResult, error: driverError } = await supabaseClient.functions.invoke("transport-tracking", {
+              body: { action: "driver-register", staff_id: result.staff.id }
+            });
+            if (driverError || !driverResult?.success) throw new Error(driverResult?.error || driverError?.message || "Transport driver setup is unavailable.");
+          } catch (driverError) {
+            console.warn("Staff account created but transport driver registration did not finish:", driverError?.message || driverError);
+            driverSetupWarning = " The staff login was created; finish its driver setup from Transport Tracking after the transport service is available.";
+          }
+        }
+
         const newStaff = {
           id: result.staff.id, empId, name, department, role, qualification, email,
           phone, address, validThru, pinHash: "", status: 'ACTIVE'
@@ -13915,7 +13961,7 @@ window.addEventListener('load',async function(){
 
         recordAuditLog("STAFF_ENROLLED", name, `Enrolled new faculty ${empId} (${role})`);
         playTone('SUCCESS');
-        showToast(`Faculty ${name} enrolled successfully with a secure 4-digit PIN!`, "success");
+        showToast(driverSetupWarning ? `Staff login ${empId} was created.${driverSetupWarning}` : enableTransportDriver ? `Driver login ${empId} was created and enabled.` : `Faculty ${name} enrolled successfully with a secure 4-digit PIN!`, driverSetupWarning ? "info" : "success");
         closeAddStaffModal();
         renderStaffDirectoryTable();
         updateKPICards();
@@ -17728,6 +17774,58 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 })();
 </script>
 
+<!-- Administrator transport setup and active trip overview. -->
+<div id="transport-admin-modal" class="hidden fixed inset-0 z-[240] bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="transport-admin-title">
+  <section class="mx-auto flex h-full max-h-[96dvh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-slate-50 shadow-2xl">
+    <header class="flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-950 to-emerald-700 px-4 py-3 text-white sm:px-6">
+      <div><p class="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">Administrator</p><h2 id="transport-admin-title" class="text-lg font-extrabold">Transport Tracking</h2><p class="text-[10px] text-emerald-100">Manage vehicles, routes, driver logins, student stops and active trips.</p></div>
+      <button type="button" onclick="closeTransportAdmin()" class="rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25">Close</button>
+    </header>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b bg-white px-3 py-2 sm:px-5">
+      <p id="transport-admin-status" class="text-xs text-slate-600" role="status" aria-live="polite">Loading transport records…</p>
+      <button type="button" onclick="loadTransportAdmin()" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[10px] font-bold text-emerald-800">Refresh</button>
+    </div>
+    <nav class="grid grid-cols-4 gap-1 border-b bg-white p-2 sm:px-5" aria-label="Transport management sections">
+      <button type="button" data-transport-tab="overview" onclick="setTransportAdminTab('overview')" class="transport-admin-tab rounded-xl bg-emerald-800 px-2 py-2.5 text-[10px] font-extrabold text-white">Trips</button>
+      <button type="button" data-transport-tab="fleet" onclick="setTransportAdminTab('fleet')" class="transport-admin-tab rounded-xl bg-slate-100 px-2 py-2.5 text-[10px] font-extrabold text-slate-600">Vehicles & Drivers</button>
+      <button type="button" data-transport-tab="routes" onclick="setTransportAdminTab('routes')" class="transport-admin-tab rounded-xl bg-slate-100 px-2 py-2.5 text-[10px] font-extrabold text-slate-600">Routes & Stops</button>
+      <button type="button" data-transport-tab="students" onclick="setTransportAdminTab('students')" class="transport-admin-tab rounded-xl bg-slate-100 px-2 py-2.5 text-[10px] font-extrabold text-slate-600">Student Assignments</button>
+    </nav>
+    <div class="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
+      <section id="transport-panel-overview" data-transport-panel="overview" class="space-y-3">
+        <div class="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-slate-900">Live trips</h3><p class="mt-1 text-[10px] text-slate-500">Only trips drivers have started appear here. Location becomes stale if no fresh GPS fix arrives.</p></div><span id="transport-active-trip-count" class="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-extrabold text-emerald-800">0 active</span></div><div id="transport-active-trips" class="mt-3 grid gap-3 md:grid-cols-2"></div></div>
+        <div class="grid gap-3 sm:grid-cols-3"><div class="rounded-2xl border bg-white p-4"><span class="text-[10px] text-slate-500">Vehicles</span><b id="transport-stat-vehicles" class="mt-1 block text-xl text-slate-900">0</b></div><div class="rounded-2xl border bg-white p-4"><span class="text-[10px] text-slate-500">Configured drivers</span><b id="transport-stat-drivers" class="mt-1 block text-xl text-slate-900">0</b></div><div class="rounded-2xl border bg-white p-4"><span class="text-[10px] text-slate-500">Student assignments</span><b id="transport-stat-students" class="mt-1 block text-xl text-slate-900">0</b></div></div>
+      </section>
+      <section id="transport-panel-fleet" data-transport-panel="fleet" class="hidden space-y-4">
+        <div class="grid gap-4 xl:grid-cols-2">
+          <form onsubmit="saveTransportVehicle(event)" class="space-y-3 rounded-2xl border bg-white p-4 shadow-sm">
+            <h3 class="font-extrabold text-slate-900">Add or edit vehicle</h3><input id="transport-vehicle-id" type="hidden">
+            <label class="block text-[10px] font-bold text-slate-600">Registration number<input id="transport-vehicle-registration" required maxlength="24" placeholder="e.g. BR-01-AB-1234" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-sm uppercase"></label>
+            <div class="grid grid-cols-2 gap-2"><label class="block text-[10px] font-bold text-slate-600">Vehicle type<input id="transport-vehicle-type" maxlength="60" value="School Bus" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label><label class="block text-[10px] font-bold text-slate-600">Seating capacity<input id="transport-vehicle-capacity" type="number" min="0" max="300" value="0" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label></div>
+            <div class="flex gap-2"><button class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save vehicle</button><button type="button" onclick="resetTransportVehicleForm()" class="rounded-xl border px-4 py-2.5 text-xs font-bold text-slate-600">Clear</button></div>
+          </form>
+          <div class="space-y-3 rounded-2xl border bg-white p-4 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-slate-900">Driver accounts</h3><p class="mt-1 text-[10px] text-slate-500">Create a staff login with a secure 4-digit PIN or enable an existing staff login.</p></div><button type="button" onclick="openTransportDriverCreate()" class="rounded-xl bg-cyan-800 px-3 py-2 text-[10px] font-extrabold text-white">Create driver login</button></div>
+            <form onsubmit="registerExistingTransportDriver(event)" class="flex gap-2"><select id="transport-available-staff" required class="min-w-0 flex-1 rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select active staff account</option></select><button class="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-[10px] font-extrabold text-cyan-900">Enable</button></form>
+          </div>
+        </div>
+        <div class="rounded-2xl border bg-white p-4 shadow-sm"><h3 class="font-extrabold text-slate-900">Assign driver to a vehicle and route</h3><form onsubmit="assignTransportDriver(event)" class="mt-3 grid gap-2 sm:grid-cols-4"><select id="transport-assignment-driver" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select driver</option></select><select id="transport-assignment-vehicle" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select vehicle</option></select><select id="transport-assignment-route" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select route</option></select><button class="rounded-xl bg-emerald-800 px-3 py-2.5 text-xs font-extrabold text-white">Save assignment</button></form><div id="transport-driver-list" class="mt-3 grid gap-2 md:grid-cols-2"></div></div>
+        <div class="rounded-2xl border bg-white p-4 shadow-sm"><h3 class="font-extrabold text-slate-900">Vehicles</h3><div id="transport-vehicle-list" class="mt-3 grid gap-2 md:grid-cols-2"></div></div>
+      </section>
+      <section id="transport-panel-routes" data-transport-panel="routes" class="hidden space-y-4">
+        <div class="grid gap-4 xl:grid-cols-2">
+          <form onsubmit="saveTransportRoute(event)" class="space-y-3 rounded-2xl border bg-white p-4 shadow-sm"><h3 class="font-extrabold text-slate-900">Add or edit route</h3><input id="transport-route-id" type="hidden"><label class="block text-[10px] font-bold text-slate-600">Route name<input id="transport-route-name" required maxlength="120" placeholder="e.g. North Colony Route" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-sm"></label><label class="block text-[10px] font-bold text-slate-600">Notes (optional)<textarea id="transport-route-notes" maxlength="500" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea></label><div class="flex gap-2"><button class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save route</button><button type="button" onclick="resetTransportRouteForm()" class="rounded-xl border px-4 py-2.5 text-xs font-bold text-slate-600">Clear</button></div></form>
+          <form onsubmit="saveTransportStop(event)" class="space-y-3 rounded-2xl border bg-white p-4 shadow-sm"><h3 class="font-extrabold text-slate-900">Add or edit a route stop</h3><input id="transport-stop-id" type="hidden"><label class="block text-[10px] font-bold text-slate-600">Route<select id="transport-stop-route" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Create a route first</option></select></label><label class="block text-[10px] font-bold text-slate-600">Stop name<input id="transport-stop-name" required maxlength="160" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-sm" placeholder="e.g. Main Market"></label><div class="grid grid-cols-3 gap-2"><label class="block text-[10px] font-bold text-slate-600">Stop order<input id="transport-stop-order" type="number" min="1" max="500" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label><label class="block text-[10px] font-bold text-slate-600">Pickup time<input id="transport-stop-pickup" type="time" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label><label class="block text-[10px] font-bold text-slate-600">Drop time<input id="transport-stop-drop" type="time" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label></div><div class="flex gap-2"><button class="rounded-xl bg-cyan-800 px-4 py-2.5 text-xs font-extrabold text-white">Save stop</button><button type="button" onclick="resetTransportStopForm()" class="rounded-xl border px-4 py-2.5 text-xs font-bold text-slate-600">Clear</button></div></form>
+        </div>
+        <div id="transport-route-list" class="space-y-3"></div>
+      </section>
+      <section id="transport-panel-students" data-transport-panel="students" class="hidden space-y-4">
+        <form onsubmit="assignTransportStudent(event)" class="space-y-3 rounded-2xl border bg-white p-4 shadow-sm"><div><h3 class="font-extrabold text-slate-900">Assign a student to a route stop</h3><p class="mt-1 text-[10px] text-slate-500">Families see only the route and stop assigned to their student's login.</p></div><label class="block text-[10px] font-bold text-slate-600">Find student<input id="transport-student-search" type="search" oninput="filterTransportStudents()" placeholder="Name, admission number or class" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label><div class="grid gap-2 sm:grid-cols-3"><select id="transport-student-select" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select student</option></select><select id="transport-student-route" required onchange="refreshTransportStudentStops()" class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select route</option></select><select id="transport-student-stop" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select stop</option></select></div><button class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save student assignment</button></form>
+        <div id="transport-student-assignment-list" class="space-y-2"></div>
+      </section>
+    </div>
+  </section>
+</div>
+
 <!-- Live staff location tracker: explicit opt-in, last-known point only, foreground updates. -->
 <div id="staff-live-location-modal" class="hidden fixed inset-0 z-[240] bg-slate-950/70 backdrop-blur-sm p-3 items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="staff-live-location-title">
   <section class="bg-white w-full max-w-5xl max-h-[92dvh] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
@@ -17986,6 +18084,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 </style>
 <script src="./event-photo-gallery.js" defer></script>
 <script src="./portal-passkey-lock.js" defer></script>
+<script src="./transport-tracking.js" defer></script>
 
 <style id="admin-utility-pages">
 body.admin-utility-page-open{overflow:hidden!important}
@@ -18502,6 +18601,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'staff-tasks':{title:'Staff Tasks',tab:'tasks'},
     'role-permissions':{title:'Role Permissions',tab:'permissions'},
     'live-location':{title:'Live Staff Location',modalId:'staff-live-location-modal',open:()=>window.openStaffLiveLocationAdmin(),close:()=>window.closeStaffLiveLocationAdmin()},
+    'transport':{title:'Transport Tracking',modalId:'transport-admin-modal',open:()=>window.openTransportAdmin(),close:()=>window.closeTransportAdmin()},
     'communication':{title:'Communication',modalId:'staff-admin-communication-modal',open:()=>window.openStaffAdminCommunication(),close:()=>window.closeStaffAdminCommunication()},
     'parent-messages':{title:'Parent Messages',modalId:'parent-school-messages-modal',open:()=>window.openParentSchoolMessages(),close:()=>window.closeParentSchoolMessages()},
     'fees-management':{title:'Fees Management',modalId:'fees-admin-console',open:()=>window.openFeesAdminConsole(),close:()=>window.closeFeesAdminConsole()},

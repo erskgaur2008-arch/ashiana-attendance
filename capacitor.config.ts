@@ -13,8 +13,9 @@ const config: CapacitorConfig = {
   appId: selected.appId,
   appName: selected.appName,
   webDir: "mobile/www",
-  android: { backgroundColor: "#064E3B" },
+  android: { backgroundColor: "#064E3B", useLegacyBridge: true },
   plugins: {
+    CapacitorHttp: { enabled: true },
     CapacitorPasskey: {
       origin: "https://erskgaur2008-arch.github.io",
       domains: ["erskgaur2008-arch.github.io"],

@@ -1,5 +1,6 @@
 import { Printer } from "@capgo/capacitor-printer";
 import { Directory, Filesystem } from "@capacitor/filesystem";
+import { registerPlugin } from "@capacitor/core";
 import { Share } from "@capacitor/share";
 import { Browser } from "@capacitor/browser";
 import { PushNotifications } from "@capacitor/push-notifications";
@@ -9,6 +10,9 @@ import { CapacitorPasskey } from "@capgo/capacitor-passkey";
 import { SecureStorage } from "@aparajita/capacitor-secure-storage";
 import { Geolocation } from "@capacitor/geolocation";
 import { App } from "@capacitor/app";
+
+const BackgroundGeolocation = registerPlugin("BackgroundGeolocation");
+let transportLocationWatcherId = null;
 
 function isNativeAndroid() {
   return Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === "android");
@@ -86,6 +90,52 @@ async function getCurrentPosition(options = {}) {
     maximumAge: 0,
     ...options
   });
+}
+
+async function startTransportLocationTracking() {
+  if (!isNativeAndroid()) return { native: false };
+  if (transportLocationWatcherId) return { native: true, alreadyRunning: true };
+  await prepareTransportLocationTracking();
+  transportLocationWatcherId = await BackgroundGeolocation.addWatcher({
+    backgroundTitle: "Ashiana transport trip active",
+    backgroundMessage: "Your live location is shared with families assigned to this route until the trip ends.",
+    requestPermissions: true,
+    stale: false,
+    distanceFilter: 10
+  }, (location, error) => {
+    if (error) {
+      window.dispatchEvent(new CustomEvent("ashiana:transport-location-error", { detail: { message: error.message || "Location update unavailable." } }));
+      return;
+    }
+    if (!location) return;
+    window.dispatchEvent(new CustomEvent("ashiana:transport-location", { detail: location }));
+  });
+  return { native: true };
+}
+
+async function prepareTransportLocationTracking() {
+  if (!isNativeAndroid()) return false;
+  const notificationPermission = await LocalNotifications.checkPermissions();
+  const notificationResult = notificationPermission.display === "granted"
+    ? notificationPermission
+    : await LocalNotifications.requestPermissions();
+  if (notificationResult.display !== "granted") {
+    throw new Error("Allow notifications so Android can show that trip location sharing is active.");
+  }
+  const locationPermission = await Geolocation.checkPermissions();
+  if (locationPermission.location !== "granted") {
+    const requested = await Geolocation.requestPermissions({ permissions: ["location"] });
+    if (requested.location !== "granted") throw new Error("Allow location access to start a transport trip.");
+  }
+  return true;
+}
+
+async function stopTransportLocationTracking() {
+  if (!isNativeAndroid() || !transportLocationWatcherId) return true;
+  const id = transportLocationWatcherId;
+  transportLocationWatcherId = null;
+  await BackgroundGeolocation.removeWatcher({ id });
+  return true;
 }
 
 async function requestNotificationPermission() {
@@ -480,6 +530,9 @@ if (isNativeAndroid()) {
 window.AshianaNative = Object.freeze({
   isAndroid: isNativeAndroid,
   getCurrentPosition,
+  prepareTransportLocationTracking,
+  startTransportLocationTracking,
+  stopTransportLocationTracking,
   printHtml,
   saveBlob,
   openUrl,

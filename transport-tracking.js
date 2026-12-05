@@ -1,0 +1,495 @@
+(function () {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const authUser = () => typeof currentAuthUser === "undefined" ? null : currentAuthUser;
+  const client = () => window.__ashianaMainSupabaseClient || window.supabaseClient || window.supabase;
+  let adminData = { vehicles: [], routes: [], drivers: [], students: [], student_assignments: [], active_trips: [], available_staff: [] };
+  let adminTimer = null;
+  let adminLoading = false;
+  let familyTimer = null;
+  let familyLoading = false;
+  let driverUserId = "";
+  let driverContext = null;
+  let driverWatcherId = null;
+  let lastDriverLocationSentAt = 0;
+  let driverLocationHandlerBound = false;
+
+  async function invoke(action, extra = {}) {
+    const supabase = client();
+    if (!supabase?.functions?.invoke) throw new Error("The school service is not available in this session.");
+    const { data, error } = await supabase.functions.invoke("transport-tracking", { body: { action, ...extra } });
+    if (error || !data?.success) throw new Error(data?.error || error?.message || "Transport request failed.");
+    return data;
+  }
+
+  function status(message, isError = false) {
+    const el = $("transport-admin-status");
+    if (!el) return;
+    el.textContent = message;
+    el.className = "text-xs " + (isError ? "text-rose-700" : "text-slate-600");
+  }
+
+  function activeRecords(rows) { return (rows || []).filter((row) => row.active !== false); }
+  function byId(rows, id) { return (rows || []).find((row) => String(row.id) === String(id)); }
+  function idOption(id, label) { return '<option value="' + esc(id) + '">' + esc(label) + "</option>"; }
+  function selectOptions(el, rows, labelFn, placeholder) {
+    if (!el) return;
+    const prior = el.value;
+    el.innerHTML = '<option value="">' + esc(placeholder) + "</option>" + (rows || []).map((row) => idOption(row.id, labelFn(row))).join("");
+    if ((rows || []).some((row) => String(row.id) === prior)) el.value = prior;
+  }
+  function timeLabel(value) { return value ? esc(String(value).slice(0, 5)) : "—"; }
+  function formatWhen(value) {
+    if (!value) return "No GPS update yet";
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "No GPS update yet";
+    return date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+  function isFresh(value) {
+    const date = Date.parse(String(value || ""));
+    return Number.isFinite(date) && Date.now() - date <= 90000;
+  }
+  function mapUrl(location) {
+    if (!location || !Number.isFinite(Number(location.latitude)) || !Number.isFinite(Number(location.longitude))) return "";
+    return "https://maps.google.com/maps?q=" + encodeURIComponent(Number(location.latitude) + "," + Number(location.longitude)) + "&z=15&output=embed";
+  }
+
+  window.setTransportAdminTab = function (tab) {
+    document.querySelectorAll("[data-transport-panel]").forEach((panel) => panel.classList.toggle("hidden", panel.dataset.transportPanel !== tab));
+    document.querySelectorAll("[data-transport-tab]").forEach((button) => {
+      const active = button.dataset.transportTab === tab;
+      button.className = "transport-admin-tab rounded-xl px-2 py-2.5 text-[10px] font-extrabold " + (active ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-600");
+      button.setAttribute("aria-current", active ? "page" : "false");
+    });
+  };
+
+  window.openTransportAdmin = async function () {
+    if (authUser()?.type !== "ADMIN") return window.showToast?.("Administrator access is required to manage transport.", "error");
+    const modal = $("transport-admin-modal");
+    if (!modal) return;
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    if (!window.showAdminUtilityPage?.("transport", modal)) return;
+    window.setTransportAdminTab("overview");
+    await window.loadTransportAdmin();
+    if (adminTimer) clearInterval(adminTimer);
+    adminTimer = setInterval(() => window.loadTransportAdmin(), 15000);
+  };
+
+  window.closeTransportAdmin = function () {
+    const modal = $("transport-admin-modal");
+    if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    window.hideAdminUtilityPage?.("transport", modal);
+    if (adminTimer) clearInterval(adminTimer);
+    adminTimer = null;
+  };
+
+  window.loadTransportAdmin = async function () {
+    if (authUser()?.type !== "ADMIN" || adminLoading) return;
+    adminLoading = true;
+    status("Loading transport records…");
+    try {
+      adminData = await invoke("admin-overview");
+      adminData.vehicles ||= [];
+      adminData.routes ||= [];
+      adminData.drivers ||= [];
+      adminData.students ||= [];
+      adminData.student_assignments ||= [];
+      adminData.active_trips ||= [];
+      adminData.available_staff ||= [];
+      renderAdminTransport();
+      status("Transport records loaded · refreshed " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+    } catch (error) {
+      status("Transport backend is not ready: " + (error?.message || "service unavailable"), true);
+      const trips = $("transport-active-trips");
+      if (trips) trips.innerHTML = '<p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">The local screens are ready. The transport migration and Edge Function must be applied to a development Supabase project before records can load.</p>';
+    } finally {
+      adminLoading = false;
+    }
+  };
+
+  function renderAdminTransport() {
+    const activeVehicles = activeRecords(adminData.vehicles);
+    const activeDrivers = activeRecords(adminData.drivers);
+    const activeRoutes = activeRecords(adminData.routes);
+    const activeStudents = activeRecords(adminData.student_assignments);
+    const stats = [["transport-stat-vehicles", activeVehicles.length], ["transport-stat-drivers", activeDrivers.length], ["transport-stat-students", activeStudents.length]];
+    stats.forEach(([id, value]) => { if ($(id)) $(id).textContent = String(value); });
+    if ($("transport-active-trip-count")) $("transport-active-trip-count").textContent = adminData.active_trips.length + " active";
+
+    const routeLabel = (row) => row.route?.route_name || row.route_name || "Route";
+    const vehicleLabel = (row) => row.vehicle?.registration_number || row.registration_number || "Vehicle";
+    const driverLabel = (row) => row.staff?.name ? row.staff.name + (row.staff.emp_id ? " · " + row.staff.emp_id : "") : "Driver";
+    selectOptions($("transport-assignment-driver"), activeDrivers, driverLabel, "Select driver");
+    selectOptions($("transport-assignment-vehicle"), activeVehicles, vehicleLabel, "Select vehicle");
+    selectOptions($("transport-assignment-route"), activeRoutes, routeLabel, "Select route");
+    selectOptions($("transport-stop-route"), activeRoutes, routeLabel, "Create a route first");
+    selectOptions($("transport-student-route"), activeRoutes, routeLabel, "Select route");
+    const usedStaff = new Set(adminData.drivers.map((driver) => String(driver.staff_id)));
+    selectOptions($("transport-available-staff"), adminData.available_staff.filter((staff) => !usedStaff.has(String(staff.id))), (staff) => (staff.name || "Staff") + " · " + (staff.emp_id || "No ID"), "Select active staff account");
+    refreshTransportStudentStops();
+    filterTransportStudents();
+
+    const vehicleList = $("transport-vehicle-list");
+    if (vehicleList) vehicleList.innerHTML = adminData.vehicles.length ? adminData.vehicles.map((vehicle) => {
+      const assigned = adminData.drivers.some((driver) => driver.active !== false && driver.assignment?.active !== false && String(driver.assignment?.vehicle_id) === String(vehicle.id));
+      return '<article class="flex items-center justify-between gap-3 rounded-xl border p-3 ' + (vehicle.active ? "bg-white" : "bg-slate-50 opacity-70") + '"><div class="min-w-0"><b class="block truncate text-xs text-slate-900">' + esc(vehicle.registration_number) + '</b><span class="text-[10px] text-slate-500">' + esc(vehicle.vehicle_type) + " · " + esc(vehicle.capacity) + ' seats · ' + (vehicle.active ? "Active" : "Inactive") + (assigned ? " · assigned" : "") + '</span></div><div class="flex shrink-0 gap-1"><button type="button" onclick="editTransportVehicle(\'' + esc(vehicle.id) + '\')" class="rounded-lg border px-2 py-1.5 text-[9px] font-bold">Edit</button>' + (vehicle.active ? '<button type="button" onclick="toggleTransportVehicle(\'' + esc(vehicle.id) + '\',false)" class="rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-bold text-slate-700">Disable</button>' : '<button type="button" onclick="toggleTransportVehicle(\'' + esc(vehicle.id) + '\',true)" class="rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-bold text-emerald-800">Enable</button>') + '</div></article>';
+    }).join("") : '<p class="text-xs text-slate-500">No vehicles added yet.</p>';
+
+    const driverList = $("transport-driver-list");
+    if (driverList) driverList.innerHTML = adminData.drivers.length ? adminData.drivers.map((driver) => {
+      const assignment = driver.assignment;
+      return '<article class="flex items-center justify-between gap-3 rounded-xl border p-3 ' + (driver.active ? "bg-white" : "bg-slate-50 opacity-70") + '"><div class="min-w-0"><b class="block truncate text-xs text-slate-900">' + esc(driver.staff?.name || "Unknown staff") + ' · ' + esc(driver.staff?.emp_id || "") + '</b><span class="text-[10px] text-slate-500">' + (assignment?.active ? esc(vehicleLabel({ vehicle: byId(adminData.vehicles, assignment.vehicle_id) })) + " · " + esc(routeLabel({ route: byId(adminData.routes, assignment.route_id) })) : "Waiting for vehicle and route assignment") + (driver.active ? " · Login enabled" : " · Disabled") + '</span></div><div class="flex shrink-0 gap-1">' + (driver.active ? '<button type="button" onclick="editTransportDriverAssignment(\'' + esc(driver.staff_id) + '\')" class="rounded-lg border px-2 py-1.5 text-[9px] font-bold">Assign</button>' + (assignment?.active ? '<button type="button" onclick="unassignTransportDriver(\'' + esc(driver.staff_id) + '\')" class="rounded-lg bg-amber-50 px-2 py-1.5 text-[9px] font-bold text-amber-800">Unassign</button>' : '') + '<button type="button" onclick="disableTransportDriver(\'' + esc(driver.staff_id) + '\')" class="rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-bold text-slate-700">Disable</button>' : "") + '</div></article>';
+    }).join("") : '<p class="text-xs text-slate-500">No transport drivers are enabled.</p>';
+
+    const routeList = $("transport-route-list");
+    if (routeList) routeList.innerHTML = adminData.routes.length ? adminData.routes.map((route) => {
+      const stops = route.stops || [];
+      return '<article class="rounded-2xl border bg-white p-4 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-slate-900">' + esc(route.route_name) + '</h3><p class="mt-1 text-[10px] text-slate-500">' + esc(route.notes || "No notes") + ' · ' + (route.active ? "Active" : "Inactive") + '</p></div><div class="flex gap-1"><button type="button" onclick="editTransportRoute(\'' + esc(route.id) + '\')" class="rounded-lg border px-2 py-1.5 text-[9px] font-bold">Edit</button>' + (route.active ? '<button type="button" onclick="toggleTransportRoute(\'' + esc(route.id) + '\',false)" class="rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-bold">Disable</button>' : '<button type="button" onclick="toggleTransportRoute(\'' + esc(route.id) + '\',true)" class="rounded-lg bg-emerald-50 px-2 py-1.5 text-[9px] font-bold text-emerald-800">Enable</button>') + '</div></div><ol class="mt-3 grid gap-2 sm:grid-cols-2">' + (stops.length ? stops.map((stop) => '<li class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 ' + (stop.active ? "" : "opacity-60") + '"><span class="min-w-0"><b class="mr-1 text-[9px] text-emerald-800">' + esc(stop.stop_order) + '.</b><span class="text-[10px] font-bold text-slate-800">' + esc(stop.stop_name) + '</span><span class="block pl-4 text-[9px] text-slate-500">Pickup ' + timeLabel(stop.pickup_time) + ' · Drop ' + timeLabel(stop.drop_time) + (stop.active ? "" : " · Inactive") + '</span></span><span class="flex shrink-0 gap-1"><button type="button" onclick="editTransportStop(\'' + esc(stop.id) + '\')" class="rounded-lg border bg-white px-2 py-1 text-[9px] font-bold">Edit</button>' + (stop.active ? '<button type="button" onclick="toggleTransportStop(\'' + esc(stop.id) + '\',false)" class="rounded-lg bg-white px-2 py-1 text-[9px] font-bold">Disable</button>' : '<button type="button" onclick="toggleTransportStop(\'' + esc(stop.id) + '\',true)" class="rounded-lg bg-white px-2 py-1 text-[9px] font-bold">Enable</button>') + '</span></li>').join("") : '<li class="text-[10px] text-slate-500">No stops added yet.</li>') + '</ol></article>';
+    }).join("") : '<p class="rounded-xl border bg-white p-4 text-xs text-slate-500">No routes created yet.</p>';
+
+    const assignments = $("transport-student-assignment-list");
+    if (assignments) assignments.innerHTML = adminData.student_assignments.length ? adminData.student_assignments.map((row) => '<article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-3"><div><b class="text-xs text-slate-900">' + esc(row.student?.student_name || "Unknown student") + '</b><span class="ml-2 text-[10px] text-slate-500">' + esc(row.student?.enroll_no || "") + ' · Class ' + esc(row.student?.class_name || "—") + ' ' + esc(row.student?.section || "") + '</span><span class="block mt-1 text-[10px] text-emerald-800">' + esc(row.route?.route_name || "Route") + ' · ' + esc(row.stop?.stop_name || "Stop") + ' · Pickup ' + timeLabel(row.stop?.pickup_time) + ' · Drop ' + timeLabel(row.stop?.drop_time) + '</span></div><button type="button" onclick="unassignTransportStudent(\'' + esc(row.student_id) + '\')" class="rounded-lg bg-rose-50 px-3 py-2 text-[9px] font-extrabold text-rose-800">Remove</button></article>').join("") : '<p class="rounded-xl border bg-white p-4 text-xs text-slate-500">No students are assigned to transport yet.</p>';
+
+    const activeTrips = $("transport-active-trips");
+    if (activeTrips) activeTrips.innerHTML = adminData.active_trips.length ? adminData.active_trips.map((trip) => {
+      const location = trip.location;
+      const fresh = isFresh(location?.captured_at);
+      const src = mapUrl(location);
+      return '<article class="overflow-hidden rounded-2xl border border-emerald-100 bg-white"><div class="flex items-start justify-between gap-3 p-3"><div class="min-w-0"><h4 class="truncate text-xs font-extrabold text-slate-900">' + esc(trip.route?.route_name || "Route") + ' · ' + (trip.direction === "PICKUP" ? "Pickup" : "Drop") + '</h4><p class="mt-1 truncate text-[10px] text-slate-500">' + esc(trip.vehicle?.registration_number || "Vehicle") + ' · ' + esc(trip.driver?.name || "Driver") + '</p></div><span class="rounded-full px-2 py-1 text-[9px] font-extrabold ' + (fresh ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800") + '">' + (fresh ? "LIVE" : "STALE") + '</span></div>' + (src ? '<iframe title="Vehicle location" src="' + esc(src) + '" class="h-44 w-full border-t bg-slate-100" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '<div class="flex h-32 items-center justify-center border-t bg-slate-50 text-xs text-slate-500">Waiting for the first GPS fix</div>') + '<p class="px-3 py-2 text-[9px] text-slate-500">Last location: ' + esc(formatWhen(location?.captured_at)) + '</p></article>';
+    }).join("") : '<p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-500">No drivers have started a trip.</p>';
+  }
+
+  window.saveTransportVehicle = async function (event) {
+    event.preventDefault();
+    const id = $("transport-vehicle-id")?.value || "";
+    try {
+      await invoke("vehicle-save", { id: id || undefined, registration_number: $("transport-vehicle-registration")?.value, vehicle_type: $("transport-vehicle-type")?.value, capacity: Number($("transport-vehicle-capacity")?.value || 0) });
+      window.resetTransportVehicleForm(); await window.loadTransportAdmin(); window.showToast?.("Vehicle saved.", "success");
+    } catch (error) { window.showToast?.("Vehicle could not be saved: " + (error?.message || error), "error"); }
+  };
+  window.resetTransportVehicleForm = function () { if ($("transport-vehicle-id")) $("transport-vehicle-id").value = ""; if ($("transport-vehicle-registration")) $("transport-vehicle-registration").value = ""; if ($("transport-vehicle-type")) $("transport-vehicle-type").value = "School Bus"; if ($("transport-vehicle-capacity")) $("transport-vehicle-capacity").value = "0"; };
+  window.editTransportVehicle = function (id) { const row = byId(adminData.vehicles, id); if (!row) return; $("transport-vehicle-id").value = row.id; $("transport-vehicle-registration").value = row.registration_number || ""; $("transport-vehicle-type").value = row.vehicle_type || "School Bus"; $("transport-vehicle-capacity").value = row.capacity || 0; window.setTransportAdminTab("fleet"); $("transport-vehicle-registration")?.focus(); };
+  window.toggleTransportVehicle = async function (id, active) { const row = byId(adminData.vehicles, id); if (!row) return; try { await invoke("vehicle-save", { id, registration_number: row.registration_number, vehicle_type: row.vehicle_type, capacity: row.capacity, active }); await window.loadTransportAdmin(); } catch (error) { window.showToast?.(error?.message || "Vehicle status could not be changed.", "error"); } };
+
+  window.saveTransportRoute = async function (event) {
+    event.preventDefault();
+    const id = $("transport-route-id")?.value || "";
+    try {
+      await invoke("route-save", { id: id || undefined, route_name: $("transport-route-name")?.value, notes: $("transport-route-notes")?.value });
+      window.resetTransportRouteForm(); await window.loadTransportAdmin(); window.showToast?.("Route saved.", "success");
+    } catch (error) { window.showToast?.("Route could not be saved: " + (error?.message || error), "error"); }
+  };
+  window.resetTransportRouteForm = function () { if ($("transport-route-id")) $("transport-route-id").value = ""; if ($("transport-route-name")) $("transport-route-name").value = ""; if ($("transport-route-notes")) $("transport-route-notes").value = ""; };
+  window.editTransportRoute = function (id) { const row = byId(adminData.routes, id); if (!row) return; $("transport-route-id").value = row.id; $("transport-route-name").value = row.route_name || ""; $("transport-route-notes").value = row.notes || ""; window.setTransportAdminTab("routes"); $("transport-route-name")?.focus(); };
+  window.toggleTransportRoute = async function (id, active) { const row = byId(adminData.routes, id); if (!row) return; try { await invoke("route-save", { id, route_name: row.route_name, notes: row.notes || "", active }); await window.loadTransportAdmin(); } catch (error) { window.showToast?.(error?.message || "Route status could not be changed.", "error"); } };
+
+  window.saveTransportStop = async function (event) {
+    event.preventDefault();
+    const id = $("transport-stop-id")?.value || "";
+    try {
+      await invoke("stop-save", { id: id || undefined, route_id: $("transport-stop-route")?.value, stop_name: $("transport-stop-name")?.value, stop_order: Number($("transport-stop-order")?.value), pickup_time: $("transport-stop-pickup")?.value, drop_time: $("transport-stop-drop")?.value });
+      window.resetTransportStopForm(); await window.loadTransportAdmin(); window.showToast?.("Route stop saved.", "success");
+    } catch (error) { window.showToast?.("Route stop could not be saved: " + (error?.message || error), "error"); }
+  };
+  window.resetTransportStopForm = function () { if ($("transport-stop-id")) $("transport-stop-id").value = ""; if ($("transport-stop-name")) $("transport-stop-name").value = ""; if ($("transport-stop-order")) $("transport-stop-order").value = ""; if ($("transport-stop-pickup")) $("transport-stop-pickup").value = ""; if ($("transport-stop-drop")) $("transport-stop-drop").value = ""; };
+  window.editTransportStop = function (id) { const stop = adminData.routes.flatMap((route) => route.stops || []).find((row) => String(row.id) === String(id)); if (!stop) return; $("transport-stop-id").value = stop.id; $("transport-stop-route").value = stop.route_id; $("transport-stop-name").value = stop.stop_name || ""; $("transport-stop-order").value = stop.stop_order || 1; $("transport-stop-pickup").value = String(stop.pickup_time || "").slice(0, 5); $("transport-stop-drop").value = String(stop.drop_time || "").slice(0, 5); window.setTransportAdminTab("routes"); $("transport-stop-name")?.focus(); };
+  window.toggleTransportStop = async function (id, active) { const stop = adminData.routes.flatMap((route) => route.stops || []).find((row) => String(row.id) === String(id)); if (!stop) return; try { await invoke("stop-save", { id, route_id: stop.route_id, stop_name: stop.stop_name, stop_order: stop.stop_order, pickup_time: String(stop.pickup_time).slice(0, 5), drop_time: String(stop.drop_time).slice(0, 5), active }); await window.loadTransportAdmin(); } catch (error) { window.showToast?.(error?.message || "Stop status could not be changed.", "error"); } };
+
+  window.openTransportDriverCreate = function () {
+    window.closeTransportAdmin();
+    if (typeof window.openAddStaffModal !== "function") return window.showToast?.("Open Staff Management to create the driver login.", "error");
+    window.openAddStaffModal();
+    const checkbox = $("add-staff-transport-driver"); if (checkbox) checkbox.checked = true;
+    const role = $("add-staff-role"); if (role && !role.value.trim()) role.value = "School Bus Driver";
+    const department = $("add-staff-department"); if (department) department.value = "Administration";
+    $("add-staff-name")?.focus();
+  };
+  window.registerExistingTransportDriver = async function (event) {
+    event.preventDefault();
+    const staffId = $("transport-available-staff")?.value;
+    if (!staffId) return;
+    try { await invoke("driver-register", { staff_id: staffId }); await window.loadTransportAdmin(); window.showToast?.("Transport driver login enabled. Assign a vehicle and route next.", "success"); }
+    catch (error) { window.showToast?.("Driver login could not be enabled: " + (error?.message || error), "error"); }
+  };
+  window.assignTransportDriver = async function (event) {
+    event.preventDefault();
+    try {
+      await invoke("driver-assign", { staff_id: $("transport-assignment-driver")?.value, vehicle_id: $("transport-assignment-vehicle")?.value, route_id: $("transport-assignment-route")?.value });
+      await window.loadTransportAdmin(); window.showToast?.("Driver, vehicle and route assignment saved.", "success");
+    } catch (error) { window.showToast?.("Driver assignment could not be saved: " + (error?.message || error), "error"); }
+  };
+  window.unassignTransportDriver = async function (staffId) {
+    if (!confirm("Remove this driver's vehicle and route assignment? The driver login will remain enabled.")) return;
+    try { await invoke("driver-assign", { staff_id: staffId, active: false }); await window.loadTransportAdmin(); window.showToast?.("Driver assignment removed.", "success"); }
+    catch (error) { window.showToast?.(error?.message || "Driver assignment could not be removed.", "error"); }
+  };
+  window.editTransportDriverAssignment = function (staffId) {
+    const driver = adminData.drivers.find((row) => String(row.staff_id) === String(staffId));
+    if (!driver) return;
+    window.setTransportAdminTab("fleet");
+    $("transport-assignment-driver").value = driver.id;
+    if (driver.assignment) { $("transport-assignment-vehicle").value = driver.assignment.vehicle_id; $("transport-assignment-route").value = driver.assignment.route_id; }
+    $("transport-assignment-driver")?.focus();
+  };
+  window.disableTransportDriver = async function (staffId) {
+    if (!confirm("Disable this transport-driver login? The staff account will remain available for school attendance.")) return;
+    try { await invoke("driver-disable", { staff_id: staffId }); await window.loadTransportAdmin(); window.showToast?.("Transport-driver access disabled.", "success"); }
+    catch (error) { window.showToast?.(error?.message || "Driver access could not be disabled.", "error"); }
+  };
+
+  window.refreshTransportStudentStops = function () {
+    const routeId = $("transport-student-route")?.value;
+    const route = byId(activeRecords(adminData.routes), routeId);
+    const stops = route?.stops?.filter((stop) => stop.active !== false) || [];
+    selectOptions($("transport-student-stop"), stops, (stop) => stop.stop_order + ". " + stop.stop_name + " · pickup " + String(stop.pickup_time || "").slice(0, 5) + " · drop " + String(stop.drop_time || "").slice(0, 5), "Select stop");
+  };
+  window.filterTransportStudents = function () {
+    const filter = String($("transport-student-search")?.value || "").trim().toLowerCase();
+    const rows = adminData.students.filter((student) => !filter || [student.student_name, student.enroll_no, student.class_name, student.section].some((value) => String(value || "").toLowerCase().includes(filter)));
+    selectOptions($("transport-student-select"), rows, (student) => student.student_name + " · " + student.enroll_no + " · " + student.class_name + " " + (student.section || ""), "Select student");
+  };
+  window.assignTransportStudent = async function (event) {
+    event.preventDefault();
+    try { await invoke("student-assign", { student_id: $("transport-student-select")?.value, route_id: $("transport-student-route")?.value, stop_id: $("transport-student-stop")?.value }); await window.loadTransportAdmin(); window.showToast?.("Student transport assignment saved.", "success"); }
+    catch (error) { window.showToast?.("Student assignment could not be saved: " + (error?.message || error), "error"); }
+  };
+  window.unassignTransportStudent = async function (studentId) {
+    if (!confirm("Remove this student's route and stop assignment?")) return;
+    try { await invoke("student-unassign", { student_id: studentId }); await window.loadTransportAdmin(); window.showToast?.("Student transport assignment removed.", "success"); }
+    catch (error) { window.showToast?.(error?.message || "Student assignment could not be removed.", "error"); }
+  };
+
+  async function studentToken() {
+    let token = "";
+    try { token = String(await window.AshianaNative?.getStudentSessionToken?.() || sessionStorage.getItem("aps_student_session_token_v1") || localStorage.getItem("aps_student_session_token_v1") || ""); } catch (_) {}
+    return /^[a-f0-9]{64}$/i.test(token) ? token : "";
+  }
+
+  async function renderFamilyTransport({ quiet = false } = {}) {
+    const host = $("student-dashboard-panel-body");
+    if (!host || familyLoading) return;
+    familyLoading = true;
+    if (!quiet) host.innerHTML = '<div class="rounded-2xl border bg-white p-4 text-sm text-slate-600">Loading assigned transport…</div>';
+    try {
+      const token = await studentToken();
+      if (!token) throw new Error("Your family session has expired. Please sign in again.");
+      const data = await invoke("family-status", { student_session_token: token });
+      if (!data.assigned) {
+        host.innerHTML = '<section class="rounded-2xl border border-cyan-100 bg-white p-5"><div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-800"><i data-lucide="bus-front" class="h-6 w-6"></i></div><h3 class="mt-3 text-base font-extrabold text-slate-900">No transport route assigned</h3><p class="mt-1 text-xs leading-relaxed text-slate-600">There is no active vehicle or stop linked to this student yet. Please contact the school office.</p></section>';
+        if (window.lucide) window.lucide.createIcons();
+        return;
+      }
+      const trip = data.active_trip;
+      const loc = data.location;
+      const fresh = Boolean(loc?.live && isFresh(loc.captured_at));
+      const direction = trip?.direction === "PICKUP" ? "Pickup" : trip?.direction === "DROP" ? "Drop" : "No active trip";
+      const scheduledTime = trip?.direction === "DROP" ? data.stop.drop_time : data.stop.pickup_time;
+      const map = mapUrl(loc);
+      const stopRows = (data.stops || []).map((stop) => '<li class="flex items-center justify-between gap-2 rounded-xl border p-2.5 ' + (String(stop.id) === String(data.stop.id) ? "border-cyan-200 bg-cyan-50" : "border-slate-100 bg-white") + '"><span class="min-w-0"><b class="text-[10px] text-slate-800">' + esc(stop.stop_order) + '. ' + esc(stop.stop_name) + '</b>' + (String(stop.id) === String(data.stop.id) ? '<span class="ml-1 rounded-full bg-cyan-100 px-1.5 py-0.5 text-[8px] font-bold text-cyan-900">YOUR STOP</span>' : "") + '</span><span class="shrink-0 text-right text-[9px] text-slate-500">Pickup ' + timeLabel(stop.pickup_time) + '<br>Drop ' + timeLabel(stop.drop_time) + '</span></li>').join("");
+      host.innerHTML = '<section class="overflow-hidden rounded-2xl border border-cyan-100 bg-white shadow-sm"><div class="bg-gradient-to-r from-emerald-950 to-emerald-700 p-4 text-white"><div class="flex items-start justify-between gap-2"><div><p class="text-[9px] font-bold uppercase tracking-[.15em] text-emerald-200">Student transport</p><h3 class="mt-1 text-lg font-extrabold">' + esc(data.route?.route_name || "Assigned route") + '</h3><p class="mt-1 text-[11px] text-emerald-100">' + esc(data.vehicle?.registration_number || "Vehicle pending") + (data.vehicle?.vehicle_type ? " · " + esc(data.vehicle.vehicle_type) : "") + '</p></div><span class="rounded-full px-2.5 py-1 text-[9px] font-extrabold ' + (fresh ? "bg-emerald-300/20 text-emerald-100" : trip ? "bg-amber-300/20 text-amber-100" : "bg-white/15 text-white") + '">' + (fresh ? "LIVE" : trip ? "WAITING FOR GPS" : "SCHEDULED") + '</span></div></div><div class="space-y-3 p-4"><div class="grid grid-cols-2 gap-2"><div class="rounded-xl bg-slate-50 p-3"><span class="text-[9px] font-bold uppercase tracking-wide text-slate-500">Your stop</span><b class="mt-1 block text-xs text-slate-900">' + esc(data.stop?.stop_name || "—") + '</b></div><div class="rounded-xl bg-slate-50 p-3"><span class="text-[9px] font-bold uppercase tracking-wide text-slate-500">' + esc(direction) + ' time</span><b class="mt-1 block text-xs text-slate-900">' + timeLabel(scheduledTime) + '</b></div></div><div class="rounded-xl border p-3"><div class="flex items-center justify-between gap-2"><b class="text-xs text-slate-900">' + esc(direction) + ' trip</b><span class="text-[9px] text-slate-500">' + (trip ? "Started " + esc(formatWhen(trip.started_at)) : "The driver has not started a trip") + '</span></div><p class="mt-1 text-[10px] text-slate-600">' + (data.driver_name ? "Driver: " + esc(data.driver_name) + " · " : "") + (loc ? "Location updated " + esc(formatWhen(loc.captured_at)) + (fresh ? "" : " · may be outdated") : "Live location appears when the driver starts the trip and GPS is available.") + '</p></div>' + (map ? '<iframe title="Assigned school transport location" src="' + esc(map) + '" class="h-64 w-full rounded-xl border bg-slate-100" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '<div class="flex h-48 items-center justify-center rounded-xl border border-dashed bg-slate-50 px-4 text-center text-xs text-slate-500">The map will show the vehicle after the driver starts a trip and the first GPS fix arrives.</div>') + '<div><h4 class="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-600">Route stops</h4><ol class="space-y-1.5">' + (stopRows || '<li class="text-xs text-slate-500">No active route stops.</li>') + '</ol></div></div></section>';
+      if (window.lucide) window.lucide.createIcons();
+    } catch (error) {
+      host.innerHTML = '<div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">' + esc(error?.message || "Transport status could not be loaded.") + '</div>';
+    } finally { familyLoading = false; }
+  }
+
+  async function openStudentTransport() {
+    const panel = $("student-dashboard-panel");
+    const host = $("student-dashboard-panel-body");
+    if (!panel || !host) return;
+    if ($("student-dashboard-panel-title")) $("student-dashboard-panel-title").textContent = "Transport Tracking";
+    panel.classList.remove("hidden");
+    document.body.classList.add("overflow-hidden");
+    if ($("student-dashboard-panel-loading")) $("student-dashboard-panel-loading").classList.add("hidden");
+    await renderFamilyTransport();
+    if (familyTimer) clearInterval(familyTimer);
+    familyTimer = setInterval(() => renderFamilyTransport({ quiet: true }), 15000);
+  }
+
+  if (typeof window.studentDashboardSection === "function") {
+    const baseStudentDashboardSection = window.studentDashboardSection;
+    window.studentDashboardSection = function (type, ...args) {
+      if (type === "transport") return openStudentTransport();
+      return baseStudentDashboardSection.call(this, type, ...args);
+    };
+  }
+  if (typeof window.closeStudentDashboardSection === "function") {
+    const baseCloseStudentDashboardSection = window.closeStudentDashboardSection;
+    window.closeStudentDashboardSection = function (...args) {
+      if (familyTimer) clearInterval(familyTimer);
+      familyTimer = null;
+      return baseCloseStudentDashboardSection.apply(this, args);
+    };
+  }
+
+  function setDriverMessage(message, error = false) {
+    const el = $("staff-transport-message");
+    if (el) { el.textContent = message; el.className = "mt-3 rounded-xl bg-white/80 p-3 text-[10px] leading-relaxed " + (error ? "text-rose-700" : "text-slate-600"); }
+  }
+  function renderDriverContext(data) {
+    driverContext = data;
+    const card = $("staff-transport-card");
+    if (!card) return;
+    card.classList.remove("hidden");
+    if ($("staff-transport-route")) $("staff-transport-route").textContent = data.assignment?.route?.route_name || "Waiting for route assignment";
+    if ($("staff-transport-vehicle")) $("staff-transport-vehicle").textContent = data.assignment?.vehicle?.registration_number || "Not assigned";
+    const trip = data.active_trip;
+    const active = Boolean(trip);
+    if ($("staff-transport-status")) {
+      $("staff-transport-status").textContent = active ? "TRIP ACTIVE" : data.assignment ? "READY" : "SETUP REQUIRED";
+      $("staff-transport-status").className = "shrink-0 rounded-full px-2.5 py-1 text-[9px] font-extrabold " + (active ? "bg-emerald-100 text-emerald-800" : data.assignment ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-800");
+    }
+    if ($("staff-transport-start-actions")) $("staff-transport-start-actions").classList.toggle("hidden", active || !data.assignment);
+    if ($("staff-transport-end-trip")) $("staff-transport-end-trip").classList.toggle("hidden", !active);
+    if ($("staff-transport-location-status")) $("staff-transport-location-status").textContent = active ? "Sharing for this trip" : "Only during active trips";
+    if (!data.assignment) setDriverMessage("Your driver login is enabled. An administrator must assign a vehicle and route before you can start a trip.");
+    else if (active) setDriverMessage((trip.direction === "PICKUP" ? "Pickup" : "Drop") + " trip started at " + formatWhen(trip.started_at) + ". Keep the app installed and allow the ongoing location notification until the trip ends.");
+    else setDriverMessage("Start the trip before moving the vehicle. Families assigned to this route can then view the latest location.");
+
+    const stops = $("staff-transport-stops");
+    if (stops) stops.innerHTML = data.stops?.length ? '<p class="mb-1 text-[9px] font-extrabold uppercase tracking-wide text-slate-500">Assigned route stops</p><ol class="grid gap-1.5 sm:grid-cols-2">' + data.stops.map((stop) => '<li class="rounded-xl border border-white bg-white/80 p-2"><b class="text-[10px] text-slate-800">' + esc(stop.stop_order) + ". " + esc(stop.stop_name) + '</b><span class="block text-[9px] text-slate-500">Pickup ' + timeLabel(stop.pickup_time) + ' · Drop ' + timeLabel(stop.drop_time) + '</span></li>').join("") + '</ol>' : "";
+  }
+
+  async function pushDriverLocation(location) {
+    const trip = driverContext?.active_trip;
+    if (!trip?.id || !location) return;
+    const now = Date.now();
+    if (now - lastDriverLocationSentAt < 10000) return;
+    lastDriverLocationSentAt = now;
+    try {
+      await invoke("trip-location", {
+        trip_id: trip.id,
+        latitude: Number(location.latitude ?? location.coords?.latitude),
+        longitude: Number(location.longitude ?? location.coords?.longitude),
+        accuracy_m: Number(location.accuracy ?? location.coords?.accuracy),
+        captured_at: new Date(Number(location.time || location.timestamp || now)).toISOString(),
+      });
+      const statusEl = $("staff-transport-location-status");
+      if (statusEl) statusEl.textContent = "Location sent · " + formatWhen(new Date().toISOString());
+    } catch (error) {
+      setDriverMessage("Trip is active, but the latest GPS point could not be sent. Check mobile data and location permission. " + (error?.message || ""), true);
+      if ($("staff-transport-location-status")) $("staff-transport-location-status").textContent = "Retrying location";
+    }
+  }
+
+  async function startDriverLocationWatcher() {
+    if (!driverLocationHandlerBound) {
+      window.addEventListener("ashiana:transport-location", (event) => pushDriverLocation(event.detail));
+      window.addEventListener("ashiana:transport-location-error", (event) => setDriverMessage(event.detail?.message || "Location update unavailable.", true));
+      driverLocationHandlerBound = true;
+    }
+    if (window.AshianaNative?.isAndroid?.()) {
+      await window.AshianaNative.startTransportLocationTracking();
+      driverWatcherId = "native";
+      if ($("staff-transport-location-status")) $("staff-transport-location-status").textContent = "Android background tracking active";
+      return;
+    }
+    if (!navigator.geolocation) throw new Error("This browser does not provide GPS location.");
+    if (driverWatcherId && driverWatcherId !== "native") navigator.geolocation.clearWatch(Number(driverWatcherId));
+    driverWatcherId = navigator.geolocation.watchPosition((position) => pushDriverLocation(position), () => setDriverMessage("Location update unavailable. Keep this browser open and check GPS permission.", true), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    if ($("staff-transport-location-status")) $("staff-transport-location-status").textContent = "Browser tracking · keep this screen open";
+  }
+
+  async function stopDriverLocationWatcher() {
+    if (driverWatcherId === "native") {
+      try { await window.AshianaNative?.stopTransportLocationTracking?.(); } catch (error) { console.warn("Transport location tracker stop failed:", error?.message || error); }
+    } else if (driverWatcherId && navigator.geolocation) navigator.geolocation.clearWatch(Number(driverWatcherId));
+    driverWatcherId = null;
+  }
+
+  async function preflightDriverLocation() {
+    if (window.AshianaNative?.isAndroid?.()) {
+      await window.AshianaNative.prepareTransportLocationTracking?.();
+      await window.AshianaNative.getCurrentPosition();
+      return;
+    }
+    if (!navigator.geolocation) throw new Error("Location services are not available in this browser.");
+    await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+  }
+
+  window.startAshianaTransportTrip = async function (direction) {
+    if (authUser()?.type !== "STAFF" || !driverContext?.assignment || driverContext.active_trip) return;
+    const button = $("staff-transport-start-actions");
+    if (button) button.classList.add("opacity-60", "pointer-events-none");
+    try {
+      await preflightDriverLocation();
+      const started = await invoke("trip-start", { direction });
+      driverContext.active_trip = started.trip;
+      renderDriverContext(driverContext);
+      try {
+        await startDriverLocationWatcher();
+        setDriverMessage("Trip started. Your live location is shared with families assigned to this route until you end the trip.");
+      } catch (locationError) {
+        await invoke("trip-end", { trip_id: started.trip.id });
+        await stopDriverLocationWatcher();
+        driverContext.active_trip = null;
+        renderDriverContext(driverContext);
+        throw locationError;
+      }
+    } catch (error) {
+      setDriverMessage(error?.message || "The trip could not be started.", true);
+      window.showToast?.("Trip could not be started: " + (error?.message || error), "error");
+    } finally { if (button) button.classList.remove("opacity-60", "pointer-events-none"); }
+  };
+
+  window.endAshianaTransportTrip = async function () {
+    const trip = driverContext?.active_trip;
+    if (!trip?.id) return;
+    if (!confirm("End this trip and stop sharing the vehicle location?")) return;
+    try {
+      await invoke("trip-end", { trip_id: trip.id });
+      await stopDriverLocationWatcher();
+      driverContext.active_trip = null;
+      driverContext.location = null;
+      renderDriverContext(driverContext);
+      setDriverMessage("Trip ended. Location sharing has stopped.");
+      window.showToast?.("Trip ended and location sharing stopped.", "success");
+    } catch (error) { window.showToast?.("Trip could not be ended: " + (error?.message || error), "error"); }
+  };
+
+  window.initTransportDriverPortal = async function () {
+    const user = authUser();
+    if (user?.type !== "STAFF") { window.resetTransportDriverPortal(); return; }
+    const staffId = String(user.staffRecord?.id || "");
+    if (!staffId || driverUserId === staffId) return;
+    driverUserId = staffId;
+    const card = $("staff-transport-card"); if (card) card.classList.add("hidden");
+    try {
+      const data = await invoke("driver-context");
+      if (String(authUser()?.staffRecord?.id || "") !== staffId) return;
+      renderDriverContext(data);
+      if (data.active_trip) {
+        try { await startDriverLocationWatcher(); }
+        catch (error) { setDriverMessage("An active trip was restored, but location tracking needs attention: " + (error?.message || error), true); }
+      }
+    } catch (error) {
+      if (String(error?.message || "").includes("ACTIVE_TRANSPORT_DRIVER_REQUIRED")) return;
+      console.info("Transport driver panel is not available:", error?.message || error);
+    }
+  };
+  window.resetTransportDriverPortal = function () {
+    driverUserId = "";
+    driverContext = null;
+    const card = $("staff-transport-card"); if (card) card.classList.add("hidden");
+  };
+
+  // A driver should finish an active trip before signing out, otherwise family
+  // tracking would silently stop while the route still appears active.
+  if (typeof window.handleLogout === "function") {
+    const baseLogout = window.handleLogout;
+    window.handleLogout = function (...args) {
+      if (driverContext?.active_trip) {
+        window.showToast?.("End your active transport trip before signing out so families are not shown an active bus without updates.", "error");
+        return;
+      }
+      return baseLogout.apply(this, args);
+    };
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (authUser()?.type === "STAFF") window.initTransportDriverPortal();
+  }, { once: true });
+})();

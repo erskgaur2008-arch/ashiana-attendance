@@ -11,6 +11,7 @@ on:
       - 'dark-mode.js'
       - 'sw.js'
       - 'portal-passkey-lock.js'
+      - 'transport-tracking.js'
       - 'mobile/native-bridge.js'
       - 'capacitor.config.ts'
       - 'package.json'
@@ -61,6 +62,7 @@ jobs:
           cp role-permissions.js mobile/www/
           cp portal-passkey-lock.js mobile/www/
           cp event-photo-gallery.js mobile/www/
+          cp transport-tracking.js mobile/www/
           cp ios-pwa.css mobile/www/
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
