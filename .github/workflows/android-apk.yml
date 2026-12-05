@@ -34,6 +34,8 @@ jobs:
             label: Ashiana-Admin
           - role: staff
             label: Ashiana-Staff
+          - role: driver
+            label: Ashiana-Driver
           - role: student
             label: Ashiana-Student
     env:

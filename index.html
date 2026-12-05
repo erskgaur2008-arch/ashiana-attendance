@@ -2223,12 +2223,13 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
         window.__ashianaNormalizeAcademicSessionLabel = normalizeAdminAcademicSessionLabel;
 
         // Direct-login routing:
-        // ?login=admin | ?login=staff | ?login=student
+        // ?login=admin | ?login=staff | ?login=driver | ?login=student
         // No role selector is shown when one of these links is opened.
         function getAshianaLoginRouteRole() {
           try {
             // The separately installed Android apps always open their assigned role.
             var nativeRole = String(document.documentElement?.getAttribute("data-ashiana-native-role") || "").trim().toLowerCase();
+            if (nativeRole === "driver") return "driver";
             if (nativeRole === "staff" || nativeRole === "teacher" || nativeRole === "teacher-staff") return "teacher";
             if (nativeRole === "admin" || nativeRole === "administrator") return "admin";
             if (nativeRole === "student") return "student";
@@ -2259,6 +2260,8 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
             if (roleTitle) {
               roleTitle.textContent = routeRole === "admin"
                 ? "ADMIN LOGIN"
+                : routeRole === "driver"
+                  ? "DRIVER LOGIN"
                 : routeRole === "student"
                   ? "STUDENT LOGIN"
                   : "TEACHER LOGIN";
@@ -2296,7 +2299,8 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           var selector = document.getElementById("login-role-select");
           if (selector) selector.value = selected;
           var roleTitle = document.getElementById("login-role-title");
-          if (roleTitle) roleTitle.textContent = selected === "admin" ? "ADMIN LOGIN" : selected === "student" ? "STUDENT LOGIN" : "TEACHER LOGIN";
+          var nativeAppRole = String(document.documentElement?.getAttribute("data-ashiana-native-role") || "").trim().toLowerCase();
+          if (roleTitle) roleTitle.textContent = nativeAppRole === "driver" ? "DRIVER LOGIN" : selected === "admin" ? "ADMIN LOGIN" : selected === "student" ? "STUDENT LOGIN" : "TEACHER LOGIN";
           var nativeRole = document.getElementById("login-role-" + selected);
           if (nativeRole) nativeRole.checked = true;
 
@@ -2561,6 +2565,14 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
                 });
                 if (sessionResult.error || !sessionResult.data?.user) {
                   throw new Error(sessionResult.error?.message || "Supabase Auth session could not be established.");
+                }
+                var nativeAppRole = String(document.documentElement?.getAttribute("data-ashiana-native-role") || "").trim().toLowerCase();
+                if (nativeAppRole === "driver") {
+                  var driverAccess = await mainClient.functions.invoke("transport-tracking", { body: { action: "driver-context" } });
+                  if (driverAccess.error || !driverAccess.data?.success) {
+                    try { await mainClient.auth.signOut({ scope: "local" }); } catch (_) {}
+                    throw new Error("This staff account is not enabled for transport driving. Ask an administrator to enable it in Transport Tracking.");
+                  }
                 }
               } else {
                 throw new Error("Staff authentication returned no secure session.");
@@ -3171,7 +3183,7 @@ id="student-dashboard-panel-body" class="space-y-3 text-xs"></div>
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-[9px] uppercase tracking-[.18em] text-emerald-200 font-bold">Ashiana Attendance</div>
-                <div class="text-base font-extrabold truncate mt-1">Staff Menu</div>
+                <div id="staff-drawer-title" class="text-base font-extrabold truncate mt-1">Staff Menu</div>
                 <div id="staff-drawer-role" class="text-[10px] text-emerald-200 mt-0.5 truncate">Faculty</div>
               </div>
               <button type="button" onclick="toggleStaffDrawer(false)" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center" aria-label="Close menu">
@@ -18085,6 +18097,19 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 <script src="./event-photo-gallery.js" defer></script>
 <script src="./portal-passkey-lock.js" defer></script>
 <script src="./transport-tracking.js" defer></script>
+
+<style id="driver-app-only-layout">
+html[data-ashiana-native-role="driver"] #staff-side-drawer [data-role-module],
+html[data-ashiana-native-role="driver"] #staff-drawer-parent-messages,
+html[data-ashiana-native-role="driver"] #staff-drawer-fees,
+html[data-ashiana-native-role="driver"] #staff-side-drawer .my-3,
+html[data-ashiana-native-role="driver"] #staff-tab-history,
+html[data-ashiana-native-role="driver"] #staff-tab-tasks,
+html[data-ashiana-native-role="driver"] #staff-tab-students,
+html[data-ashiana-native-role="driver"] #staff-tab-punch> :not(#staff-transport-card){display:none!important}
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-card{min-height:calc(100dvh - 16px)}
+html[data-ashiana-native-role="driver"] #staff-tab-punch{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+</style>
 
 <style id="admin-utility-pages">
 body.admin-utility-page-open{overflow:hidden!important}
