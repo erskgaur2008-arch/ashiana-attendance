@@ -214,6 +214,47 @@ Deno.serve(async (req: Request) => {
       needAdmin();
       return json({ success: true, ...(await adminLive(db)) });
     }
+    if (action === "admin-route-history") {
+      needAdmin();
+      const serviceDate = clean(body?.service_date, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate) || !Number.isFinite(Date.parse(serviceDate + "T00:00:00Z"))) fail(400, "INVALID_HISTORY_DATE");
+      const vehicleId = body?.vehicle_id ? requiredId(body.vehicle_id, "vehicle id") : "";
+      const todayIndia = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+      const todayStart = Date.parse(todayIndia + "T00:00:00+05:30");
+      const requestedStart = Date.parse(serviceDate + "T00:00:00+05:30");
+      if (requestedStart < todayStart - 6 * 86400000 || requestedStart > todayStart) fail(400, "HISTORY_DATE_OUT_OF_RANGE");
+      let tripsQuery = db.from("transport_trips").select("id,driver_id,vehicle_id,route_id,direction,status,service_date,started_at,ended_at")
+        .eq("service_date", serviceDate).order("started_at", { ascending: false }).limit(100);
+      if (vehicleId) tripsQuery = tripsQuery.eq("vehicle_id", vehicleId);
+      const { data: trips, error: tripsError } = await tripsQuery;
+      if (tripsError) throw tripsError;
+      const rows = trips || [];
+      if (!rows.length) return json({ success: true, trips: [], points: [] });
+      const tripIds = rows.map((row: any) => row.id);
+      const [routesResult, vehiclesResult, driversResult] = await Promise.all([
+        db.from("transport_routes").select("id,route_name").in("id", [...new Set(rows.map((row: any) => row.route_id))]),
+        db.from("transport_vehicles").select("id,registration_number").in("id", [...new Set(rows.map((row: any) => row.vehicle_id))]),
+        db.from("transport_drivers").select("id,driver_name,driver_code").in("id", [...new Set(rows.map((row: any) => row.driver_id))]),
+      ]);
+      const metadataFailure = [routesResult, vehiclesResult, driversResult].find((result: any) => result.error);
+      if (metadataFailure?.error) throw metadataFailure.error;
+      const pointRows: any[] = [];
+      for (let offset = 0; offset < 12000; offset += 1000) {
+        const page = await db.from("transport_route_history")
+          .select("id,trip_id,latitude,longitude,accuracy_m,speed_kmh,heading_deg,captured_at")
+          .in("trip_id", tripIds).order("captured_at", { ascending: true }).order("id", { ascending: true }).range(offset, offset + 999);
+        if (page.error) throw page.error;
+        pointRows.push(...(page.data || []));
+        if (!page.data || page.data.length < 1000) break;
+      }
+      const routes = new Map((routesResult.data || []).map((row: any) => [row.id, row.route_name]));
+      const vehicles = new Map((vehiclesResult.data || []).map((row: any) => [row.id, row.registration_number]));
+      const drivers = new Map((driversResult.data || []).map((row: any) => [row.id, row]));
+      return json({ success: true, trips: rows.map((row: any) => ({
+        ...row, route_name: routes.get(row.route_id) || "Route",
+        vehicle_number: vehicles.get(row.vehicle_id) || "Vehicle", driver: drivers.get(row.driver_id) || null,
+      })), points: pointRows });
+    }
 
     if (action === "student-search") {
       needAdmin();
@@ -537,24 +578,29 @@ Deno.serve(async (req: Request) => {
       const latitude = Number(body?.latitude);
       const longitude = Number(body?.longitude);
       const accuracy = Number(body?.accuracy_m);
+      const speed = body?.speed_kmh == null ? null : Number(body.speed_kmh);
+      const heading = body?.heading_deg == null ? null : Number(body.heading_deg);
       const capturedMs = Date.parse(String(body?.captured_at || ""));
       if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
           !Number.isFinite(longitude) || longitude < -180 || longitude > 180 ||
           !Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 5000 ||
+          (speed !== null && (!Number.isFinite(speed) || speed < 0 || speed > 250)) ||
+          (heading !== null && (!Number.isFinite(heading) || heading < 0 || heading >= 360)) ||
           !Number.isFinite(capturedMs) || Math.abs(Date.now() - capturedMs) > 120000) {
         fail(400, "INVALID_LOCATION");
       }
-      const trip = await db.from("transport_trips").select("id")
+      const trip = await db.from("transport_trips").select("id,driver_id,vehicle_id,route_id")
         .eq("id", tripId).eq("driver_id", authenticatedDriver.id).eq("status", "ACTIVE").maybeSingle();
       if (trip.error) throw trip.error;
       if (!trip.data) fail(403, "ACTIVE_DRIVER_TRIP_REQUIRED");
+      const capturedAt = new Date(capturedMs).toISOString();
+      const { error: historyError } = await db.from("transport_route_history").upsert({
+        trip_id: tripId, driver_id: trip.data.driver_id, vehicle_id: trip.data.vehicle_id, route_id: trip.data.route_id,
+        latitude, longitude, accuracy_m: accuracy, speed_kmh: speed, heading_deg: heading, captured_at: capturedAt,
+      }, { onConflict: "trip_id,captured_at", ignoreDuplicates: true });
+      if (historyError) { console.error("transport route history insert failed:", historyError.message); fail(500, "ROUTE_HISTORY_SAVE_FAILED"); }
       const { error } = await db.from("transport_live_locations").upsert({
-        trip_id: tripId,
-        latitude,
-        longitude,
-        accuracy_m: accuracy,
-        captured_at: new Date(capturedMs).toISOString(),
-        updated_at: new Date().toISOString(),
+        trip_id: tripId, latitude, longitude, accuracy_m: accuracy, captured_at: capturedAt, updated_at: new Date().toISOString(),
       }, { onConflict: "trip_id" });
       if (error) { console.error("transport location update failed:", error.message); fail(500, "LOCATION_UPDATE_FAILED"); }
       return json({ success: true, captured_at: new Date(capturedMs).toISOString() });

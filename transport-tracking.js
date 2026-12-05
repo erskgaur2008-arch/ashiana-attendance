@@ -19,6 +19,7 @@
   let driverWatcherId = null;
   let lastDriverLocationSentAt = 0;
   let driverLocationHandlerBound = false;
+  let routePlaybackState = { trips: [], byTrip: new Map(), points: [], map: null, layers: [], marker: null, timer: null, index: 0, speed: 1, playing: false, leafletPromise: null };
 
   async function invoke(action, extra = {}) {
     const supabase = client();
@@ -88,6 +89,7 @@
     if (!modal) return;
     modal.classList.remove("hidden");
     modal.classList.add("flex");
+    ensureRoutePlaybackUi();
     if (!window.showAdminUtilityPage?.("transport", modal)) return;
     window.setTransportAdminTab("overview");
     await window.loadTransportAdmin();
@@ -101,6 +103,7 @@
     window.hideAdminUtilityPage?.("transport", modal);
     if (adminTimer) clearInterval(adminTimer);
     adminTimer = null;
+    stopRoutePlayback();
     if (studentSearchTimer) clearTimeout(studentSearchTimer);
     studentSearchTimer = null;
     studentSearchRequest++;
@@ -158,6 +161,7 @@
   };
 
   function renderAdminTransport() {
+    ensureRoutePlaybackUi();
     const activeVehicles = activeRecords(adminData.vehicles);
     const activeDrivers = activeRecords(adminData.drivers);
     const activeRoutes = activeRecords(adminData.routes);
@@ -642,6 +646,8 @@
         latitude: Number(location.latitude ?? location.coords?.latitude),
         longitude: Number(location.longitude ?? location.coords?.longitude),
         accuracy_m: Number(location.accuracy ?? location.coords?.accuracy),
+        speed_kmh: (() => { const raw = location.speed ?? location.coords?.speed; const v = raw == null ? NaN : Number(raw); return Number.isFinite(v) && v >= 0 ? v * 3.6 : null; })(),
+        heading_deg: (() => { const raw = location.heading ?? location.coords?.heading; const v = raw == null ? NaN : Number(raw); return Number.isFinite(v) && v >= 0 && v < 360 ? v : null; })(),
         captured_at: new Date(Number(location.time || location.timestamp || now)).toISOString(),
       });
       const statusEl = $("staff-transport-location-status");
@@ -799,4 +805,81 @@
   document.addEventListener("DOMContentLoaded", () => {
     if (authUser()?.type === "DRIVER") window.initTransportDriverPortal();
   }, { once: true });
+  function indiaDateString(date=new Date()){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);}
+  function ensureRoutePlaybackUi(){
+    const modal=$("transport-admin-modal"),nav=modal?.querySelector("nav[aria-label='Transport management sections']"),host=modal?.querySelector(".min-h-0.flex-1.overflow-y-auto");
+    if(!nav||!host)return;
+    if(!nav.querySelector('[data-transport-tab="playback"]')){
+      nav.classList.remove("grid-cols-4");nav.classList.add("grid-cols-5");
+      const b=document.createElement("button");b.type="button";b.dataset.transportTab="playback";b.className="transport-admin-tab rounded-xl bg-slate-100 px-2 py-2.5 text-[10px] font-extrabold text-slate-600";b.textContent="Route Playback";
+      b.addEventListener("click",()=>{window.setTransportAdminTab("playback");loadRoutePlayback();});nav.appendChild(b);
+    }
+    if(!$("transport-panel-playback")){
+      const p=document.createElement("section");p.id="transport-panel-playback";p.dataset.transportPanel="playback";p.className="hidden space-y-3";
+      p.innerHTML=`
+      <div class="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="font-extrabold text-slate-900">7-day GPS route history</h3><p class="mt-1 text-[10px] text-slate-500">Replay recorded driver GPS breadcrumbs with original timestamps.</p></div><span class="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-bold text-emerald-800">Last 7 days</span></div>
+      <div class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><label class="text-[10px] font-bold text-slate-600">Trip date<input id="transport-history-date" type="date" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label><label class="text-[10px] font-bold text-slate-600">Vehicle<select id="transport-history-vehicle" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">All vehicles</option></select></label><button id="transport-history-search" type="button" class="self-end rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Find trips</button></div><p id="transport-history-status" class="mt-2 text-[10px] text-slate-500" role="status">Choose a date to view recorded trips.</p></div>
+      <div id="transport-history-trip-list" class="grid gap-2 md:grid-cols-2"></div>
+      <section id="transport-history-player" class="hidden space-y-3 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm"><div class="flex flex-wrap items-start justify-between gap-2"><div><h3 id="transport-history-trip-title" class="font-extrabold text-slate-900">Route playback</h3><p id="transport-history-trip-meta" class="mt-1 text-[10px] text-slate-500"></p></div><span id="transport-history-trip-distance" class="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-700"></span></div>
+      <div id="transport-history-map" class="h-[330px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 sm:h-[430px]"></div>
+      <div class="grid grid-cols-3 gap-2"><div class="rounded-xl bg-slate-50 p-2"><span class="block text-[9px] text-slate-500">Start</span><b id="transport-history-start" class="text-[10px]">—</b></div><div class="rounded-xl bg-slate-50 p-2"><span class="block text-[9px] text-slate-500">End</span><b id="transport-history-end" class="text-[10px]">—</b></div><div class="rounded-xl bg-slate-50 p-2"><span class="block text-[9px] text-slate-500">GPS points</span><b id="transport-history-points" class="text-[10px]">0</b></div></div>
+      <div class="flex flex-wrap items-center gap-2"><button id="transport-play-toggle" type="button" class="rounded-lg bg-emerald-800 px-4 py-2 text-xs font-bold text-white">Play</button><button id="transport-play-stop" type="button" class="rounded-lg border px-3 py-2 text-xs font-bold">Restart</button><label class="ml-auto flex items-center gap-2 text-[10px] font-bold">Speed<select id="transport-play-speed" class="rounded-lg border bg-white px-2 py-2 text-xs"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label></div>
+      <input id="transport-play-timeline" type="range" min="0" max="0" value="0" step="1" class="w-full accent-emerald-700"><div class="flex justify-between text-[10px] text-slate-500"><span id="transport-play-current-time">—</span><span id="transport-play-total-time">—</span></div><p class="text-[9px] text-slate-500">Only recorded GPS points are shown. Gaps indicate missing GPS data; no locations are estimated.</p></section>`;
+      host.appendChild(p);$("transport-history-date").value=indiaDateString();$("transport-history-date").min=indiaDateString(new Date(Date.now()-6*86400000));$("transport-history-date").max=indiaDateString();
+      $("transport-history-search").addEventListener("click",loadRoutePlayback);$("transport-play-toggle").addEventListener("click",toggleRoutePlayback);$("transport-play-stop").addEventListener("click",resetRoutePlayback);
+      $("transport-play-speed").addEventListener("change",e=>{routePlaybackState.speed=Number(e.target.value)||1;if(routePlaybackState.playing)startRoutePlaybackTimer();});
+      $("transport-play-timeline").addEventListener("input",e=>setRoutePlaybackIndex(Number(e.target.value)));
+    }
+    const v=$("transport-history-vehicle"),selected=v.value;v.innerHTML='<option value="">All vehicles</option>'+(adminData.vehicles||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.registration_number)+(x.active?"":" · Inactive")+'</option>').join("");if([...v.options].some(o=>o.value===selected))v.value=selected;
+  }
+  async function loadRoutePlayback(){
+    if(authUser()?.type!=="ADMIN")return;
+    const date=$("transport-history-date")?.value||indiaDateString(),vehicle=$("transport-history-vehicle")?.value||"",statusEl=$("transport-history-status"),list=$("transport-history-trip-list"),button=$("transport-history-search");
+    stopRoutePlayback();$("transport-history-player")?.classList.add("hidden");
+    if(date<indiaDateString(new Date(Date.now()-6*86400000))||date>indiaDateString()){statusEl.textContent="Select a date within the last seven days.";return;}
+    button.disabled=true;statusEl.textContent="Loading GPS history…";list.innerHTML="";
+    try{
+      const r=await invoke("admin-route-history",{service_date:date,vehicle_id:vehicle||undefined});routePlaybackState.trips=r.trips||[];routePlaybackState.byTrip=new Map();
+      (r.points||[]).forEach(p=>{const k=String(p.trip_id);if(!routePlaybackState.byTrip.has(k))routePlaybackState.byTrip.set(k,[]);routePlaybackState.byTrip.get(k).push(p);});
+      if(!routePlaybackState.trips.length){statusEl.textContent="No trips found for this date and vehicle.";list.innerHTML='<p class="rounded-xl border border-dashed bg-white p-5 text-center text-xs text-slate-500">No recorded trips found.</p>';return;}
+      statusEl.textContent=routePlaybackState.trips.length+" trip(s) · "+(r.points||[]).length+" recorded GPS point(s).";
+      list.innerHTML=routePlaybackState.trips.map(t=>{const n=(routePlaybackState.byTrip.get(String(t.id))||[]).length;return '<article class="flex flex-col justify-between gap-3 rounded-xl border bg-white p-3 sm:flex-row sm:items-center"><div class="min-w-0"><b class="block text-xs text-slate-900">'+esc(t.route_name)+' · '+(t.direction==="PICKUP"?"Pickup":"Drop")+'</b><span class="mt-1 block text-[10px] text-slate-500">'+esc(t.vehicle_number)+' · '+esc(t.driver?.driver_name||"Driver")+'</span><span class="mt-1 block text-[10px] text-slate-500">'+esc(driverHistoryDate(t.started_at))+' · '+esc(t.status)+' · '+n+' GPS points</span></div>'+(n?'<button type="button" data-route-play-trip="'+esc(t.id)+'" class="shrink-0 rounded-lg bg-emerald-800 px-3 py-2 text-[10px] font-extrabold text-white">Replay route</button>':'<span class="rounded-lg bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800">No GPS history</span>')+'</article>';}).join("");
+      list.querySelectorAll("[data-route-play-trip]").forEach(b=>b.addEventListener("click",()=>selectRoutePlaybackTrip(b.dataset.routePlayTrip)));
+    }catch(e){statusEl.textContent="GPS history could not be loaded: "+(e?.message||"Service unavailable.");list.innerHTML='<p class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">Unable to load route history. Verify administrator access and the transport service.</p>';}
+    finally{button.disabled=false;}
+  }
+  function ensureLeaflet(){
+    if(window.L)return Promise.resolve(window.L);if(routePlaybackState.leafletPromise)return routePlaybackState.leafletPromise;
+    routePlaybackState.leafletPromise=new Promise((resolve,reject)=>{
+      if(!document.querySelector("link[data-ashiana-leaflet]")){const l=document.createElement("link");l.rel="stylesheet";l.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";l.dataset.ashianaLeaflet="1";document.head.appendChild(l);}
+      const s=document.createElement("script");s.src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";s.async=true;s.onload=()=>window.L?resolve(window.L):reject(new Error("Map library did not initialize."));s.onerror=()=>reject(new Error("Map library could not load. Check internet connection."));document.head.appendChild(s);
+    }).catch(e=>{routePlaybackState.leafletPromise=null;throw e;});return routePlaybackState.leafletPromise;
+  }
+  function routeDistanceKm(points){let d=0;for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],r=Math.PI/180,dl=(b.latitude-a.latitude)*r,dn=(b.longitude-a.longitude)*r,x=a.latitude*r,y=b.latitude*r,h=Math.sin(dl/2)**2+Math.cos(x)*Math.cos(y)*Math.sin(dn/2)**2;d+=6371*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));}return d;}
+  async function selectRoutePlaybackTrip(id){
+    stopRoutePlayback();const t=routePlaybackState.trips.find(x=>String(x.id)===String(id)),points=routePlaybackState.byTrip.get(String(id))||[];if(!t||!points.length)return;
+    routePlaybackState.points=points;routePlaybackState.index=0;$("transport-history-player").classList.remove("hidden");
+    $("transport-history-trip-title").textContent=(t.route_name||"Route")+" · "+(t.direction==="PICKUP"?"Pickup":"Drop");
+    $("transport-history-trip-meta").textContent=(t.vehicle_number||"Vehicle")+" · "+(t.driver?.driver_name||"Driver")+" · "+driverHistoryDate(t.started_at);
+    $("transport-history-trip-distance").textContent=routeDistanceKm(points).toFixed(2)+" km estimated";
+    $("transport-history-start").textContent=driverHistoryDate(points[0].captured_at);$("transport-history-end").textContent=driverHistoryDate(points[points.length-1].captured_at);$("transport-history-points").textContent=String(points.length);
+    $("transport-play-timeline").max=String(points.length-1);$("transport-play-timeline").value="0";$("transport-play-speed").value=String(routePlaybackState.speed);setRoutePlaybackIndex(0);
+    try{
+      const L=await ensureLeaflet(),coords=points.map(p=>[Number(p.latitude),Number(p.longitude)]);
+      if(!routePlaybackState.map){routePlaybackState.map=L.map("transport-history-map",{scrollWheelZoom:true}).setView(coords[0],14);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(routePlaybackState.map);}
+      routePlaybackState.layers.forEach(x=>routePlaybackState.map.removeLayer(x));routePlaybackState.layers=[];
+      if(routePlaybackState.marker){routePlaybackState.map.removeLayer(routePlaybackState.marker);routePlaybackState.marker=null;}
+      const line=L.polyline(coords,{color:"#059669",weight:5,opacity:.85}).addTo(routePlaybackState.map);routePlaybackState.layers.push(line);
+      routePlaybackState.layers.push(L.circleMarker(coords[0],{radius:8,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:1}).bindTooltip("Start · "+driverHistoryDate(points[0].captured_at)).addTo(routePlaybackState.map));
+      routePlaybackState.layers.push(L.circleMarker(coords.at(-1),{radius:8,color:"#fff",weight:2,fillColor:"#dc2626",fillOpacity:1}).bindTooltip("End · "+driverHistoryDate(points.at(-1).captured_at)).addTo(routePlaybackState.map));
+      const icon=L.divIcon({className:"ashiana-playback-bus",html:'<span style="font-size:25px;line-height:28px">🚌</span>',iconSize:[30,30],iconAnchor:[15,15]});
+      routePlaybackState.marker=L.marker(coords[0],{icon,title:"Playback vehicle"}).addTo(routePlaybackState.map);routePlaybackState.map.fitBounds(line.getBounds(),{padding:[24,24]});setTimeout(()=>routePlaybackState.map?.invalidateSize(),120);
+    }catch(e){$("transport-history-map").innerHTML='<div class="flex h-full items-center justify-center p-5 text-center text-xs text-rose-700">'+esc(e?.message||"Map unavailable.")+'</div>';}
+    setRoutePlaybackIndex(0);
+  }
+  function setRoutePlaybackIndex(i){const p=routePlaybackState.points;if(!p.length)return;routePlaybackState.index=Math.max(0,Math.min(p.length-1,Math.round(i)));const x=p[routePlaybackState.index];$("transport-play-timeline").value=String(routePlaybackState.index);$("transport-play-current-time").textContent=driverHistoryDate(x.captured_at);$("transport-play-total-time").textContent=driverHistoryDate(p[p.length-1].captured_at);if(routePlaybackState.marker)routePlaybackState.marker.setLatLng([Number(x.latitude),Number(x.longitude)]);if(routePlaybackState.map)routePlaybackState.map.panTo([Number(x.latitude),Number(x.longitude)],{animate:true,duration:.2});if(routePlaybackState.index>=p.length-1&&routePlaybackState.playing)stopRoutePlayback();}
+  function startRoutePlaybackTimer(){if(routePlaybackState.timer)clearInterval(routePlaybackState.timer);routePlaybackState.timer=setInterval(()=>{if(routePlaybackState.index>=routePlaybackState.points.length-1)return stopRoutePlayback();setRoutePlaybackIndex(routePlaybackState.index+1);},Math.max(40,300/routePlaybackState.speed));}
+  function toggleRoutePlayback(){if(!routePlaybackState.points.length)return;if(routePlaybackState.playing)return stopRoutePlayback();if(routePlaybackState.index>=routePlaybackState.points.length-1)setRoutePlaybackIndex(0);routePlaybackState.playing=true;$("transport-play-toggle").textContent="Pause";startRoutePlaybackTimer();}
+  function stopRoutePlayback(){if(routePlaybackState.timer)clearInterval(routePlaybackState.timer);routePlaybackState.timer=null;routePlaybackState.playing=false;if($("transport-play-toggle"))$("transport-play-toggle").textContent="Play";}
+  function resetRoutePlayback(){stopRoutePlayback();setRoutePlaybackIndex(0);}
 })();
