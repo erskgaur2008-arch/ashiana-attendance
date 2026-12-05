@@ -264,13 +264,15 @@
       window.showToast?.("Driver form is unavailable. Please refresh Transport Tracking.", "error");
       return;
     }
+    // Keep this dialog outside the transport admin overlay and any transformed/scrolling
+    // ancestors. Android browsers can otherwise paint it behind the parent screen.
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+    modal.hidden = false;
     modal.classList.remove("hidden");
     modal.classList.add("flex");
-    modal.hidden = false;
     modal.setAttribute("aria-hidden", "false");
-    modal.style.setProperty("display", "flex", "important");
-    modal.style.zIndex = "9999";
-    document.body.style.overflow = "hidden";
+    modal.style.cssText += ";position:fixed!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;z-index:2147483647!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;";
+    document.body.style.setProperty("overflow", "hidden");
   };
   window.closeTransportDriverForm = function () {
     const modal = $("transport-driver-modal");
@@ -279,10 +281,9 @@
       modal.classList.remove("flex");
       modal.hidden = true;
       modal.setAttribute("aria-hidden", "true");
-      modal.style.removeProperty("display");
-      modal.style.removeProperty("z-index");
+      modal.removeAttribute("style");
     }
-    document.body.style.overflow = "";
+    document.body.style.removeProperty("overflow");
   };
   window.resetTransportDriverForm = function () {
     ["transport-driver-id", "transport-driver-code", "transport-driver-name", "transport-driver-phone", "transport-driver-pin"].forEach((id) => { if ($(id)) $(id).value = ""; });
@@ -301,13 +302,13 @@
     if ($("transport-driver-modal-title")) $("transport-driver-modal-title").textContent = "Edit driver · " + (driver.driver_code || "Driver");
     const modal = $("transport-driver-modal");
     if (modal) {
+      if (modal.parentElement !== document.body) document.body.appendChild(modal);
+      modal.hidden = false;
       modal.classList.remove("hidden");
       modal.classList.add("flex");
-      modal.hidden = false;
       modal.setAttribute("aria-hidden", "false");
-      modal.style.setProperty("display", "flex", "important");
-      modal.style.zIndex = "9999";
-      document.body.style.overflow = "hidden";
+      modal.style.cssText += ";position:fixed!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;z-index:2147483647!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;";
+      document.body.style.setProperty("overflow", "hidden");
     }
   };
   window.saveTransportDriver = async function (event) {
