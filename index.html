@@ -2743,8 +2743,30 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
                 await driverMainClient.auth.signOut({ scope: "local" });
                 await ashianaClearMainAuthStorage();
               } catch (_) { await ashianaClearMainAuthStorage(); }
-              localStorage.setItem("aps_transport_driver_session_token_v1", driverToken);
-              sessionStorage.setItem("aps_transport_driver_session_token_v1", driverToken);
+              // Session storage is required for the immediate portal handoff.
+              // Local storage is an optional persistence enhancement: on some
+              // Android WebView/PWA contexts it can throw (quota/privacy policy)
+              // even though session storage remains available. Never let that
+              // optional write turn a server-approved login into a failed login.
+              var driverTokenStored = false;
+              try {
+                sessionStorage.setItem("aps_transport_driver_session_token_v1", driverToken);
+                driverTokenStored = sessionStorage.getItem("aps_transport_driver_session_token_v1") === driverToken;
+              } catch (storageError) {
+                console.warn("Driver session tab storage unavailable:", storageError?.message || storageError);
+              }
+              try {
+                localStorage.setItem("aps_transport_driver_session_token_v1", driverToken);
+              } catch (storageError) {
+                console.warn("Persistent driver session storage unavailable; using this tab only:", storageError?.message || storageError);
+              }
+              if (!driverTokenStored) {
+                try {
+                  driverTokenStored = localStorage.getItem("aps_transport_driver_session_token_v1") === driverToken;
+                  if (driverTokenStored) sessionStorage.setItem("aps_transport_driver_session_token_v1", driverToken);
+                } catch (_) {}
+              }
+              if (!driverTokenStored) throw new Error("Your browser could not save the secure driver session. Enable site storage and try again.");
               var pendingDriverUser = { type: "DRIVER", driverRecord: driverProfile };
               sessionStorage.setItem("aps_current_auth_session_v1", JSON.stringify(pendingDriverUser));
               sessionStorage.setItem("aps_login_handoff_v1", "DRIVER");
