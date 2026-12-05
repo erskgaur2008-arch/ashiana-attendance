@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'transport-tracking.js'
+      - 'sw.js'
       - 'help-support.html'
       - 'privacy-policy.html'
       - 'terms-of-service.html'
@@ -26,6 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validate transport tracking JavaScript syntax
+        run: node --check transport-tracking.js
       - name: Install Playwright
         run: |
           npm install --no-save playwright
