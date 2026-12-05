@@ -804,7 +804,6 @@
   document.addEventListener("DOMContentLoaded", () => {
     if (authUser()?.type === "DRIVER") window.initTransportDriverPortal();
   }, { once: true });
-}
   function indiaDateString(date=new Date()){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(date);}
   function ensureRoutePlaybackUi(){
     const modal=$("transport-admin-modal"),nav=modal?.querySelector("nav[aria-label='Transport management sections']"),host=modal?.querySelector(".min-h-0.flex-1.overflow-y-auto");
