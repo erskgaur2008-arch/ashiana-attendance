@@ -18325,6 +18325,13 @@ html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-card
 html[data-ashiana-native-role="driver"] #staff-tab-punch{padding-bottom:max(16px,env(safe-area-inset-bottom))}
 </style>
 
+<style id="ashiana-driver-dashboard-v3">
+/* Remove unused full-viewport minimum height below the compact driver dashboard. */
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-card{min-height:0!important;height:auto!important}
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-content{min-height:0!important;padding-bottom:8px!important}
+html[data-ashiana-native-role="driver"] #staff-tab-punch{min-height:0!important}
+</style>
+
 <style id="ashiana-driver-dashboard-v2">
 /* Driver-only dashboard: separate transport workspace, no teacher/staff attendance UI. */
 html[data-ashiana-native-role="driver"] #staff-avatar-circle{display:flex!important}
