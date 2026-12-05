@@ -3259,6 +3259,7 @@ id="student-dashboard-panel-body" class="space-y-3 text-xs"></div>
             </button>
             <div class="flex-1 min-w-0 text-center px-2">
               <h2 id="staff-header-display-name" class="text-sm sm:text-base font-extrabold text-white truncate" title="Teacher name">Faculty Member</h2>
+              <p id="staff-header-subtitle" class="hidden text-[11px] sm:text-sm font-semibold text-emerald-100 leading-tight">Teacher Dashboard</p>
             </div>
             <div class="flex items-center ml-auto">
               <button id="staff-avatar-circle" type="button" onclick="viewMyStaffIdCard()" class="relative w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center font-bold text-sm text-emerald-100 shadow-inner overflow-hidden group cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-300" title="View My Staff ID Card" aria-label="View My Staff ID Card">
@@ -3296,6 +3297,12 @@ id="student-dashboard-panel-body" class="space-y-3 text-xs"></div>
             </div>
           </div>
           <nav class="flex-1 overflow-y-auto p-3 space-y-1.5">
+            <div id="driver-drawer-links" class="hidden space-y-1.5">
+              <button type="button" onclick="toggleStaffDrawer(false);window.openAshianaDriverProfile?.()" class="staff-drawer-item"><i data-lucide="user-round"></i><span>My Profile</span></button>
+              <button type="button" onclick="toggleStaffDrawer(false);document.getElementById('staff-transport-card')?.scrollIntoView({behavior:'smooth',block:'start'})" class="staff-drawer-item"><i data-lucide="bus-front"></i><span>My Route</span></button>
+              <button type="button" onclick="toggleStaffDrawer(false);window.openAshianaDriverTripHistory?.()" class="staff-drawer-item"><i data-lucide="history"></i><span>Trip History</span></button>
+              <div class="my-3 border-t border-slate-200"></div>
+            </div>
             <button id="staff-drawer-punch" data-role-module="punch" type="button" onclick="selectStaffDrawerTab('punch')" class="staff-drawer-item active">
               <i data-lucide="clock"></i><span>Punch</span>
             </button>
@@ -3343,31 +3350,36 @@ id="student-dashboard-panel-body" class="space-y-3 text-xs"></div>
         <!-- TAB 1: TODAY'S PUNCH DASHBOARD BODY -->
         <div id="staff-tab-punch" data-role-module="punch" data-role-module-mode="panel" class="staff-dashboard-scroll staff-dashboard-content flex-1 overflow-y-auto hide-scrollbar space-y-3">
 
-          <section id="staff-transport-card" class="hidden rounded-2xl border border-cyan-200 bg-gradient-to-br from-cyan-50 via-white to-emerald-50 p-4 shadow-sm">
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex min-w-0 items-center gap-3">
-                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-900 text-white"><i data-lucide="bus-front" class="h-5 w-5"></i></span>
-                <div class="min-w-0"><p class="text-[9px] font-extrabold uppercase tracking-[.16em] text-emerald-700">Driver workspace</p><h3 class="truncate text-sm font-extrabold text-slate-900">Transport Trip</h3><p id="staff-transport-route" class="mt-0.5 truncate text-[10px] text-slate-600">Loading your route…</p></div>
+          <section id="staff-transport-card" class="hidden driver-dashboard-route-card">
+            <div class="driver-section-title"><i data-lucide="bus-front"></i><h3>MY ROUTE</h3></div>
+            <div class="driver-route-panel">
+              <p class="driver-route-eyebrow">Assigned Route</p>
+              <h4 id="staff-transport-route">Loading your route…</h4>
+              <div class="driver-route-divider"></div>
+              <div class="driver-route-status-row">
+                <span><i data-lucide="map-pin"></i>Route Status</span>
+                <strong id="staff-transport-status"><i data-lucide="circle"></i> On Duty</strong>
               </div>
-              <span id="staff-transport-status" class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-extrabold text-slate-600">READY</span>
+              <div id="staff-transport-start-actions" class="driver-trip-start-wrap">
+                <button type="button" id="driver-start-trip-button" onclick="document.getElementById('staff-transport-direction-picker')?.classList.toggle('hidden')" class="driver-start-trip-button"><i data-lucide="play"></i> START TRIP</button>
+                <div id="staff-transport-direction-picker" class="hidden driver-direction-picker">
+                  <button type="button" onclick="startAshianaTransportTrip('PICKUP')">Start Pickup</button>
+                  <button type="button" onclick="startAshianaTransportTrip('DROP')">Start Drop</button>
+                </div>
+              </div>
+              <button id="staff-transport-end-trip" type="button" onclick="endAshianaTransportTrip()" class="hidden driver-end-trip-button"><i data-lucide="square"></i> END TRIP & STOP SHARING</button>
+              <p id="staff-transport-message" class="driver-route-message" aria-live="polite">Start the trip before moving the vehicle. Families assigned to this route can then view the latest location.</p>
+              <div class="hidden" aria-hidden="true"><span id="staff-transport-vehicle">—</span><span id="staff-transport-location-status">Only during active trips</span></div>
+              <div id="staff-transport-stops" class="hidden"></div>
             </div>
-            <div class="mt-3 flex items-center gap-3 rounded-xl border border-white bg-white/80 p-2.5">
-              <div id="staff-transport-profile-avatar" class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-emerald-100 bg-emerald-50 text-emerald-800"><i data-lucide="user-round" class="h-6 w-6"></i></div>
-              <div class="min-w-0 flex-1"><b class="block text-xs font-extrabold text-slate-800">Driver Profile</b><span class="block text-[9px] text-slate-500">Update your name, phone and photo</span></div>
-              <button id="staff-transport-profile-button" type="button" onclick="openAshianaDriverProfile()" class="rounded-xl bg-emerald-800 px-3 py-2.5 text-[10px] font-extrabold text-white">My Profile</button>
+            <div class="driver-section-title driver-students-title"><i data-lucide="users"></i><h3>ASSIGNED STUDENTS</h3><span id="driver-student-count" class="driver-student-count">0</span></div>
+            <div id="staff-transport-students" class="driver-student-grid"></div>
+            <div class="driver-section-title driver-quick-title"><i data-lucide="zap"></i><h3>QUICK ACCESS</h3></div>
+            <div class="driver-quick-grid">
+              <button type="button" onclick="openAshianaDriverProfile()"><i data-lucide="user-round"></i><span>My<br>Profile</span></button>
+              <button type="button" onclick="document.getElementById('staff-transport-card')?.scrollIntoView({behavior:'smooth',block:'start'})"><i data-lucide="bus-front"></i><span>My<br>Route</span></button>
+              <button type="button" onclick="window.openAshianaDriverTripHistory?.()"><i data-lucide="history"></i><span>Trip<br>History</span></button>
             </div>
-            <div class="mt-3 grid grid-cols-2 gap-2 text-[10px]">
-              <div class="rounded-xl border border-white bg-white/80 p-2.5"><span class="block text-slate-500">Vehicle</span><b id="staff-transport-vehicle" class="mt-0.5 block text-slate-800">—</b></div>
-              <div class="rounded-xl border border-white bg-white/80 p-2.5"><span class="block text-slate-500">Location sharing</span><b id="staff-transport-location-status" class="mt-0.5 block text-slate-800">Only during active trips</b></div>
-            </div>
-            <p id="staff-transport-message" class="mt-3 rounded-xl bg-white/80 p-3 text-[10px] leading-relaxed text-slate-600" aria-live="polite">Start the trip before moving the vehicle. Families assigned to this route can then view the latest location.</p>
-            <div class="mt-3 grid grid-cols-2 gap-2" id="staff-transport-start-actions">
-              <button type="button" onclick="startAshianaTransportTrip('PICKUP')" class="rounded-xl bg-emerald-800 px-3 py-3 text-xs font-extrabold text-white shadow-sm"><i data-lucide="sunrise" class="mr-1 inline h-4 w-4"></i>Start Pickup</button>
-              <button type="button" onclick="startAshianaTransportTrip('DROP')" class="rounded-xl bg-cyan-800 px-3 py-3 text-xs font-extrabold text-white shadow-sm"><i data-lucide="sunset" class="mr-1 inline h-4 w-4"></i>Start Drop</button>
-            </div>
-            <button id="staff-transport-end-trip" type="button" onclick="endAshianaTransportTrip()" class="hidden mt-3 w-full rounded-xl bg-rose-700 px-3 py-3 text-xs font-extrabold text-white shadow-sm"><i data-lucide="square" class="mr-1 inline h-4 w-4"></i>End Trip & Stop Sharing</button>
-            <div id="staff-transport-stops" class="mt-3 space-y-1.5"></div>
-            <div id="staff-transport-students" class="mt-3 space-y-2"></div>
           </section>
           
           <!-- PRIMARY ACTION BUTTON: MARK ATTENDANCE -->
@@ -18313,6 +18325,63 @@ html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-card
 html[data-ashiana-native-role="driver"] #staff-tab-punch{padding-bottom:max(16px,env(safe-area-inset-bottom))}
 </style>
 
+<style id="ashiana-driver-dashboard-v2">
+/* Driver-only dashboard: separate transport workspace, no teacher/staff attendance UI. */
+html[data-ashiana-native-role="driver"] #staff-avatar-circle{display:flex!important}
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-card{width:100%;max-width:980px;min-height:100dvh;height:auto;max-height:none;border:0;border-radius:0;background:#effbf5;box-shadow:none}
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-header{position:sticky;top:0;z-index:40;padding:12px 16px!important;padding-top:calc(12px + env(safe-area-inset-top))!important;background:linear-gradient(115deg,#064e3b,#07804c)!important;border-bottom:4px solid #e11d48!important}
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-header>div{gap:10px!important}
+html[data-ashiana-native-role="driver"] #staff-menu-button{width:48px;height:48px;border-radius:15px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16)}
+html[data-ashiana-native-role="driver"] #staff-header-display-name{font-size:clamp(15px,4.4vw,22px)!important;line-height:1.2}
+html[data-ashiana-native-role="driver"] #staff-header-subtitle{display:block!important;margin-top:3px}
+html[data-ashiana-native-role="driver"] #staff-avatar-circle{width:58px;height:58px;flex:0 0 58px;border-radius:50%;border:2px solid #fff;background:#ffffff20}
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-content{padding:14px 12px calc(26px + env(safe-area-inset-bottom))!important;gap:14px!important;background:linear-gradient(180deg,#f6fff9,#e9fbf1)!important;overflow:visible!important}
+html[data-ashiana-native-role="driver"] #staff-tab-punch>*:not(#staff-transport-card){display:none!important}
+html[data-ashiana-native-role="driver"] #staff-transport-card{display:block!important;width:100%;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;overflow:visible}
+html[data-ashiana-native-role="driver"] #staff-side-drawer{width:min(86vw,360px)}
+html[data-ashiana-native-role="driver"] #staff-side-drawer nav>button:not(.danger),html[data-ashiana-native-role="driver"] #staff-side-drawer nav>div:not(#driver-drawer-links){display:none!important}
+html[data-ashiana-native-role="driver"] #driver-drawer-links{display:block!important}
+html[data-ashiana-native-role="driver"] #staff-side-drawer nav>button.danger{display:flex!important}
+html[data-ashiana-native-role="driver"] #staff-side-drawer nav{padding:14px}
+html[data-ashiana-native-role="driver"] #staff-side-drawer .staff-drawer-item{min-height:54px;border-radius:14px;font-size:14px}
+html[data-ashiana-native-role="driver"] #staff-side-drawer .staff-drawer-item.danger{margin-top:12px;border-top:1px solid #e2e8f0;padding-top:16px;color:#b91c1c}
+html[data-ashiana-native-role="driver"] #staff-side-drawer nav>div#driver-drawer-links .staff-drawer-item{display:flex!important}
+html[data-ashiana-native-role="driver"] #staff-side-drawer nav>div#driver-drawer-links>div{display:block!important}
+.driver-dashboard-route-card{display:block}
+.driver-dashboard-route-card .driver-section-title{display:flex;align-items:center;gap:10px;margin:0 4px 12px;color:#08794c}
+.driver-dashboard-route-card .driver-section-title>i{width:32px;height:32px;stroke-width:2.8}
+.driver-dashboard-route-card .driver-section-title h3{font-size:clamp(17px,4.7vw,23px);font-weight:900;letter-spacing:.01em}
+.driver-dashboard-route-card .driver-route-panel{padding:16px;border:1px solid #b9e5d1;border-radius:24px;background:linear-gradient(145deg,#fff,#f6fffa);box-shadow:0 8px 24px #065f4612}
+.driver-dashboard-route-card .driver-route-eyebrow{font-size:14px;font-weight:800;color:#08794c}
+.driver-dashboard-route-card #staff-transport-route{margin-top:3px;font-size:clamp(19px,5vw,25px);font-weight:900;line-height:1.25;color:#142f40;white-space:normal}
+.driver-route-divider{height:1px;background:#cde6d8;margin:16px 0}
+.driver-route-status-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.driver-route-status-row>span{display:flex;align-items:center;gap:9px;color:#08794c;font-size:16px;font-weight:800}
+.driver-route-status-row>span svg{width:23px;height:23px;fill:#0ca66b;color:#0ca66b}
+.driver-route-status-row>strong{display:inline-flex;align-items:center;gap:8px;padding:9px 17px;border-radius:99px;background:#c9f6d7;color:#087333;font-size:15px;font-weight:900}
+.driver-route-status-row>strong svg{width:14px;height:14px;fill:#0ca66b;color:#0ca66b}
+.driver-start-trip-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:62px;padding:14px;border-radius:18px;background:linear-gradient(100deg,#079b5c,#006b43);color:white;font-size:22px;font-weight:900;box-shadow:0 7px 16px #04785730;border-bottom:3px solid #e11d48}
+.driver-start-trip-button svg{width:23px;height:23px;fill:white}
+.driver-direction-picker{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.driver-direction-picker button{padding:12px 8px;border-radius:12px;background:#e4f8ed;color:#05633e;font-weight:850;border:1px solid #b7e3cc}
+.driver-end-trip-button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:14px;border-radius:14px;background:#b91c1c;color:white;font-weight:850}
+.driver-route-message{margin-top:10px;padding:9px 11px;border-radius:12px;background:#f0fdf4;color:#46685a;font-size:11px;line-height:1.45}
+.driver-students-title{margin-top:18px!important}
+.driver-student-count{margin-left:auto;padding:4px 9px;border-radius:99px;background:#d8f7e6;color:#08794c;font-size:11px;font-weight:900}
+.driver-student-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.driver-student-card{min-width:0;padding:8px 6px 10px;border:1px solid #d4e9df;border-radius:19px;background:#fff;text-align:center;box-shadow:0 4px 12px #064e3b0d}
+.driver-student-photo{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:15px;background:#eef6ff}
+.driver-student-photo img{width:100%;height:100%;object-fit:cover}
+.driver-student-card strong{display:block;margin-top:8px;font-size:clamp(10px,2.8vw,13px);font-weight:900;line-height:1.2;color:#173449;overflow-wrap:anywhere}
+.driver-student-card small{display:block;margin-top:4px;font-size:9px;color:#64748b}
+.driver-student-card .driver-student-progress{margin-top:7px;font-size:8px;font-weight:850;line-height:1.3}
+.driver-student-card button{width:100%;margin-top:7px;padding:7px 3px;border-radius:9px;background:#047857;color:white;font-size:9px;font-weight:850}
+.driver-quick-title{margin-top:18px!important}
+.driver-quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.driver-quick-grid button{display:flex;min-width:0;min-height:122px;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 6px;border:1px solid #d3e9df;border-radius:19px;background:#fff;color:#123c31;box-shadow:0 4px 12px #064e3b0d;font-size:16px;font-weight:800;line-height:1.25}
+.driver-quick-grid button svg{width:42px;height:42px;color:#078456;stroke-width:2.6}
+@media(max-width:380px){.driver-dashboard-route-card .driver-route-panel{padding:13px}.driver-student-grid,.driver-quick-grid{gap:6px}.driver-student-card{padding:6px 4px 8px}.driver-quick-grid button{min-height:108px;font-size:14px}}
+</style>
 <style id="admin-utility-pages">
 body.admin-utility-page-open{overflow:hidden!important}
 .admin-utility-page{position:fixed!important;inset:0!important;z-index:12000!important;display:block!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:0!important;overflow-y:auto!important;overscroll-behavior:contain;background:#f8fafc!important;backdrop-filter:none!important;align-items:stretch!important;justify-content:flex-start!important}
