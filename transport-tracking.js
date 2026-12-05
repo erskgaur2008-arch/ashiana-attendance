@@ -161,6 +161,7 @@
   };
 
   function renderAdminTransport() {
+    ensureRoutePlaybackUi();
     const activeVehicles = activeRecords(adminData.vehicles);
     const activeDrivers = activeRecords(adminData.drivers);
     const activeRoutes = activeRecords(adminData.routes);
@@ -867,6 +868,7 @@
       const L=await ensureLeaflet(),coords=points.map(p=>[Number(p.latitude),Number(p.longitude)]);
       if(!routePlaybackState.map){routePlaybackState.map=L.map("transport-history-map",{scrollWheelZoom:true}).setView(coords[0],14);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(routePlaybackState.map);}
       routePlaybackState.layers.forEach(x=>routePlaybackState.map.removeLayer(x));routePlaybackState.layers=[];
+      if(routePlaybackState.marker){routePlaybackState.map.removeLayer(routePlaybackState.marker);routePlaybackState.marker=null;}
       const line=L.polyline(coords,{color:"#059669",weight:5,opacity:.85}).addTo(routePlaybackState.map);routePlaybackState.layers.push(line);
       routePlaybackState.layers.push(L.circleMarker(coords[0],{radius:8,color:"#fff",weight:2,fillColor:"#16a34a",fillOpacity:1}).bindTooltip("Start · "+driverHistoryDate(points[0].captured_at)).addTo(routePlaybackState.map));
       routePlaybackState.layers.push(L.circleMarker(coords.at(-1),{radius:8,color:"#fff",weight:2,fillColor:"#dc2626",fillOpacity:1}).bindTooltip("End · "+driverHistoryDate(points.at(-1).captured_at)).addTo(routePlaybackState.map));
