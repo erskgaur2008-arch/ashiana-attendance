@@ -24,7 +24,7 @@
     const supabase = client();
     if (!supabase?.functions?.invoke) throw new Error("The school service is not available in this session.");
     const body = { action, ...extra };
-    if (authUser()?.type === "DRIVER" || action === "driver-session" || action === "driver-logout") {
+    if (authUser()?.type === "DRIVER" || action === "driver-session" || action === "driver-logout" || action === "driver-trip-history") {
       try { body.driver_session_token = String(localStorage.getItem("aps_transport_driver_session_token_v1") || sessionStorage.getItem("aps_transport_driver_session_token_v1") || ""); } catch (_) {}
     }
     const { data, error } = await supabase.functions.invoke("transport-tracking", { body });
