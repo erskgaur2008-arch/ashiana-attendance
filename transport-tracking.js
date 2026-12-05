@@ -385,7 +385,7 @@
       const scheduledTime = trip?.direction === "DROP" ? data.stop.drop_time : data.stop.pickup_time;
       const map = mapUrl(loc);
       const stopRows = (data.stops || []).map((stop) => '<li class="flex items-center justify-between gap-2 rounded-xl border p-2.5 ' + (String(stop.id) === String(data.stop.id) ? "border-cyan-200 bg-cyan-50" : "border-slate-100 bg-white") + '"><span class="min-w-0"><b class="text-[10px] text-slate-800">' + esc(stop.stop_order) + '. ' + esc(stop.stop_name) + '</b>' + (String(stop.id) === String(data.stop.id) ? '<span class="ml-1 rounded-full bg-cyan-100 px-1.5 py-0.5 text-[8px] font-bold text-cyan-900">YOUR STOP</span>' : "") + '</span><span class="shrink-0 text-right text-[9px] text-slate-500">Pickup ' + timeLabel(stop.pickup_time) + '<br>Drop ' + timeLabel(stop.drop_time) + '</span></li>').join("");
-      host.innerHTML = '<section class="overflow-hidden rounded-2xl border border-cyan-100 bg-white shadow-sm"><div class="bg-gradient-to-r from-emerald-950 to-emerald-700 p-4 text-white"><div class="flex items-start justify-between gap-2"><div><p class="text-[9px] font-bold uppercase tracking-[.15em] text-emerald-200">Student transport</p><h3 class="mt-1 text-lg font-extrabold">' + esc(data.route?.route_name || "Assigned route") + '</h3><p class="mt-1 text-[11px] text-emerald-100">' + esc(data.vehicle?.registration_number || "Vehicle pending") + (data.vehicle?.vehicle_type ? " · " + esc(data.vehicle.vehicle_type) : "") + '</p></div><span class="rounded-full px-2.5 py-1 text-[9px] font-extrabold ' + (fresh ? "bg-emerald-300/20 text-emerald-100" : trip ? "bg-amber-300/20 text-amber-100" : "bg-white/15 text-white") + '">' + (fresh ? "LIVE" : trip ? "WAITING FOR GPS" : "SCHEDULED") + '</span></div></div><div class="space-y-3 p-4"><div class="grid grid-cols-2 gap-2"><div class="rounded-xl bg-slate-50 p-3"><span class="text-[9px] font-bold uppercase tracking-wide text-slate-500">Your stop</span><b class="mt-1 block text-xs text-slate-900">' + esc(data.stop?.stop_name || "—") + '</b></div><div class="rounded-xl bg-slate-50 p-3"><span class="text-[9px] font-bold uppercase tracking-wide text-slate-500">' + esc(direction) + ' time</span><b class="mt-1 block text-xs text-slate-900">' + timeLabel(scheduledTime) + '</b></div></div><div class="rounded-xl border p-3"><div class="flex items-center justify-between gap-2"><b class="text-xs text-slate-900">' + esc(direction) + ' trip</b><span class="text-[9px] text-slate-500">' + (trip ? "Started " + esc(formatWhen(trip.started_at)) : "The driver has not started a trip") + '</span></div><p class="mt-1 text-[10px] text-slate-600">' + (data.driver_name ? "Driver: " + esc(data.driver_name) + " · " : "") + (loc ? "Location updated " + esc(formatWhen(loc.captured_at)) + (fresh ? "" : " · may be outdated") : "Live location appears when the driver starts the trip and GPS is available.") + '</p></div>' + (map ? '<iframe title="Assigned school transport location" src="' + esc(map) + '" class="h-64 w-full rounded-xl border bg-slate-100" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '<div class="flex h-48 items-center justify-center rounded-xl border border-dashed bg-slate-50 px-4 text-center text-xs text-slate-500">The map will show the vehicle after the driver starts a trip and the first GPS fix arrives.</div>') + '<div><h4 class="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-600">Route stops</h4><ol class="space-y-1.5">' + (stopRows || '<li class="text-xs text-slate-500">No active route stops.</li>') + '</ol></div></div></section>';
+      host.innerHTML = '<section class="overflow-hidden rounded-2xl border border-cyan-100 bg-white shadow-sm"><div class="bg-gradient-to-r from-emerald-950 to-emerald-700 p-4 text-white"><div class="flex items-start justify-between gap-2"><div><p class="text-[9px] font-bold uppercase tracking-[.15em] text-emerald-200">Student transport</p><h3 class="mt-1 text-lg font-extrabold">' + esc(data.route?.route_name || "Assigned route") + '</h3><p class="mt-1 text-[11px] text-emerald-100">' + esc(data.vehicle?.registration_number || "Vehicle pending") + (data.vehicle?.vehicle_type ? " · " + esc(data.vehicle.vehicle_type) : "") + '</p></div><span class="rounded-full px-2.5 py-1 text-[9px] font-extrabold ' + (fresh ? "bg-emerald-300/20 text-emerald-100" : trip ? "bg-amber-300/20 text-amber-100" : "bg-white/15 text-white") + '">' + (fresh ? "LIVE" : trip ? "WAITING FOR GPS" : "SCHEDULED") + '</span></div></div><div class="space-y-3 p-4"><div class="grid grid-cols-2 gap-2"><div class="rounded-xl bg-slate-50 p-3"><span class="text-[9px] font-bold uppercase tracking-wide text-slate-500">Your stop</span><b class="mt-1 block text-xs text-slate-900">' + esc(data.stop?.stop_name || "—") + '</b></div><div class="rounded-xl bg-slate-50 p-3"><span class="text-[9px] font-bold uppercase tracking-wide text-slate-500">' + esc(direction) + ' time</span><b class="mt-1 block text-xs text-slate-900">' + timeLabel(scheduledTime) + '</b></div></div><div class="rounded-xl border p-3"><div class="flex items-center justify-between gap-2"><b class="text-xs text-slate-900">' + esc(direction) + ' trip</b><span class="text-[9px] text-slate-500">' + (trip ? "Started " + esc(formatWhen(trip.started_at)) : "The driver has not started a trip") + '</span></div><p class="mt-1 text-[10px] text-slate-600">' + (data.driver?.photo_url ? '<img src="' + esc(data.driver.photo_url) + '" alt="Driver" class="mr-2 inline-block h-10 w-10 rounded-full object-cover align-middle" loading="lazy">' : '<span class="mr-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 align-middle"><i data-lucide="user-round" class="h-5 w-5"></i></span>') + (data.driver_name ? "Driver: " + esc(data.driver_name) + " · " : "") + (loc ? "Location updated " + esc(formatWhen(loc.captured_at)) + (fresh ? "" : " · may be outdated") : "Live location appears when the driver starts the trip and GPS is available.") + '</p></div>' + (map ? '<iframe title="Assigned school transport location" src="' + esc(map) + '" class="h-64 w-full rounded-xl border bg-slate-100" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '<div class="flex h-48 items-center justify-center rounded-xl border border-dashed bg-slate-50 px-4 text-center text-xs text-slate-500">The map will show the vehicle after the driver starts a trip and the first GPS fix arrives.</div>') + '<div><h4 class="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-slate-600">Route stops</h4><ol class="space-y-1.5">' + (stopRows || '<li class="text-xs text-slate-500">No active route stops.</li>') + '</ol></div></div></section>';
       if (window.lucide) window.lucide.createIcons();
     } catch (error) {
       host.innerHTML = '<div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">' + esc(error?.message || "Transport status could not be loaded.") + '</div>';
@@ -421,6 +421,51 @@
     };
   }
 
+  let pendingDriverProfilePhoto = null;
+  let pendingDriverProfilePreview = "";
+  window.openAshianaDriverProfile = function () {
+    let modal = $("ashiana-driver-profile-modal");
+    if (!modal) return window.showToast?.("Profile editor is unavailable. Please refresh the app.", "error");
+    const driver = driverContext?.driver || authUser()?.driverRecord || {};
+    $("ashiana-driver-profile-name").value = driver.name || driver.driver_name || "";
+    $("ashiana-driver-profile-phone").value = driver.phone || "";
+    $("ashiana-driver-profile-status").textContent = "";
+    $("ashiana-driver-profile-preview").innerHTML = driver.photo_url ? '<img src="' + esc(driver.photo_url) + '" class="h-full w-full rounded-full object-cover" alt="Driver profile">' : '<i data-lucide="user-round" class="h-10 w-10"></i>';
+    pendingDriverProfilePhoto = null;
+    $("ashiana-driver-profile-file").value = "";
+    modal.classList.remove("hidden"); modal.classList.add("flex");
+    if (window.lucide) window.lucide.createIcons();
+  };
+  window.closeAshianaDriverProfile = function () { const modal = $("ashiana-driver-profile-modal"); if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); } pendingDriverProfilePhoto = null; if (pendingDriverProfilePreview) URL.revokeObjectURL(pendingDriverProfilePreview); pendingDriverProfilePreview = ""; };
+  document.addEventListener("change", function (event) {
+    if (event.target?.id !== "ashiana-driver-profile-file") return;
+    const file = event.target.files?.[0]; if (!file) return;
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) { event.target.value = ""; $("ashiana-driver-profile-status").textContent = "Choose JPG, PNG or WEBP up to 5 MB."; return; }
+    pendingDriverProfilePhoto = file;
+    if (pendingDriverProfilePreview) URL.revokeObjectURL(pendingDriverProfilePreview);
+    pendingDriverProfilePreview = URL.createObjectURL(file);
+    $("ashiana-driver-profile-preview").innerHTML = '<img src="' + pendingDriverProfilePreview + '" class="h-full w-full rounded-full object-cover" alt="Selected photo">';
+    $("ashiana-driver-profile-status").textContent = "Photo selected. Save to upload it.";
+  });
+  document.addEventListener("submit", async function (event) {
+    if (event.target?.id !== "ashiana-driver-profile-form") return;
+    event.preventDefault();
+    const button = $("ashiana-driver-profile-save"), status = $("ashiana-driver-profile-status");
+    button.disabled = true; status.textContent = "Saving profile…";
+    try {
+      let photoPath = driverContext?.driver?.photo_path || "";
+      if (pendingDriverProfilePhoto) {
+        const file = pendingDriverProfilePhoto;
+        const upload = await invoke("driver-profile-upload-url", { content_type: file.type, size: file.size });
+        const { error } = await client().storage.from("driver-photos").uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });
+        if (error) throw error; photoPath = upload.path;
+      }
+      await invoke("driver-profile-save", { driver_name: $("ashiana-driver-profile-name").value, phone: $("ashiana-driver-profile-phone").value, photo_path: photoPath });
+      renderDriverContext(await invoke("driver-context"));
+      window.closeAshianaDriverProfile(); window.showToast?.("Driver profile updated.", "success");
+    } catch (error) { status.textContent = "Could not save: " + (error?.message || error); }
+    finally { button.disabled = false; }
+  });
   function setDriverMessage(message, error = false) {
     const el = $("staff-transport-message");
     if (el) { el.textContent = message; el.className = "mt-3 rounded-xl bg-white/80 p-3 text-[10px] leading-relaxed " + (error ? "text-rose-700" : "text-slate-600"); }
@@ -443,6 +488,13 @@
     if ($("staff-transport-start-actions")) $("staff-transport-start-actions").classList.toggle("hidden", active || !data.assignment);
     if ($("staff-transport-end-trip")) $("staff-transport-end-trip").classList.toggle("hidden", !active);
     if ($("staff-transport-location-status")) $("staff-transport-location-status").textContent = active ? "Sharing for this trip" : "Only during active trips";
+    const profileButton = $("staff-transport-profile-button");
+    if (profileButton) profileButton.classList.remove("hidden");
+    const profileAvatar = $("staff-transport-profile-avatar");
+    if (profileAvatar) profileAvatar.innerHTML = data.driver?.photo_url
+      ? '<img src="' + esc(data.driver.photo_url) + '" alt="Driver profile" class="h-full w-full rounded-full object-cover">'
+      : '<i data-lucide="user-round" class="h-6 w-6"></i>';
+
     if (!data.assignment) setDriverMessage("Your driver login is enabled. An administrator must assign a vehicle and route before you can start a trip.");
     else if (active) setDriverMessage((trip.direction === "PICKUP" ? "Pickup" : "Drop") + " trip started at " + formatWhen(trip.started_at) + ". Keep the app installed and allow the ongoing location notification until the trip ends.");
     else setDriverMessage("Start the trip before moving the vehicle. Families assigned to this route can then view the latest location.");
