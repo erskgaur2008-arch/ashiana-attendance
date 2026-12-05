@@ -471,7 +471,11 @@
               : '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\'' + esc(student.id) + '\',\'board\')" class="rounded-lg bg-emerald-800 px-3 py-2 text-[10px] font-extrabold text-white">Mark boarded</button>';
         const classLabel = [student.class_name, student.section].filter(Boolean).join("-") || "Class not set";
         const stopLabel = student.stop ? esc(student.stop.stop_order) + ". " + esc(student.stop.stop_name) : "Stop not set";
-        return '<article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5"><div class="min-w-0 flex-1"><b class="block truncate text-[11px] font-extrabold text-slate-900">' + esc(student.student_name || "Student") + '</b><span class="block text-[9px] text-slate-600">' + esc(student.enroll_no || "No admission no.") + ' · ' + esc(classLabel) + '</span><span class="block text-[9px] text-cyan-800">' + stopLabel + '</span><div class="mt-1.5">' + progress + '</div></div><div class="shrink-0">' + action + '</div></article>';
+        const initials = String(student.student_name || "Student").trim().split(/\\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase() || "ST";
+        const photo = student.photo_url
+          ? '<img src="' + esc(student.photo_url) + '" alt="' + esc(student.student_name || "Student") + '" loading="lazy" class="absolute inset-0 h-full w-full rounded-xl object-cover" onerror="this.style.display=\'none\'">'
+          : '';
+        return '<article class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-2.5"><div class="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-emerald-50 text-sm font-black text-emerald-800">' + initials + photo + '</div><div class="min-w-0 flex-1"><b class="block truncate text-[11px] font-extrabold text-slate-900">' + esc(student.student_name || "Student") + '</b><span class="block text-[9px] text-slate-600">' + esc(student.enroll_no || "No admission no.") + ' · ' + esc(classLabel) + '</span><span class="block text-[9px] text-cyan-800">' + stopLabel + '</span><div class="mt-1.5">' + progress + '</div></div><div class="shrink-0">' + action + '</div></article>';
       }).join("") + '</div>' : '<p class="rounded-xl bg-slate-50 p-3 text-[10px] text-slate-600">No active students are assigned to this route.</p>') + '</section>' : "";
     }
   }
