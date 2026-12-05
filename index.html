@@ -2530,6 +2530,17 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
             event.preventDefault();
             event.stopImmediatePropagation();
           }
+          if (role === "teacher") {
+            var enteredLoginId = String(document.getElementById("teacher-login-id")?.value || "").trim().toUpperCase();
+            if (/^DRV[A-Z0-9_-]*$/.test(enteredLoginId)) {
+              var driverIdField = document.getElementById("driver-login-id");
+              var driverPinField = document.getElementById("driver-login-pin");
+              if (driverIdField) driverIdField.value = enteredLoginId;
+              if (driverPinField) driverPinField.value = String(document.getElementById("teacher-login-pin")?.value || "").trim();
+              window.__ashianaApplyLoginRole?.("driver");
+              return ashianaStandaloneLogin("driver", null);
+            }
+          }
           if (window.__ashianaLoginBusy) return false;
           window.__ashianaLoginBusy = true;
           var form = event?.currentTarget || document.getElementById(role + "-login-form");
