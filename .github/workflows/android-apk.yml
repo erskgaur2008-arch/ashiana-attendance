@@ -1,23 +1,8 @@
 name: Build Ashiana Attendance APKs
 
 on:
+  # APK builds run only when explicitly started from the Actions tab.
   workflow_dispatch:
-  # APK builds are manual or run on relevant pushes to main; PRs do not trigger APK builds.
-  push:
-    branches: [main]
-    paths:
-      - 'index.html'
-      - 'dark-mode.css'
-      - 'dark-mode.js'
-      - 'sw.js'
-      - 'portal-passkey-lock.js'
-      - 'transport-tracking.js'
-      - 'mobile/native-bridge.js'
-      - 'capacitor.config.ts'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'assets/vendor/**'
-      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: read
