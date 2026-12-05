@@ -563,7 +563,7 @@ async function findDriverBySessionToken(db: any, value: unknown) {
   }
   if (!session || session.revoked_at || Date.parse(session.expires_at) <= Date.now()) return null;
   const { data: driver, error } = await db.from("transport_drivers")
-    .select("id,driver_code,driver_name,phone,active").eq("id", session.driver_id).eq("active", true).maybeSingle();
+    .select("id,driver_code,driver_name,phone,photo_path,active").eq("id", session.driver_id).eq("active", true).maybeSingle();
   if (error) {
     console.error("transport driver lookup failed:", error.message);
     fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
