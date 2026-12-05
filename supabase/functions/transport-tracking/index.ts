@@ -180,7 +180,7 @@ Deno.serve(async (req: Request) => {
 
     const bearer = req.headers.get("Authorization") || "";
     const accessToken = bearer.startsWith("Bearer ") ? bearer.slice(7).trim() : "";
-    const driverActions = new Set(["driver-context", "driver-profile-upload-url", "driver-profile-save", "trip-start", "trip-location", "trip-end", "student-board", "student-deboard"]);
+    const driverActions = new Set(["driver-context", "driver-profile-upload-url", "driver-profile-save", "driver-trip-history", "trip-start", "trip-location", "trip-end", "student-board", "student-deboard"]);
     const driver = driverActions.has(action) ? await findDriverBySessionToken(db, body?.driver_session_token) : null;
     if (!accessToken && !driverActions.has(action)) fail(401, "AUTHENTICATION_REQUIRED");
     if (driverActions.has(action) && !driver) fail(401, "DRIVER_SESSION_EXPIRED");
