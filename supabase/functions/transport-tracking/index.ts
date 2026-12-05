@@ -631,7 +631,7 @@ async function driverContext(db: any, driver: any) {
     if (error) throw error;
     location = data || null;
   }
-  return { driver: { id: driver.id, driver_code: driver.driver_code, name: driver.driver_name || "Driver", phone: driver.phone || "", photo_url: await signedDriverPhotoUrl(db, driver.photo_path) }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, students, active_trip: trip || null, location };
+  return { driver: { id: driver.id, driver_code: driver.driver_code, name: driver.driver_name || "Driver", phone: driver.phone || "", photo_path: driver.photo_path || "", photo_url: await signedDriverPhotoUrl(db, driver.photo_path) }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, students, active_trip: trip || null, location };
 }
 
 async function updateTripStudentBoarding(db: any, driver: any, tripId: string, studentId: string, action: "board" | "deboard") {
