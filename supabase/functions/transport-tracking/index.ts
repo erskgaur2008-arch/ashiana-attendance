@@ -217,7 +217,7 @@ Deno.serve(async (req: Request) => {
     if (action === "admin-route-history") {
       needAdmin();
       const serviceDate = clean(body?.service_date, 10);
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(serviceDate) || !Number.isFinite(Date.parse(serviceDate + "T00:00:00Z"))) fail(400, "INVALID_HISTORY_DATE");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate) || !Number.isFinite(Date.parse(serviceDate + "T00:00:00Z"))) fail(400, "INVALID_HISTORY_DATE");
       const vehicleId = body?.vehicle_id ? requiredId(body.vehicle_id, "vehicle id") : "";
       const todayIndia = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
       const todayStart = Date.parse(todayIndia + "T00:00:00+05:30");
@@ -242,7 +242,7 @@ Deno.serve(async (req: Request) => {
       for (let offset = 0; offset < 12000; offset += 1000) {
         const page = await db.from("transport_route_history")
           .select("id,trip_id,latitude,longitude,accuracy_m,speed_kmh,heading_deg,captured_at")
-          .in("trip_id", tripIds).order("captured_at", { ascending: true }).range(offset, offset + 999);
+          .in("trip_id", tripIds).order("captured_at", { ascending: true }).order("id", { ascending: true }).range(offset, offset + 999);
         if (page.error) throw page.error;
         pointRows.push(...(page.data || []));
         if (!page.data || page.data.length < 1000) break;
