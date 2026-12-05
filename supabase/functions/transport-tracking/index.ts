@@ -463,32 +463,6 @@ Deno.serve(async (req: Request) => {
       return json({ success: true });
     }
 
-    if (action === "driver-trip-history") {
-      const authenticatedDriver = needDriver();
-      const { data: trips, error } = await db.from("transport_trips")
-        .select("id,direction,status,started_at,ended_at,service_date,route_id,vehicle_id")
-        .eq("driver_id", authenticatedDriver.id)
-        .order("started_at", { ascending: false })
-        .limit(30);
-      if (error) throw error;
-      const rows = trips || [];
-      const routeIds = [...new Set(rows.map((row: any) => row.route_id).filter(Boolean))];
-      const vehicleIds = [...new Set(rows.map((row: any) => row.vehicle_id).filter(Boolean))];
-      const [routesResult, vehiclesResult] = await Promise.all([
-        routeIds.length ? db.from("transport_routes").select("id,route_name").in("id", routeIds) : Promise.resolve({ data: [], error: null }),
-        vehicleIds.length ? db.from("transport_vehicles").select("id,registration_number").in("id", vehicleIds) : Promise.resolve({ data: [], error: null }),
-      ]);
-      if (routesResult.error) throw routesResult.error;
-      if (vehiclesResult.error) throw vehiclesResult.error;
-      const routeNames = new Map((routesResult.data || []).map((row: any) => [row.id, row.route_name]));
-      const vehicleNames = new Map((vehiclesResult.data || []).map((row: any) => [row.id, row.registration_number]));
-      return json({ success: true, trips: rows.map((row: any) => ({
-        ...row,
-        route_name: routeNames.get(row.route_id) || "Route",
-        vehicle_number: vehicleNames.get(row.vehicle_id) || "Vehicle",
-      })) });
-    }
-
     if (action === "driver-context") {
       const authenticatedDriver = needDriver();
       return json({ success: true, ...(await driverContext(db, authenticatedDriver)) });
