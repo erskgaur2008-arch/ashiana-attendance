@@ -475,15 +475,16 @@
     const card = $("staff-transport-card");
     if (!card) return;
     card.classList.remove("hidden");
-    if ($("staff-drawer-title") && isDriverApp()) $("staff-drawer-title").textContent = "Driver Menu";
+    document.documentElement.setAttribute("data-ashiana-native-role", "driver");
+    if ($("staff-drawer-title")) $("staff-drawer-title").textContent = "Driver Menu";
     if ($("staff-drawer-role")) $("staff-drawer-role").textContent = data.driver?.name || "Transport Driver";
     if ($("staff-transport-route")) $("staff-transport-route").textContent = data.assignment?.route?.route_name || "Waiting for route assignment";
     if ($("staff-transport-vehicle")) $("staff-transport-vehicle").textContent = data.assignment?.vehicle?.registration_number || "Not assigned";
     const trip = data.active_trip;
     const active = Boolean(trip);
     if ($("staff-transport-status")) {
-      $("staff-transport-status").textContent = active ? "TRIP ACTIVE" : data.assignment ? "READY" : "SETUP REQUIRED";
-      $("staff-transport-status").className = "shrink-0 rounded-full px-2.5 py-1 text-[9px] font-extrabold " + (active ? "bg-emerald-100 text-emerald-800" : data.assignment ? "bg-slate-100 text-slate-600" : "bg-amber-100 text-amber-800");
+      $("staff-transport-status").innerHTML = '<i data-lucide="circle"></i> ' + (active ? "Trip Active" : data.assignment ? "On Duty" : "Not Assigned");
+      $("staff-transport-status").className = "driver-route-status-pill";
     }
     if ($("staff-transport-start-actions")) $("staff-transport-start-actions").classList.toggle("hidden", active || !data.assignment);
     if ($("staff-transport-end-trip")) $("staff-transport-end-trip").classList.toggle("hidden", !active);
@@ -503,6 +504,7 @@
         headerName.textContent = driverName;
         headerName.title = driverName;
       }
+      if ($("staff-header-subtitle")) $("staff-header-subtitle").textContent = "Driver Dashboard";
       const headerAvatar = $("staff-avatar-circle");
       if (headerAvatar) {
         headerAvatar.className = "relative w-12 h-12 rounded-full bg-white/15 border-2 border-white/70 flex items-center justify-center font-bold text-sm text-white shadow-md overflow-hidden cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-300";
@@ -527,31 +529,28 @@
     const studentHost = $("staff-transport-students");
     if (studentHost) {
       const students = data.students || [];
-      studentHost.innerHTML = data.assignment ? '<section class="rounded-2xl border border-cyan-100 bg-white/85 p-3"><div class="mb-2 flex items-center justify-between gap-2"><h4 class="text-[10px] font-extrabold uppercase tracking-wide text-slate-700">Students assigned to this route</h4><span class="rounded-full bg-cyan-50 px-2 py-1 text-[9px] font-extrabold text-cyan-800">' + students.length + '</span></div>' + (students.length ? '<div class="space-y-2">' + students.map((student) => {
+      const count = $("driver-student-count");
+      if (count) count.textContent = String(students.length);
+      studentHost.innerHTML = data.assignment ? (students.length ? students.map((student) => {
         const boarding = student.boarding;
         const boarded = Boolean(boarding?.boarded_at);
         const deboarded = Boolean(boarding?.deboarded_at);
-        const progress = deboarded
-          ? '<span class="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-extrabold text-slate-700">DE-BOARDED · ' + esc(formatWhen(boarding.deboarded_at)) + '</span>'
-          : boarded
-            ? '<span class="rounded-full bg-emerald-100 px-2 py-1 text-[9px] font-extrabold text-emerald-800">ON BOARD · ' + esc(formatWhen(boarding.boarded_at)) + '</span>'
-            : '<span class="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-extrabold text-amber-800">NOT BOARDED</span>';
+        const progress = deboarded ? "DE-BOARDED" : boarded ? "ON BOARD" : "NOT BOARDED";
+        const progressClass = deboarded ? "text-slate-500" : boarded ? "text-emerald-700" : "text-amber-700";
         const action = !active
-          ? '<span class="text-[9px] font-semibold text-slate-500">Start a trip to record boarding</span>'
-          : deboarded
-            ? ''
-            : boarded
-              ? '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\'' + esc(student.id) + '\',\'deboard\')" class="rounded-lg bg-rose-700 px-3 py-2 text-[10px] font-extrabold text-white">De-board</button>'
-              : '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\'' + esc(student.id) + '\',\'board\')" class="rounded-lg bg-emerald-800 px-3 py-2 text-[10px] font-extrabold text-white">Mark boarded</button>';
-        const classLabel = [student.class_name, student.section].filter(Boolean).join("-") || "Class not set";
-        const stopLabel = student.stop ? esc(student.stop.stop_order) + ". " + esc(student.stop.stop_name) : "Stop not set";
-        const initials = String(student.student_name || "Student").trim().split(/\\s+/).slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase() || "ST";
+          ? '<small class="block mt-1 text-slate-500">Start trip first</small>'
+          : deboarded ? ""
+          : boarded
+            ? '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\\'' + esc(student.id) + '\\',\\'deboard\\')" class="bg-rose-700">De-board</button>'
+            : '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\\'' + esc(student.id) + '\\',\\'board\\')" class="bg-emerald-700">Mark boarded</button>';
         const photo = student.photo_url
-          ? '<img src="' + esc(student.photo_url) + '" alt="' + esc(student.student_name || "Student") + '" loading="lazy" class="absolute inset-0 h-full w-full rounded-xl object-cover" onerror="this.style.display=\'none\'">'
-          : '';
-        return '<article class="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-2.5"><div class="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-emerald-50 text-sm font-black text-emerald-800">' + initials + photo + '</div><div class="min-w-0 flex-1"><b class="block truncate text-[11px] font-extrabold text-slate-900">' + esc(student.student_name || "Student") + '</b><span class="block text-[9px] text-slate-600">' + esc(student.enroll_no || "No admission no.") + ' · ' + esc(classLabel) + '</span><span class="block text-[9px] text-cyan-800">' + stopLabel + '</span><div class="mt-1.5">' + progress + '</div></div><div class="shrink-0">' + action + '</div></article>';
-      }).join("") + '</div>' : '<p class="rounded-xl bg-slate-50 p-3 text-[10px] text-slate-600">No active students are assigned to this route.</p>') + '</section>' : "";
+          ? '<img src="' + esc(student.photo_url) + '" alt="' + esc(student.student_name || "Student") + '" loading="lazy" onerror="this.style.display=\\'none\\'">'
+          : '<span class="flex h-full w-full items-center justify-center text-2xl font-black text-emerald-700">' + esc(String(student.student_name || "S").trim().charAt(0).toUpperCase()) + '</span>';
+        const classLabel = [student.class_name, student.section].filter(Boolean).join("-");
+        return '<article class="driver-student-card"><div class="driver-student-photo">' + photo + '</div><strong>' + esc(student.student_name || "Student") + '</strong><small>' + esc(classLabel || student.enroll_no || "") + '</small><div class="driver-student-progress ' + progressClass + '">' + progress + '</div>' + action + '</article>';
+      }).join("") : '<div class="col-span-3 rounded-2xl border border-dashed border-emerald-200 bg-white/80 p-5 text-center text-sm text-slate-500">No students are currently assigned to this route.</div>') : '<div class="col-span-3 rounded-2xl border border-dashed border-amber-200 bg-white p-5 text-center text-sm text-slate-500">Your route assignment is pending. Assigned students will appear here.</div>';
     }
+
   }
 
   window.setAshianaTransportStudentBoarding = async function (studentId, action) {
@@ -676,6 +675,7 @@
       if (isDriverApp() && user && typeof window.handleLogout === "function") await window.handleLogout("The Driver app requires a transport-driver login.");
       return;
     }
+    document.documentElement.setAttribute("data-ashiana-native-role", "driver");
     const driverId = String(user.driverRecord?.id || "");
     if (!driverId || driverUserId === driverId) return;
     driverUserId = driverId;
@@ -714,6 +714,7 @@
   window.resetTransportDriverPortal = function () {
     driverUserId = "";
     driverContext = null;
+    document.documentElement.removeAttribute("data-ashiana-native-role");
     const card = $("staff-transport-card"); if (card) card.classList.add("hidden");
   };
 
