@@ -255,15 +255,34 @@
   window.editTransportStop = function (id) { const stop = adminData.routes.flatMap((route) => route.stops || []).find((row) => String(row.id) === String(id)); if (!stop) return; $("transport-stop-id").value = stop.id; $("transport-stop-route").value = stop.route_id; $("transport-stop-name").value = stop.stop_name || ""; $("transport-stop-order").value = stop.stop_order || 1; $("transport-stop-pickup").value = String(stop.pickup_time || "").slice(0, 5); $("transport-stop-drop").value = String(stop.drop_time || "").slice(0, 5); window.setTransportAdminTab("routes"); $("transport-stop-name")?.focus(); };
   window.toggleTransportStop = async function (id, active) { const stop = adminData.routes.flatMap((route) => route.stops || []).find((row) => String(row.id) === String(id)); if (!stop) return; try { await invoke("stop-save", { id, route_id: stop.route_id, stop_name: stop.stop_name, stop_order: stop.stop_order, pickup_time: String(stop.pickup_time).slice(0, 5), drop_time: String(stop.drop_time).slice(0, 5), active }); await window.loadTransportAdmin(); } catch (error) { window.showToast?.(error?.message || "Stop status could not be changed.", "error"); } };
 
-  window.openTransportDriverCreate = function () {
+  window.openTransportDriverCreate = function (event) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
     window.resetTransportDriverForm();
     const modal = $("transport-driver-modal");
-    if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
-    $("transport-driver-name")?.focus();
+    if (!modal) {
+      window.showToast?.("Driver form is unavailable. Please refresh Transport Tracking.", "error");
+      return;
+    }
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+    modal.hidden = false;
+    modal.setAttribute("aria-hidden", "false");
+    modal.style.setProperty("display", "flex", "important");
+    modal.style.zIndex = "9999";
+    document.body.style.overflow = "hidden";
   };
   window.closeTransportDriverForm = function () {
     const modal = $("transport-driver-modal");
-    if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }
+    if (modal) {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      modal.hidden = true;
+      modal.setAttribute("aria-hidden", "true");
+      modal.style.removeProperty("display");
+      modal.style.removeProperty("z-index");
+    }
+    document.body.style.overflow = "";
   };
   window.resetTransportDriverForm = function () {
     ["transport-driver-id", "transport-driver-code", "transport-driver-name", "transport-driver-phone", "transport-driver-pin"].forEach((id) => { if ($(id)) $(id).value = ""; });
@@ -280,8 +299,16 @@
     $("transport-driver-pin").value = "";
     $("transport-driver-pin").required = false;
     if ($("transport-driver-modal-title")) $("transport-driver-modal-title").textContent = "Edit driver · " + (driver.driver_code || "Driver");
-    const modal = $("transport-driver-modal"); if (modal) { modal.classList.remove("hidden"); modal.classList.add("flex"); }
-    $("transport-driver-name")?.focus();
+    const modal = $("transport-driver-modal");
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      modal.hidden = false;
+      modal.setAttribute("aria-hidden", "false");
+      modal.style.setProperty("display", "flex", "important");
+      modal.style.zIndex = "9999";
+      document.body.style.overflow = "hidden";
+    }
   };
   window.saveTransportDriver = async function (event) {
     event.preventDefault();
