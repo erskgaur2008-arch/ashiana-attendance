@@ -132,6 +132,43 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, driver: { id: driver.id, driver_code: driver.driver_code, driver_name: driver.driver_name, phone: driver.phone || "" } });
     }
 
+    if (action === "driver-profile-upload-url") {
+      const authenticatedDriver = await findDriverBySessionToken(db, body?.driver_session_token);
+      if (!authenticatedDriver) fail(401, "DRIVER_SESSION_EXPIRED");
+      const mime = clean(body?.content_type, 80).toLowerCase();
+      const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[mime];
+      const size = Number(body?.size || 0);
+      if (!extension || !Number.isFinite(size) || size < 1 || size > 5 * 1024 * 1024) fail(400, "INVALID_PROFILE_PHOTO");
+      const path = authenticatedDriver.id + "/" + crypto.randomUUID() + "." + extension;
+      const { data, error } = await db.storage.from("driver-photos").createSignedUploadUrl(path);
+      if (error || !data?.token) {
+        console.error("driver profile upload URL failed:", error?.message || "missing token");
+        fail(500, "PROFILE_PHOTO_UPLOAD_URL_FAILED");
+      }
+      return json({ success: true, path, token: data.token });
+    }
+
+    if (action === "driver-profile-save") {
+      const authenticatedDriver = await findDriverBySessionToken(db, body?.driver_session_token);
+      if (!authenticatedDriver) fail(401, "DRIVER_SESSION_EXPIRED");
+      const driverName = clean(body?.driver_name, 120);
+      const phone = clean(body?.phone, 20).replace(/[^0-9+() -]/g, "");
+      const photoPath = clean(body?.photo_path, 220);
+      if (driverName.length < 2) fail(400, "DRIVER_NAME_REQUIRED");
+      if (photoPath && !photoPath.startsWith(authenticatedDriver.id + "/")) fail(403, "INVALID_PROFILE_PHOTO_PATH");
+      if (photoPath) {
+        const { data: objects, error: objectError } = await db.storage.from("driver-photos").list(authenticatedDriver.id, { search: photoPath.split("/").pop(), limit: 10 });
+        if (objectError || !(objects || []).some((item: any) => item.name === photoPath.split("/").pop())) fail(400, "PROFILE_PHOTO_NOT_FOUND");
+      }
+      const values: Record<string, unknown> = { driver_name: driverName, phone: phone || null, updated_at: new Date().toISOString() };
+      if (photoPath) values.photo_path = photoPath;
+      const { data, error } = await db.from("transport_drivers").update(values).eq("id", authenticatedDriver.id).eq("active", true)
+        .select("id,driver_code,driver_name,phone,photo_path").maybeSingle();
+      if (error) throw error;
+      if (!data) fail(404, "TRANSPORT_DRIVER_NOT_FOUND");
+      return json({ success: true, driver: data });
+    }
+
     if (action === "driver-logout") {
       const token = clean(body?.driver_session_token, 256);
       if (!/^[a-f0-9]{64}$/i.test(token)) return json({ success: true });
@@ -143,7 +180,7 @@ Deno.serve(async (req: Request) => {
 
     const bearer = req.headers.get("Authorization") || "";
     const accessToken = bearer.startsWith("Bearer ") ? bearer.slice(7).trim() : "";
-    const driverActions = new Set(["driver-context", "trip-start", "trip-location", "trip-end", "student-board", "student-deboard"]);
+    const driverActions = new Set(["driver-context", "driver-profile-upload-url", "driver-profile-save", "trip-start", "trip-location", "trip-end", "student-board", "student-deboard"]);
     const driver = driverActions.has(action) ? await findDriverBySessionToken(db, body?.driver_session_token) : null;
     if (!accessToken && !driverActions.has(action)) fail(401, "AUTHENTICATION_REQUIRED");
     if (driverActions.has(action) && !driver) fail(401, "DRIVER_SESSION_EXPIRED");
@@ -594,7 +631,7 @@ async function driverContext(db: any, driver: any) {
     if (error) throw error;
     location = data || null;
   }
-  return { driver: { id: driver.id, driver_code: driver.driver_code, name: driver.driver_name || "Driver", phone: driver.phone || "" }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, students, active_trip: trip || null, location };
+  return { driver: { id: driver.id, driver_code: driver.driver_code, name: driver.driver_name || "Driver", phone: driver.phone || "", photo_url: await signedDriverPhotoUrl(db, driver.photo_path) }, assignment: assignment ? { ...assignment, vehicle, route } : null, stops, students, active_trip: trip || null, location };
 }
 
 async function updateTripStudentBoarding(db: any, driver: any, tripId: string, studentId: string, action: "board" | "deboard") {
@@ -658,7 +695,7 @@ async function updateTripStudentBoarding(db: any, driver: any, tripId: string, s
   fail(409, "STUDENT_DEBOARD_FAILED");
 }
 
-async function familyStatus(db: any, studentId: string) {
+async function signedDriverPhotoUrl(db: any, path: unknown) {\n  const safePath = clean(path, 220);\n  if (!safePath) return "";\n  const { data, error } = await db.storage.from("driver-photos").createSignedUrl(safePath, 3600);\n  if (error) { console.warn("Driver profile photo URL unavailable:", error.message); return ""; }\n  return data?.signedUrl || "";\n}\n\nasync function familyStatus(db: any, studentId: string) {
   const { data: assignment, error: assignmentError } = await db.from("student_transport_assignments")
     .select("student_id,route_id,stop_id,active").eq("student_id", studentId).eq("active", true).maybeSingle();
   if (assignmentError) throw assignmentError;
@@ -680,20 +717,20 @@ async function familyStatus(db: any, studentId: string) {
   if (!routeResult.data || !stopResult.data) return { assigned: false, active_trip: null, location: null };
 
   const driverAssignment = vehicleAssignments.data;
-  let vehicle = null, trip = null, location = null, driverName = "";
+  let vehicle = null, trip = null, location = null, driverName = "", driverProfile: any = null;
   if (driverAssignment) {
     const [vehicleResult, tripResult, driverResult] = await Promise.all([
       db.from("transport_vehicles").select("id,registration_number,vehicle_type,active").eq("id", driverAssignment.vehicle_id).eq("active", true).maybeSingle(),
       db.from("transport_trips").select("id,direction,status,started_at,service_date,vehicle_id")
         .eq("route_id", assignment.route_id).eq("driver_id", driverAssignment.driver_id).eq("status", "ACTIVE").maybeSingle(),
-      db.from("transport_drivers").select("driver_name").eq("id", driverAssignment.driver_id).eq("active", true).maybeSingle(),
+      db.from("transport_drivers").select("id,driver_name,phone,photo_path").eq("id", driverAssignment.driver_id).eq("active", true).maybeSingle(),
     ]);
     if (vehicleResult.error) throw vehicleResult.error;
     if (tripResult.error) throw tripResult.error;
     if (driverResult.error) throw driverResult.error;
     vehicle = vehicleResult.data;
     trip = tripResult.data;
-    driverName = driverResult.data?.driver_name || "";
+    driverName = driverResult.data?.driver_name || "";\n    driverProfile = driverResult.data || null;\n    driverProfile = driverResult.data || null;
     if (trip) {
       const { data, error } = await db.from("transport_live_locations")
         .select("latitude,longitude,accuracy_m,captured_at,updated_at").eq("trip_id", trip.id).maybeSingle();
