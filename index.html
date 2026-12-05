@@ -18309,7 +18309,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 </style>
 <script src="./event-photo-gallery.js" defer></script>
 <script src="./portal-passkey-lock.js" defer></script>
-<script src="./transport-tracking.js?v=6" defer></script>
+<script src="./transport-tracking.js?v=7" defer></script>
 
 <style id="driver-app-only-layout">
 html[data-ashiana-native-role="driver"] #staff-side-drawer [data-role-module],
@@ -18381,6 +18381,81 @@ html[data-ashiana-native-role="driver"] #staff-side-drawer nav>div#driver-drawer
 .driver-quick-grid button{display:flex;min-width:0;min-height:122px;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px 6px;border:1px solid #d3e9df;border-radius:19px;background:#fff;color:#123c31;box-shadow:0 4px 12px #064e3b0d;font-size:16px;font-weight:800;line-height:1.25}
 .driver-quick-grid button svg{width:42px;height:42px;color:#078456;stroke-width:2.6}
 @media(max-width:380px){.driver-dashboard-route-card .driver-route-panel{padding:13px}.driver-student-grid,.driver-quick-grid{gap:6px}.driver-student-card{padding:6px 4px 8px}.driver-quick-grid button{min-height:108px;font-size:14px}}
+
+/* Compact driver layout: keep route, assigned students and shortcuts visible together. */
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-header{padding:7px 11px!important;padding-top:calc(7px + env(safe-area-inset-top))!important}
+html[data-ashiana-native-role="driver"] #staff-menu-button{width:40px;height:40px;border-radius:12px}
+html[data-ashiana-native-role="driver"] #staff-header-display-name{font-size:clamp(13px,3.6vw,18px)!important}
+html[data-ashiana-native-role="driver"] #staff-avatar-circle{width:44px;height:44px;flex-basis:44px}
+html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-content{padding:7px 9px calc(8px + env(safe-area-inset-bottom))!important;gap:7px!important;overflow-y:auto!important;overscroll-behavior:contain}
+html[data-ashiana-native-role="driver"] #staff-transport-card{padding:0!important}
+html[data-ashiana-native-role="driver"] .driver-dashboard-route-card .driver-section-title{gap:6px;margin:0 2px 5px}
+html[data-ashiana-native-role="driver"] .driver-dashboard-route-card .driver-section-title>i{width:21px;height:21px}
+html[data-ashiana-native-role="driver"] .driver-dashboard-route-card .driver-section-title h3{font-size:13px;letter-spacing:0}
+html[data-ashiana-native-role="driver"] .driver-dashboard-route-card .driver-route-panel{padding:8px 10px;border-radius:15px;box-shadow:0 3px 10px #065f460b}
+html[data-ashiana-native-role="driver"] .driver-dashboard-route-card .driver-route-eyebrow{font-size:10px}
+html[data-ashiana-native-role="driver"] .driver-dashboard-route-card #staff-transport-route{margin-top:1px;font-size:15px;line-height:1.15}
+html[data-ashiana-native-role="driver"] .driver-route-divider{margin:6px 0}
+html[data-ashiana-native-role="driver"] .driver-route-status-row{gap:5px;margin-bottom:6px}
+html[data-ashiana-native-role="driver"] .driver-route-status-row>span{gap:5px;font-size:11px}
+html[data-ashiana-native-role="driver"] .driver-route-status-row>span svg{width:16px;height:16px}
+html[data-ashiana-native-role="driver"] .driver-route-status-row>strong{gap:4px;padding:4px 9px;font-size:10px}
+html[data-ashiana-native-role="driver"] .driver-start-trip-button{min-height:38px;padding:7px 10px;border-radius:11px;font-size:14px;gap:7px}
+html[data-ashiana-native-role="driver"] .driver-start-trip-button svg{width:16px;height:16px}
+html[data-ashiana-native-role="driver"] .driver-direction-picker{gap:6px;margin-top:6px}
+html[data-ashiana-native-role="driver"] .driver-direction-picker button{padding:7px 5px;border-radius:9px;font-size:11px}
+html[data-ashiana-native-role="driver"] .driver-end-trip-button{min-height:38px;margin-top:6px;padding:7px 9px;border-radius:10px;font-size:12px}
+html[data-ashiana-native-role="driver"] .driver-route-message{margin-top:6px;padding:5px 7px;border-radius:8px;font-size:9px;line-height:1.25}
+html[data-ashiana-native-role="driver"] .driver-students-title{margin-top:8px!important}
+html[data-ashiana-native-role="driver"] .driver-student-count{padding:2px 7px;font-size:9px}
+html[data-ashiana-native-role="driver"] .driver-student-grid{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;padding:0 0 3px;scrollbar-width:none}
+html[data-ashiana-native-role="driver"] .driver-student-grid::-webkit-scrollbar{display:none}
+html[data-ashiana-native-role="driver"] .driver-student-card{flex:0 0 86px;padding:5px 5px 6px;border-radius:12px;box-shadow:0 2px 7px #064e3b0b}
+html[data-ashiana-native-role="driver"] .driver-student-photo{width:100%;height:62px;aspect-ratio:auto;border-radius:9px}
+html[data-ashiana-native-role="driver"] .driver-student-card strong{margin-top:4px;font-size:9px;line-height:1.1}
+html[data-ashiana-native-role="driver"] .driver-student-card small{margin-top:2px;font-size:8px}
+html[data-ashiana-native-role="driver"] .driver-student-card .driver-student-progress{margin-top:3px;font-size:7px}
+html[data-ashiana-native-role="driver"] .driver-student-card button{margin-top:4px;padding:5px 2px;font-size:8px}
+html[data-ashiana-native-role="driver"] .driver-quick-title{margin-top:7px!important}
+html[data-ashiana-native-role="driver"] .driver-quick-grid{gap:7px}
+html[data-ashiana-native-role="driver"] .driver-quick-grid button{min-height:62px;padding:6px 4px;gap:3px;border-radius:12px;font-size:11px;line-height:1.1}
+html[data-ashiana-native-role="driver"] .driver-quick-grid button svg{width:22px;height:22px;stroke-width:2.3}
+html[data-ashiana-native-role="driver"] #staff-transport-card .driver-quick-grid br{display:none}
+html[data-ashiana-native-role="driver"] #staff-transport-card .driver-quick-grid button span{display:block}
+@media(max-height:700px){
+ html[data-ashiana-native-role="driver"] #staff-portal-view .staff-dashboard-content{gap:5px!important;padding-top:5px!important}
+ html[data-ashiana-native-role="driver"] .driver-student-photo{height:48px}
+ html[data-ashiana-native-role="driver"] .driver-quick-grid button{min-height:54px}
+}
+.driver-history-overlay{position:fixed;inset:0;z-index:15000;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:#062f25a8;backdrop-filter:blur(5px)}
+.driver-history-sheet{display:flex;flex-direction:column;width:min(100%,620px);max-height:min(88dvh,780px);overflow:hidden;border:1px solid #c9e9d9;border-radius:22px;background:#f5fff9;box-shadow:0 20px 60px #002e2080}
+.driver-history-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;background:linear-gradient(115deg,#064e3b,#07804c);color:#fff}
+.driver-history-header span{font-size:9px;font-weight:900;letter-spacing:.18em;color:#a7f3d0}
+.driver-history-header h2{margin-top:3px;font-size:21px;font-weight:900}
+.driver-history-header p{margin-top:2px;font-size:11px;color:#d1fae5}
+.driver-history-close{width:36px;height:36px;border-radius:50%;background:#ffffff20;color:#fff;font-size:27px;line-height:1}
+.driver-history-toolbar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #dceee4;color:#527165;font-size:11px;font-weight:800}
+.driver-history-toolbar button{display:flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid #c9e9d9;border-radius:9px;background:#fff;color:#08794c;font-size:10px;font-weight:850}
+.driver-history-toolbar button svg{width:13px;height:13px}
+.driver-history-list{min-height:100px;padding:10px 12px 16px;overflow-y:auto}
+.driver-history-item{margin-bottom:9px;padding:11px;border:1px solid #d6eade;border-radius:14px;background:#fff;box-shadow:0 2px 7px #064e3b09}
+.driver-history-item-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.driver-history-direction{display:flex;align-items:center;gap:6px;color:#08794c;font-size:12px;font-weight:900}
+.driver-history-direction svg,.driver-history-meta svg{width:14px;height:14px}
+.driver-history-state{padding:3px 8px;border-radius:99px;font-size:9px;font-weight:900}
+.driver-history-state.is-complete{background:#dcfce7;color:#166534}
+.driver-history-state.is-active{background:#fef3c7;color:#92400e}
+.driver-history-item>strong{display:block;margin-top:6px;color:#173449;font-size:14px}
+.driver-history-meta,.driver-history-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:7px;margin-top:7px;color:#64748b;font-size:10px}
+.driver-history-meta span{display:flex;align-items:center;gap:4px}
+.driver-history-footer{padding-top:7px;border-top:1px solid #eef4f0;color:#718078}
+.driver-history-empty,.driver-history-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;padding:20px;text-align:center;color:#718078;font-size:11px}
+.driver-history-empty>svg{width:32px;height:32px;color:#078456}
+.driver-history-empty strong{color:#173449;font-size:14px}
+.driver-history-empty button{margin-top:5px;padding:7px 14px;border-radius:9px;background:#08794c;color:white;font-size:11px;font-weight:850}
+.driver-history-empty.is-error{color:#9f1239}
+.driver-history-spinner{width:22px;height:22px;border:2px solid #d1fae5;border-top-color:#078456;border-radius:50%;animation:driver-history-spin .8s linear infinite}
+@keyframes driver-history-spin{to{transform:rotate(360deg)}}
 </style>
 <style id="admin-utility-pages">
 body.admin-utility-page-open{overflow:hidden!important}
