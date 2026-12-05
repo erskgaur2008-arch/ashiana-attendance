@@ -421,7 +421,52 @@
     };
   }
 
-  let pendingDriverProfilePhoto = null;\n  let pendingDriverProfilePreview = "";\n  window.openAshianaDriverProfile = function () {\n    let modal = $("ashiana-driver-profile-modal");\n    if (!modal) return window.showToast?.("Profile editor is unavailable. Please refresh the app.", "error");\n    const driver = driverContext?.driver || authUser()?.driverRecord || {};\n    $("ashiana-driver-profile-name").value = driver.name || driver.driver_name || "";\n    $("ashiana-driver-profile-phone").value = driver.phone || "";\n    $("ashiana-driver-profile-status").textContent = "";\n    $("ashiana-driver-profile-preview").innerHTML = driver.photo_url ? '<img src="' + esc(driver.photo_url) + '" class="h-full w-full rounded-full object-cover" alt="Driver profile">' : '<i data-lucide="user-round" class="h-10 w-10"></i>';\n    pendingDriverProfilePhoto = null;\n    $("ashiana-driver-profile-file").value = "";\n    modal.classList.remove("hidden"); modal.classList.add("flex");\n    if (window.lucide) window.lucide.createIcons();\n  };\n  window.closeAshianaDriverProfile = function () { const modal = $("ashiana-driver-profile-modal"); if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); } pendingDriverProfilePhoto = null; if (pendingDriverProfilePreview) URL.revokeObjectURL(pendingDriverProfilePreview); pendingDriverProfilePreview = ""; };\n  document.addEventListener("change", function (event) {\n    if (event.target?.id !== "ashiana-driver-profile-file") return;\n    const file = event.target.files?.[0]; if (!file) return;\n    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) { event.target.value = ""; $("ashiana-driver-profile-status").textContent = "Choose JPG, PNG or WEBP up to 5 MB."; return; }\n    pendingDriverProfilePhoto = file;\n    if (pendingDriverProfilePreview) URL.revokeObjectURL(pendingDriverProfilePreview);\n    pendingDriverProfilePreview = URL.createObjectURL(file);\n    $("ashiana-driver-profile-preview").innerHTML = '<img src="' + pendingDriverProfilePreview + '" class="h-full w-full rounded-full object-cover" alt="Selected photo">';\n    $("ashiana-driver-profile-status").textContent = "Photo selected. Save to upload it.";\n  });\n  document.addEventListener("submit", async function (event) {\n    if (event.target?.id !== "ashiana-driver-profile-form") return;\n    event.preventDefault();\n    const button = $("ashiana-driver-profile-save"), status = $("ashiana-driver-profile-status");\n    button.disabled = true; status.textContent = "Saving profile…";\n    try {\n      let photoPath = driverContext?.driver?.photo_path || "";\n      if (pendingDriverProfilePhoto) {\n        const file = pendingDriverProfilePhoto;\n        const upload = await invoke("driver-profile-upload-url", { content_type: file.type, size: file.size });\n        const { error } = await client().storage.from("driver-photos").uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });\n        if (error) throw error; photoPath = upload.path;\n      }\n      await invoke("driver-profile-save", { driver_name: $("ashiana-driver-profile-name").value, phone: $("ashiana-driver-profile-phone").value, photo_path: photoPath });\n      renderDriverContext(await invoke("driver-context"));\n      window.closeAshianaDriverProfile(); window.showToast?.("Driver profile updated.", "success");\n    } catch (error) { status.textContent = "Could not save: " + (error?.message || error); }\n    finally { button.disabled = false; }\n  });\n  function setDriverMessage(message, error = false) {
+  let pendingDriverProfilePhoto = null;
+  let pendingDriverProfilePreview = "";
+  window.openAshianaDriverProfile = function () {
+    let modal = $("ashiana-driver-profile-modal");
+    if (!modal) return window.showToast?.("Profile editor is unavailable. Please refresh the app.", "error");
+    const driver = driverContext?.driver || authUser()?.driverRecord || {};
+    $("ashiana-driver-profile-name").value = driver.name || driver.driver_name || "";
+    $("ashiana-driver-profile-phone").value = driver.phone || "";
+    $("ashiana-driver-profile-status").textContent = "";
+    $("ashiana-driver-profile-preview").innerHTML = driver.photo_url ? '<img src="' + esc(driver.photo_url) + '" class="h-full w-full rounded-full object-cover" alt="Driver profile">' : '<i data-lucide="user-round" class="h-10 w-10"></i>';
+    pendingDriverProfilePhoto = null;
+    $("ashiana-driver-profile-file").value = "";
+    modal.classList.remove("hidden"); modal.classList.add("flex");
+    if (window.lucide) window.lucide.createIcons();
+  };
+  window.closeAshianaDriverProfile = function () { const modal = $("ashiana-driver-profile-modal"); if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); } pendingDriverProfilePhoto = null; if (pendingDriverProfilePreview) URL.revokeObjectURL(pendingDriverProfilePreview); pendingDriverProfilePreview = ""; };
+  document.addEventListener("change", function (event) {
+    if (event.target?.id !== "ashiana-driver-profile-file") return;
+    const file = event.target.files?.[0]; if (!file) return;
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) { event.target.value = ""; $("ashiana-driver-profile-status").textContent = "Choose JPG, PNG or WEBP up to 5 MB."; return; }
+    pendingDriverProfilePhoto = file;
+    if (pendingDriverProfilePreview) URL.revokeObjectURL(pendingDriverProfilePreview);
+    pendingDriverProfilePreview = URL.createObjectURL(file);
+    $("ashiana-driver-profile-preview").innerHTML = '<img src="' + pendingDriverProfilePreview + '" class="h-full w-full rounded-full object-cover" alt="Selected photo">';
+    $("ashiana-driver-profile-status").textContent = "Photo selected. Save to upload it.";
+  });
+  document.addEventListener("submit", async function (event) {
+    if (event.target?.id !== "ashiana-driver-profile-form") return;
+    event.preventDefault();
+    const button = $("ashiana-driver-profile-save"), status = $("ashiana-driver-profile-status");
+    button.disabled = true; status.textContent = "Saving profile…";
+    try {
+      let photoPath = driverContext?.driver?.photo_path || "";
+      if (pendingDriverProfilePhoto) {
+        const file = pendingDriverProfilePhoto;
+        const upload = await invoke("driver-profile-upload-url", { content_type: file.type, size: file.size });
+        const { error } = await client().storage.from("driver-photos").uploadToSignedUrl(upload.path, upload.token, file, { contentType: file.type });
+        if (error) throw error; photoPath = upload.path;
+      }
+      await invoke("driver-profile-save", { driver_name: $("ashiana-driver-profile-name").value, phone: $("ashiana-driver-profile-phone").value, photo_path: photoPath });
+      renderDriverContext(await invoke("driver-context"));
+      window.closeAshianaDriverProfile(); window.showToast?.("Driver profile updated.", "success");
+    } catch (error) { status.textContent = "Could not save: " + (error?.message || error); }
+    finally { button.disabled = false; }
+  });
+  function setDriverMessage(message, error = false) {
     const el = $("staff-transport-message");
     if (el) { el.textContent = message; el.className = "mt-3 rounded-xl bg-white/80 p-3 text-[10px] leading-relaxed " + (error ? "text-rose-700" : "text-slate-600"); }
   }
