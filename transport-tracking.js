@@ -554,8 +554,62 @@
 
   }
 
+  function driverHistoryDate(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? date.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  }
+  function driverHistoryDuration(start, end) {
+    const a = Date.parse(String(start || ""));
+    const b = Date.parse(String(end || ""));
+    if (!Number.isFinite(a)) return "—";
+    const minutes = Math.max(0, Math.round(((Number.isFinite(b) ? b : Date.now()) - a) / 60000));
+    return minutes >= 60 ? Math.floor(minutes / 60) + "h " + (minutes % 60) + "m" : minutes + " min";
+  }
+  function ensureDriverHistoryModal() {
+    let modal = $("ashiana-driver-trip-history-modal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "ashiana-driver-trip-history-modal";
+    modal.className = "driver-history-overlay";
+    modal.innerHTML = '<section class="driver-history-sheet" role="dialog" aria-modal="true" aria-labelledby="driver-history-title"><header class="driver-history-header"><div><span>ASHIANA ATTENDANCE</span><h2 id="driver-history-title">Trip History</h2><p>Your recent pickup and drop trips</p></div><button type="button" class="driver-history-close" aria-label="Close trip history">×</button></header><div class="driver-history-toolbar"><span id="driver-history-count">Recent trips</span><button type="button" id="driver-history-refresh"><i data-lucide="refresh-cw"></i> Refresh</button></div><div id="driver-history-list" class="driver-history-list" aria-live="polite"><div class="driver-history-loading">Loading trip history…</div></div></section>';
+    document.body.appendChild(modal);
+    modal.addEventListener("click", (event) => { if (event.target === modal || event.target.closest(".driver-history-close")) modal.remove(); });
+    modal.querySelector("#driver-history-refresh")?.addEventListener("click", loadDriverTripHistory);
+    return modal;
+  }
+  async function loadDriverTripHistory() {
+    const modal = ensureDriverHistoryModal();
+    const list = modal.querySelector("#driver-history-list");
+    const count = modal.querySelector("#driver-history-count");
+    const refresh = modal.querySelector("#driver-history-refresh");
+    if (list) list.innerHTML = '<div class="driver-history-loading"><span class="driver-history-spinner"></span>Loading your trips…</div>';
+    if (refresh) refresh.disabled = true;
+    try {
+      const result = await invoke("driver-trip-history");
+      const trips = Array.isArray(result.trips) ? result.trips : [];
+      if (count) count.textContent = trips.length + (trips.length === 1 ? " trip" : " trips") + " · latest 50";
+      if (!list) return;
+      list.innerHTML = trips.length ? trips.map((trip) => {
+        const pickup = String(trip.direction || "").toUpperCase() === "PICKUP";
+        const completed = String(trip.status || "").toUpperCase() === "COMPLETED";
+        const title = pickup ? "Pickup Trip" : "Drop Trip";
+        const state = completed ? "Completed" : String(trip.status || "Active").toLowerCase() === "active" ? "Active" : String(trip.status || "Recorded");
+        return '<article class="driver-history-item"><div class="driver-history-item-top"><span class="driver-history-direction"><i data-lucide="' + (pickup ? "sunrise" : "sunset") + '"></i>' + title + '</span><span class="driver-history-state ' + (completed ? "is-complete" : "is-active") + '">' + esc(state) + '</span></div><strong>' + esc(trip.route_name || "Route") + '</strong><div class="driver-history-meta"><span><i data-lucide="calendar"></i>' + esc(driverHistoryDate(trip.started_at || trip.service_date)) + '</span><span><i data-lucide="clock"></i>' + esc(driverHistoryDuration(trip.started_at, trip.ended_at)) + '</span></div><div class="driver-history-footer"><span>Vehicle: ' + esc(trip.vehicle_number || "—") + '</span><span>' + (trip.ended_at ? "Ended " + esc(driverHistoryDate(trip.ended_at)) : "In progress") + '</span></div></article>';
+      }).join("") : '<div class="driver-history-empty"><i data-lucide="route"></i><strong>No trip history yet</strong><span>Your completed pickup and drop trips will appear here after you end a trip.</span></div>';
+      if (window.lucide) window.lucide.createIcons({ root: modal });
+    } catch (error) {
+      if (count) count.textContent = "Could not load trips";
+      if (list) list.innerHTML = '<div class="driver-history-empty is-error"><i data-lucide="alert-circle"></i><strong>Trip history unavailable</strong><span>' + esc(error?.message || "Please check your connection and try again.") + '</span><button type="button" id="driver-history-retry">Try again</button></div>';
+      modal.querySelector("#driver-history-retry")?.addEventListener("click", loadDriverTripHistory);
+      if (window.lucide) window.lucide.createIcons({ root: modal });
+    } finally {
+      if (refresh) refresh.disabled = false;
+    }
+  }
   window.openAshianaDriverTripHistory = function () {
-    window.showToast?.("Trip history is not connected yet. This shortcut is ready for the history screen.", "info");
+    ensureDriverHistoryModal();
+    loadDriverTripHistory();
   };
 
   window.setAshianaTransportStudentBoarding = async function (studentId, action) {
