@@ -9,6 +9,9 @@
   let adminData = { vehicles: [], routes: [], drivers: [], students: [], student_assignments: [], active_trips: [] };
   let adminTimer = null;
   let adminLoading = false;
+  let adminLiveLoading = false;
+  let studentSearchTimer = null;
+  let studentSearchRequest = 0;
   let familyTimer = null;
   let familyLoading = false;
   let driverUserId = "";
@@ -89,7 +92,7 @@
     window.setTransportAdminTab("overview");
     await window.loadTransportAdmin();
     if (adminTimer) clearInterval(adminTimer);
-    adminTimer = setInterval(() => window.loadTransportAdmin(), 15000);
+    adminTimer = setInterval(() => window.refreshTransportLive(), 15000);
   };
 
   window.closeTransportAdmin = function () {
@@ -98,6 +101,9 @@
     window.hideAdminUtilityPage?.("transport", modal);
     if (adminTimer) clearInterval(adminTimer);
     adminTimer = null;
+    if (studentSearchTimer) clearTimeout(studentSearchTimer);
+    studentSearchTimer = null;
+    studentSearchRequest++;
   };
 
   window.loadTransportAdmin = async function () {
@@ -109,7 +115,7 @@
       adminData.vehicles ||= [];
       adminData.routes ||= [];
       adminData.drivers ||= [];
-      adminData.students ||= [];
+      adminData.students = [];
       adminData.student_assignments ||= [];
       adminData.active_trips ||= [];
       renderAdminTransport();
@@ -120,6 +126,34 @@
       if (trips) trips.innerHTML = '<p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">The local screens are ready. The transport migration and Edge Function must be applied to a development Supabase project before records can load.</p>';
     } finally {
       adminLoading = false;
+    }
+  };
+
+  window.refreshTransportLive = async function () {
+    const modal = $("transport-admin-modal");
+    if (authUser()?.type !== "ADMIN" || adminLiveLoading || !modal || modal.classList.contains("hidden")) return;
+    adminLiveLoading = true;
+    try {
+      const result = await invoke("admin-live");
+      const locationsByTrip = new Map((result.locations || []).map((location) => [String(location.trip_id), location]));
+      adminData.active_trips = (result.active_trips || []).map((trip) => {
+        const driver = byId(adminData.drivers, trip.driver_id);
+        const vehicle = byId(adminData.vehicles, trip.vehicle_id);
+        const route = byId(adminData.routes, trip.route_id);
+        return {
+          ...trip,
+          driver: driver ? { name: driver.driver_name, driver_code: driver.driver_code } : null,
+          vehicle: vehicle || null,
+          route: route || null,
+          location: locationsByTrip.get(String(trip.id)) || null,
+        };
+      });
+      renderAdminLiveTrips();
+      status("Transport records loaded · live refreshed " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+    } catch (error) {
+      status("Live transport status could not refresh: " + (error?.message || "service unavailable"), true);
+    } finally {
+      adminLiveLoading = false;
     }
   };
 
@@ -166,6 +200,11 @@
     const assignments = $("transport-student-assignment-list");
     if (assignments) assignments.innerHTML = adminData.student_assignments.length ? adminData.student_assignments.map((row) => '<article class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-3"><div><b class="text-xs text-slate-900">' + esc(row.student?.student_name || "Unknown student") + '</b><span class="ml-2 text-[10px] text-slate-500">' + esc(row.student?.enroll_no || "") + ' · Class ' + esc(row.student?.class_name || "—") + ' ' + esc(row.student?.section || "") + '</span><span class="block mt-1 text-[10px] text-emerald-800">' + esc(row.route?.route_name || "Route") + ' · ' + esc(row.stop?.stop_name || "Stop") + ' · Pickup ' + timeLabel(row.stop?.pickup_time) + ' · Drop ' + timeLabel(row.stop?.drop_time) + '</span></div><button type="button" onclick="unassignTransportStudent(\'' + esc(row.student_id) + '\')" class="rounded-lg bg-rose-50 px-3 py-2 text-[9px] font-extrabold text-rose-800">Remove</button></article>').join("") : '<p class="rounded-xl border bg-white p-4 text-xs text-slate-500">No students are assigned to transport yet.</p>';
 
+    renderAdminLiveTrips();
+  }
+
+  function renderAdminLiveTrips() {
+    if ($("transport-active-trip-count")) $("transport-active-trip-count").textContent = adminData.active_trips.length + " active";
     const activeTrips = $("transport-active-trips");
     if (activeTrips) activeTrips.innerHTML = adminData.active_trips.length ? adminData.active_trips.map((trip) => {
       const location = trip.location;
@@ -284,9 +323,29 @@
     selectOptions($("transport-student-stop"), stops, (stop) => stop.stop_order + ". " + stop.stop_name + " · pickup " + String(stop.pickup_time || "").slice(0, 5) + " · drop " + String(stop.drop_time || "").slice(0, 5), "Select stop");
   };
   window.filterTransportStudents = function () {
-    const filter = String($("transport-student-search")?.value || "").trim().toLowerCase();
-    const rows = adminData.students.filter((student) => !filter || [student.student_name, student.enroll_no, student.class_name, student.section].some((value) => String(value || "").toLowerCase().includes(filter)));
-    selectOptions($("transport-student-select"), rows, (student) => student.student_name + " · " + student.enroll_no + " · " + student.class_name + " " + (student.section || ""), "Select student");
+    if (studentSearchTimer) clearTimeout(studentSearchTimer);
+    const requestId = ++studentSearchRequest;
+    const query = String($("transport-student-search")?.value || "").trim();
+    const select = $("transport-student-select");
+    if (query.length < 2) {
+      adminData.students = [];
+      selectOptions(select, [], () => "", query ? "Type at least 2 characters" : "Search for a student");
+      return;
+    }
+    selectOptions(select, [], () => "", "Searching students…");
+    studentSearchTimer = setTimeout(async () => {
+      try {
+        const result = await invoke("student-search", { query });
+        if (requestId !== studentSearchRequest) return;
+        adminData.students = result.students || [];
+        selectOptions(select, adminData.students, (student) => student.student_name + " · " + student.enroll_no + " · " + student.class_name + " " + (student.section || ""), adminData.students.length ? "Select student" : "No matching active student");
+      } catch (error) {
+        if (requestId !== studentSearchRequest) return;
+        adminData.students = [];
+        selectOptions(select, [], () => "", "Student search failed");
+        window.showToast?.(error?.message || "Student search failed.", "error");
+      }
+    }, 300);
   };
   window.assignTransportStudent = async function (event) {
     event.preventDefault();

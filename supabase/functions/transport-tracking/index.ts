@@ -173,6 +173,28 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, ...(await adminOverview(db)) });
     }
 
+    if (action === "admin-live") {
+      needAdmin();
+      return json({ success: true, ...(await adminLive(db)) });
+    }
+
+    if (action === "student-search") {
+      needAdmin();
+      const query = clean(body?.query, 80).replace(/[^\p{L}\p{N}\s.'-]/gu, " ").replace(/\s+/g, " ").trim();
+      if (query.length < 2) return json({ success: true, students: [] });
+      const pattern = `%${escapeLike(query)}%`;
+      const filters = ["student_name", "enroll_no", "class_name", "section"].map((column) => `${column}.ilike.${pattern}`).join(",");
+      const { data, error } = await db.from("student_roster")
+        .select("id,enroll_no,student_name,class_name,section")
+        .eq("school_code", "ashiana").eq("status", "ACTIVE")
+        .or(filters).order("student_name").limit(50);
+      if (error) {
+        console.error("transport student search failed:", error.message);
+        fail(503, "STUDENT_SEARCH_UNAVAILABLE");
+      }
+      return json({ success: true, students: data || [] });
+    }
+
     if (action === "vehicle-save") {
       needAdmin();
       const id = body?.id ? requiredId(body.id, "vehicle id") : null;
@@ -597,26 +619,27 @@ async function familyStatus(db: any, studentId: string) {
 }
 
 async function adminOverview(db: any) {
-  const [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentsResult, studentAssignmentsResult, tripsResult, locationsResult] = await Promise.all([
+  const [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentAssignmentsResult, tripsResult, locationsResult] = await Promise.all([
     db.from("transport_vehicles").select("*").order("registration_number"),
     db.from("transport_routes").select("*").order("route_name"),
     db.from("transport_route_stops").select("*").order("route_id").order("stop_order"),
     db.from("transport_drivers").select("id,driver_code,driver_name,phone,active,created_at,updated_at,pin_hash").order("created_at", { ascending: false }),
     db.from("transport_driver_assignments").select("*").eq("active", true),
-    db.from("student_roster").select("id,enroll_no,student_name,class_name,section,status").eq("school_code", "ashiana").eq("status", "ACTIVE").order("student_name").range(0, 4999),
-    db.from("student_transport_assignments").select("*").eq("active", true),
+    db.from("student_transport_assignments")
+      .select("*,student:student_roster(id,enroll_no,student_name,class_name,section,status)")
+      .eq("active", true),
     db.from("transport_trips").select("*").eq("status", "ACTIVE").order("started_at", { ascending: false }),
     db.from("transport_live_locations").select("*"),
   ]);
-  const results = [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentsResult, studentAssignmentsResult, tripsResult, locationsResult];
+  const results = [vehiclesResult, routesResult, stopsResult, driversResult, driverAssignmentsResult, studentAssignmentsResult, tripsResult, locationsResult];
   const failed = results.find((result: any) => result.error);
   if (failed?.error) {
     console.error("transport admin overview query failed:", failed.error.message);
     fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
   }
+  const assignments = studentAssignmentsResult.data || [];
   const driverRows = driversResult.data || [];
   const assignmentByDriver = new Map((driverAssignmentsResult.data || []).map((row: any) => [row.driver_id, row]));
-  const studentsById = new Map((studentsResult.data || []).map((row: any) => [row.id, row]));
   const routesById = new Map((routesResult.data || []).map((row: any) => [row.id, row]));
   const stopsById = new Map((stopsResult.data || []).map((row: any) => [row.id, row]));
   const vehiclesById = new Map((vehiclesResult.data || []).map((row: any) => [row.id, row]));
@@ -629,8 +652,8 @@ async function adminOverview(db: any) {
       const { pin_hash: pinHash, ...profile } = driver;
       return { ...profile, has_pin: Boolean(pinHash), assignment: assignmentByDriver.get(driver.id) || null };
     }),
-    students: studentsResult.data || [],
-    student_assignments: (studentAssignmentsResult.data || []).map((row: any) => ({ ...row, student: studentsById.get(row.student_id) || null, route: routesById.get(row.route_id) || null, stop: stopsById.get(row.stop_id) || null })),
+    students: [],
+    student_assignments: assignments.map((row: any) => ({ ...row, student: row.student || null, route: routesById.get(row.route_id) || null, stop: stopsById.get(row.stop_id) || null })),
     active_trips: (tripsResult.data || []).map((trip: any) => {
       const driver = driverById.get(trip.driver_id);
       return {
@@ -641,5 +664,24 @@ async function adminOverview(db: any) {
         location: locationsByTrip.get(trip.id) || null,
       };
     }),
+  };
+}
+
+async function adminLive(db: any) {
+  const [tripsResult, locationsResult] = await Promise.all([
+    db.from("transport_trips")
+      .select("id,driver_id,vehicle_id,route_id,direction,status,service_date,started_at")
+      .eq("status", "ACTIVE").order("started_at", { ascending: false }),
+    db.from("transport_live_locations")
+      .select("trip_id,latitude,longitude,accuracy_m,captured_at,updated_at"),
+  ]);
+  if (tripsResult.error || locationsResult.error) {
+    console.error("transport live refresh failed:", tripsResult.error?.message || locationsResult.error?.message);
+    fail(503, "TRANSPORT_LIVE_UNAVAILABLE");
+  }
+  const locationsByTrip = new Map((locationsResult.data || []).map((row: any) => [row.trip_id, row]));
+  return {
+    active_trips: tripsResult.data || [],
+    locations: (tripsResult.data || []).map((trip: any) => locationsByTrip.get(trip.id)).filter(Boolean),
   };
 }
