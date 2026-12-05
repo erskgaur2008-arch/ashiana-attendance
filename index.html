@@ -6389,6 +6389,22 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
               if (window.__ashianaLoginBusy) return;
 
               if (event === 'SIGNED_OUT') {
+                // Driver authentication is intentionally independent of Supabase
+                // Auth. The driver login bridge signs out any previous Staff/Admin
+                // identity before handing off its own opaque driver token. Supabase
+                // can emit SIGNED_OUT asynchronously, after the Driver UI has
+                // already opened; do not let that delayed event erase a valid
+                // driver handoff. Explicit Driver logout clears this token first.
+                let hasValidDriverToken = false;
+                try {
+                  const driverToken = String(
+                    localStorage.getItem("aps_transport_driver_session_token_v1") ||
+                    sessionStorage.getItem("aps_transport_driver_session_token_v1") || ""
+                  );
+                  hasValidDriverToken = /^[a-f0-9]{64}$/i.test(driverToken);
+                } catch (_) {}
+                if (hasValidDriverToken && currentAuthUser?.type === "DRIVER") return;
+
                 currentAuthUser = null;
                 currentStaffId = null;
                 sessionStorage.removeItem(STORAGE_KEY_CURRENT_USER);
