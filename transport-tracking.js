@@ -18,6 +18,7 @@
   let driverContext = null;
   let driverWatcherId = null;
   let lastDriverLocationSentAt = 0;
+  let lastDriverLocationAttemptAt = 0;
   let driverLocationHandlerBound = false;
   let routePlaybackState = { trips: [], byTrip: new Map(), points: [], map: null, layers: [], marker: null, timer: null, index: 0, speed: 1, playing: false, leafletPromise: null };
 
@@ -638,8 +639,8 @@
     const trip = driverContext?.active_trip;
     if (!trip?.id || !location) return;
     const now = Date.now();
-    if (now - lastDriverLocationSentAt < 10000) return;
-    lastDriverLocationSentAt = now;
+    if (now - lastDriverLocationAttemptAt < 10000) return;
+    lastDriverLocationAttemptAt = now;
     try {
       await invoke("trip-location", {
         trip_id: trip.id,
@@ -650,6 +651,7 @@
         heading_deg: (() => { const raw = location.heading ?? location.coords?.heading; const v = raw == null ? NaN : Number(raw); return Number.isFinite(v) && v >= 0 && v < 360 ? v : null; })(),
         captured_at: new Date(Number(location.time || location.timestamp || now)).toISOString(),
       });
+      lastDriverLocationSentAt = now;
       const statusEl = $("staff-transport-location-status");
       if (statusEl) statusEl.textContent = "Location sent · " + formatWhen(new Date().toISOString());
     } catch (error) {
@@ -686,11 +688,10 @@
   async function preflightDriverLocation() {
     if (window.AshianaNative?.isAndroid?.()) {
       await window.AshianaNative.prepareTransportLocationTracking?.();
-      await window.AshianaNative.getCurrentPosition();
-      return;
+      return await window.AshianaNative.getCurrentPosition();
     }
     if (!navigator.geolocation) throw new Error("Location services are not available in this browser.");
-    await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+    return await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
   }
 
   window.startAshianaTransportTrip = async function (direction) {
@@ -698,11 +699,12 @@
     const button = $("staff-transport-start-actions");
     if (button) button.classList.add("opacity-60", "pointer-events-none");
     try {
-      await preflightDriverLocation();
+      const initialLocation = await preflightDriverLocation();
       const started = await invoke("trip-start", { direction });
       driverContext.active_trip = started.trip;
       renderDriverContext(driverContext);
       try {
+        await pushDriverLocation(initialLocation);
         await startDriverLocationWatcher();
         setDriverMessage("Trip started. Your live location is shared with families assigned to this route until you end the trip.");
       } catch (locationError) {
@@ -758,8 +760,11 @@
       if (String(authUser()?.driverRecord?.id || "") !== driverId) return;
       renderDriverContext(data);
       if (data.active_trip) {
-        try { await startDriverLocationWatcher(); }
-        catch (error) { setDriverMessage("An active trip was restored, but location tracking needs attention: " + (error?.message || error), true); }
+        try {
+          const initialLocation = await preflightDriverLocation();
+          await pushDriverLocation(initialLocation);
+          await startDriverLocationWatcher();
+        } catch (error) { setDriverMessage("An active trip was restored, but location tracking needs attention: " + (error?.message || error), true); }
       }
     } catch (error) {
       if (String(error?.message || "").includes("DRIVER_SESSION_EXPIRED")) {
