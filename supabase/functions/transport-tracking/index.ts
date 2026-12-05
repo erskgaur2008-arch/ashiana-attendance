@@ -730,7 +730,7 @@ async function signedDriverPhotoUrl(db: any, path: unknown) {\n  const safePath 
     if (driverResult.error) throw driverResult.error;
     vehicle = vehicleResult.data;
     trip = tripResult.data;
-    driverName = driverResult.data?.driver_name || "";\n    driverProfile = driverResult.data || null;\n    driverProfile = driverResult.data || null;
+    driverName = driverResult.data?.driver_name || "";\n    driverProfile = driverResult.data || null;
     if (trip) {
       const { data, error } = await db.from("transport_live_locations")
         .select("latitude,longitude,accuracy_m,captured_at,updated_at").eq("trip_id", trip.id).maybeSingle();
