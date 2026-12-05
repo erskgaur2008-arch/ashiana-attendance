@@ -554,6 +554,10 @@
 
   }
 
+  window.openAshianaDriverTripHistory = function () {
+    window.showToast?.("Trip history is not connected yet. This shortcut is ready for the history screen.", "info");
+  };
+
   window.setAshianaTransportStudentBoarding = async function (studentId, action) {
     const trip = driverContext?.active_trip;
     const student = (driverContext?.students || []).find((row) => String(row.id) === String(studentId));
