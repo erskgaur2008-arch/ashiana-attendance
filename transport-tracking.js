@@ -550,6 +550,7 @@
         return '<article class="driver-student-card"><div class="driver-student-photo">' + photo + '</div><strong>' + esc(student.student_name || "Student") + '</strong><small>' + esc(classLabel || student.enroll_no || "") + '</small><div class="driver-student-progress ' + progressClass + '">' + progress + '</div>' + action + '</article>';
       }).join("") : '<div class="col-span-3 rounded-2xl border border-dashed border-emerald-200 bg-white/80 p-5 text-center text-sm text-slate-500">No students are currently assigned to this route.</div>') : '<div class="col-span-3 rounded-2xl border border-dashed border-amber-200 bg-white p-5 text-center text-sm text-slate-500">Your route assignment is pending. Assigned students will appear here.</div>';
     }
+    if (window.lucide) window.lucide.createIcons();
 
   }
 
