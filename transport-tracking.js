@@ -541,10 +541,10 @@
           ? '<small class="block mt-1 text-slate-500">Start trip first</small>'
           : deboarded ? ""
           : boarded
-            ? '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\\'' + esc(student.id) + '\\',\\'deboard\\')" class="bg-rose-700">De-board</button>'
-            : '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(\\'' + esc(student.id) + '\\',\\'board\\')" class="bg-emerald-700">Mark boarded</button>';
+            ? '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(&quot;' + esc(student.id) + '&quot;,&quot;deboard&quot;)" class="bg-rose-700">De-board</button>'
+            : '<button type="button" data-driver-student-id="' + esc(student.id) + '" onclick="setAshianaTransportStudentBoarding(&quot;' + esc(student.id) + '&quot;,&quot;board&quot;)" class="bg-emerald-700">Mark boarded</button>';
         const photo = student.photo_url
-          ? '<img src="' + esc(student.photo_url) + '" alt="' + esc(student.student_name || "Student") + '" loading="lazy" onerror="this.style.display=\\'none\\'">'
+          ? '<img src="' + esc(student.photo_url) + '" alt="' + esc(student.student_name || "Student") + '" loading="lazy" onerror="this.remove()">'
           : '<span class="flex h-full w-full items-center justify-center text-2xl font-black text-emerald-700">' + esc(String(student.student_name || "S").trim().charAt(0).toUpperCase()) + '</span>';
         const classLabel = [student.class_name, student.section].filter(Boolean).join("-");
         return '<article class="driver-student-card"><div class="driver-student-photo">' + photo + '</div><strong>' + esc(student.student_name || "Student") + '</strong><small>' + esc(classLabel || student.enroll_no || "") + '</small><div class="driver-student-progress ' + progressClass + '">' + progress + '</div>' + action + '</article>';
