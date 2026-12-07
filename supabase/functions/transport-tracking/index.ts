@@ -481,6 +481,19 @@ Deno.serve(async (req: Request) => {
       const studentId = requiredId(body?.student_id, "student id");
       const routeId = requiredId(body?.route_id, "route id");
       const stopId = requiredId(body?.stop_id, "stop id");
+      const pickupAddress = clean(body?.pickup_address, 300);
+      const dropAddress = clean(body?.drop_address, 300);
+      const coordinate = (value: unknown, min: number, max: number) => {
+        if (value === null || value === undefined || value === "") return null;
+        const number = Number(value);
+        if (!Number.isFinite(number) || number < min || number > max) fail(400, "INVALID_STUDENT_STOP_COORDINATES");
+        return number;
+      };
+      const pickupLatitude = coordinate(body?.pickup_latitude, -90, 90);
+      const pickupLongitude = coordinate(body?.pickup_longitude, -180, 180);
+      const dropLatitude = coordinate(body?.drop_latitude, -90, 90);
+      const dropLongitude = coordinate(body?.drop_longitude, -180, 180);
+      if ((pickupLatitude === null) !== (pickupLongitude === null) || (dropLatitude === null) !== (dropLongitude === null)) fail(400, "BOTH_COORDINATES_REQUIRED");
       const [student, route, stop] = await Promise.all([
         db.from("student_roster").select("id,status").eq("id", studentId).eq("school_code", "ashiana").maybeSingle(),
         db.from("transport_routes").select("id,active").eq("id", routeId).maybeSingle(),
@@ -491,7 +504,12 @@ Deno.serve(async (req: Request) => {
       if (stop.error) throw stop.error;
       if (!student.data || student.data.status !== "ACTIVE") fail(404, "ACTIVE_STUDENT_NOT_FOUND");
       if (!route.data?.active || !stop.data?.active) fail(404, "ACTIVE_ROUTE_STOP_NOT_FOUND");
-      const { error } = await db.from("student_transport_assignments").upsert({ student_id: studentId, route_id: routeId, stop_id: stopId, active: true, updated_at: new Date().toISOString() }, { onConflict: "student_id" });
+      const { error } = await db.from("student_transport_assignments").upsert({
+        student_id: studentId, route_id: routeId, stop_id: stopId, active: true,
+        pickup_address: pickupAddress || null, pickup_latitude: pickupLatitude, pickup_longitude: pickupLongitude,
+        drop_address: dropAddress || null, drop_latitude: dropLatitude, drop_longitude: dropLongitude,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "student_id" });
       if (error) { console.error("transport student assignment failed:", error.message); fail(500, "STUDENT_ASSIGNMENT_FAILED"); }
       return json({ success: true });
     }
@@ -780,7 +798,8 @@ async function signedDriverPhotoUrl(db: any, path: unknown) {
 
 async function familyStatus(db: any, studentId: string) {
   const { data: assignment, error: assignmentError } = await db.from("student_transport_assignments")
-    .select("student_id,route_id,stop_id,active").eq("student_id", studentId).eq("active", true).maybeSingle();
+    .select("student_id,route_id,stop_id,active,pickup_address,pickup_latitude,pickup_longitude,drop_address,drop_latitude,drop_longitude")
+    .eq("student_id", studentId).eq("active", true).maybeSingle();
   if (assignmentError) throw assignmentError;
   if (!assignment) return { assigned: false, active_trip: null, location: null };
 
@@ -824,11 +843,59 @@ async function familyStatus(db: any, studentId: string) {
   }
   const staleAfterMs = 90_000;
   const live = Boolean(location?.captured_at && Date.now() - Date.parse(location.captured_at) <= staleAfterMs);
+  const target = trip?.direction === "DROP"
+    ? { address: assignment.drop_address, latitude: assignment.drop_latitude, longitude: assignment.drop_longitude }
+    : { address: assignment.pickup_address, latitude: assignment.pickup_latitude, longitude: assignment.pickup_longitude };
+  let eta: any = null;
+  if (trip && live && Number.isFinite(Number(target.latitude)) && Number.isFinite(Number(target.longitude))) {
+    try {
+      const routeUrl = "https://router.project-osrm.org/route/v1/driving/" +
+        Number(location.longitude) + "," + Number(location.latitude) + ";" +
+        Number(target.longitude) + "," + Number(target.latitude) + "?overview=false&steps=false";
+      const response = await fetch(routeUrl, { signal: AbortSignal.timeout(4500) });
+      if (response.ok) {
+        const routeData = await response.json();
+        const best = routeData?.routes?.[0];
+        if (best && Number.isFinite(best.duration) && Number.isFinite(best.distance)) {
+          eta = { seconds: Math.max(0, Math.round(best.duration)), distance_m: Math.max(0, Math.round(best.distance)), calculated_at: new Date().toISOString(), source: "road_route" };
+        }
+      }
+    } catch (error) {
+      console.warn("student transport road ETA unavailable:", error instanceof Error ? error.message : "routing unavailable");
+    }
+  }
+  let latestTrip = trip;
+  if (!latestTrip) {
+    const indiaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const { data: previousTrip, error: previousTripError } = await db.from("transport_trips")
+      .select("id,direction,status,started_at,ended_at,service_date,vehicle_id")
+      .eq("route_id", assignment.route_id).eq("service_date", indiaDate)
+      .in("status", ["COMPLETED", "CANCELLED"]).order("started_at", { ascending: false }).limit(1).maybeSingle();
+    if (previousTripError) throw previousTripError;
+    latestTrip = previousTrip;
+  }
+  let studentEvent: any = null;
+  if (latestTrip) {
+    const { data: eventRow, error: eventError } = await db.from("transport_trip_student_boarding")
+      .select("boarded_at,deboarded_at").eq("trip_id", latestTrip.id).eq("student_id", studentId).maybeSingle();
+    if (eventError) throw eventError;
+    studentEvent = eventRow ? {
+      boarded_at: eventRow.boarded_at,
+      deboarded_at: eventRow.deboarded_at,
+      actual_pickup_at: latestTrip.direction === "PICKUP" ? eventRow.boarded_at : null,
+      actual_drop_at: latestTrip.direction === "DROP" ? eventRow.deboarded_at : null,
+      trip_direction: latestTrip.direction,
+    } : null;
+  }
   return {
     assigned: true,
     route: routeResult.data,
     stop: stopResult.data,
     stops: stopsResult.data || [],
+    pickup: { address: assignment.pickup_address || "", latitude: assignment.pickup_latitude, longitude: assignment.pickup_longitude },
+    drop: { address: assignment.drop_address || "", latitude: assignment.drop_latitude, longitude: assignment.drop_longitude },
+    eta,
+    student_event: studentEvent,
     vehicle,
     driver_name: driverName,
     driver: driverProfile ? { name: driverProfile.driver_name || "Driver", phone: driverProfile.phone || "", photo_url: await signedDriverPhotoUrl(db, driverProfile.photo_path) } : null,
