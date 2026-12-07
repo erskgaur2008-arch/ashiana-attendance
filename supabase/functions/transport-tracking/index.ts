@@ -864,29 +864,29 @@ async function familyStatus(db: any, studentId: string) {
       console.warn("student transport road ETA unavailable:", error instanceof Error ? error.message : "routing unavailable");
     }
   }
-  let latestTrip = trip;
-  if (!latestTrip) {
-    const indiaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const { data: previousTrip, error: previousTripError } = await db.from("transport_trips")
-      .select("id,direction,status,started_at,ended_at,service_date,vehicle_id")
-      .eq("route_id", assignment.route_id).eq("service_date", indiaDate)
-      .in("status", ["COMPLETED", "CANCELLED"]).order("started_at", { ascending: false }).limit(1).maybeSingle();
-    if (previousTripError) throw previousTripError;
-    latestTrip = previousTrip;
-  }
-  let studentEvent: any = null;
-  if (latestTrip) {
-    const { data: eventRow, error: eventError } = await db.from("transport_trip_student_boarding")
-      .select("boarded_at,deboarded_at").eq("trip_id", latestTrip.id).eq("student_id", studentId).maybeSingle();
-    if (eventError) throw eventError;
-    studentEvent = eventRow ? {
-      boarded_at: eventRow.boarded_at,
-      deboarded_at: eventRow.deboarded_at,
-      actual_pickup_at: latestTrip.direction === "PICKUP" ? eventRow.boarded_at : null,
-      actual_drop_at: latestTrip.direction === "DROP" ? eventRow.deboarded_at : null,
-      trip_direction: latestTrip.direction,
-    } : null;
-  }
+  const indiaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const { data: todayTrips, error: todayTripsError } = await db.from("transport_trips")
+    .select("id,direction,status,started_at,ended_at,service_date")
+    .eq("route_id", assignment.route_id).eq("service_date", indiaDate)
+    .in("direction", ["PICKUP", "DROP"]).order("started_at", { ascending: false }).limit(12);
+  if (todayTripsError) throw todayTripsError;
+  const todayTripRows = todayTrips || [];
+  const { data: eventRows, error: eventRowsError } = todayTripRows.length
+    ? await db.from("transport_trip_student_boarding").select("trip_id,boarded_at,deboarded_at")
+        .eq("student_id", studentId).in("trip_id", todayTripRows.map((row: any) => row.id))
+    : { data: [], error: null };
+  if (eventRowsError) throw eventRowsError;
+  const eventByTrip = new Map((eventRows || []).map((row: any) => [row.trip_id, row]));
+  const pickupTrip = todayTripRows.find((row: any) => row.direction === "PICKUP" && eventByTrip.has(row.id));
+  const dropTrip = todayTripRows.find((row: any) => row.direction === "DROP" && eventByTrip.has(row.id));
+  const pickupEvent = pickupTrip ? eventByTrip.get(pickupTrip.id) : null;
+  const dropEvent = dropTrip ? eventByTrip.get(dropTrip.id) : null;
+  const studentEvent = {
+    actual_pickup_at: pickupEvent?.boarded_at || null,
+    actual_drop_at: dropEvent?.deboarded_at || null,
+    pickup_trip_status: pickupTrip?.status || null,
+    drop_trip_status: dropTrip?.status || null,
+  };
   return {
     assigned: true,
     route: routeResult.data,
