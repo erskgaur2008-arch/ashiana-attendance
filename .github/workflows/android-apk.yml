@@ -1,4 +1,5 @@
 name: Build Ashiana Attendance APKs
+# Rebuild APKs from the latest main commit including student pickup/drop addresses and live ETA
 
 on:
   workflow_dispatch:
