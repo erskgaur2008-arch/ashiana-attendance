@@ -158,7 +158,7 @@ jobs:
           EOF
           cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
       - name: Configure Firebase Cloud Messaging when credentials are supplied
-        if: ${{ matrix.role != 'driver' }}
+        if: ${{ matrix.role != 'driver' && matrix.role != 'transport' }}
         shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
