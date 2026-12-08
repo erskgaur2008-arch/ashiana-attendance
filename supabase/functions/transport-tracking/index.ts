@@ -481,19 +481,6 @@ Deno.serve(async (req: Request) => {
       const studentId = requiredId(body?.student_id, "student id");
       const routeId = requiredId(body?.route_id, "route id");
       const stopId = requiredId(body?.stop_id, "stop id");
-      const pickupAddress = clean(body?.pickup_address, 300);
-      const dropAddress = clean(body?.drop_address, 300);
-      const coordinate = (value: unknown, min: number, max: number) => {
-        if (value === null || value === undefined || value === "") return null;
-        const number = Number(value);
-        if (!Number.isFinite(number) || number < min || number > max) fail(400, "INVALID_STUDENT_STOP_COORDINATES");
-        return number;
-      };
-      const pickupLatitude = coordinate(body?.pickup_latitude, -90, 90);
-      const pickupLongitude = coordinate(body?.pickup_longitude, -180, 180);
-      const dropLatitude = coordinate(body?.drop_latitude, -90, 90);
-      const dropLongitude = coordinate(body?.drop_longitude, -180, 180);
-      if ((pickupLatitude === null) !== (pickupLongitude === null) || (dropLatitude === null) !== (dropLongitude === null)) fail(400, "BOTH_COORDINATES_REQUIRED");
       const [student, route, stop] = await Promise.all([
         db.from("student_roster").select("id,status").eq("id", studentId).eq("school_code", "ashiana").maybeSingle(),
         db.from("transport_routes").select("id,active").eq("id", routeId).maybeSingle(),
@@ -504,14 +491,47 @@ Deno.serve(async (req: Request) => {
       if (stop.error) throw stop.error;
       if (!student.data || student.data.status !== "ACTIVE") fail(404, "ACTIVE_STUDENT_NOT_FOUND");
       if (!route.data?.active || !stop.data?.active) fail(404, "ACTIVE_ROUTE_STOP_NOT_FOUND");
-      const { error } = await db.from("student_transport_assignments").upsert({
-        student_id: studentId, route_id: routeId, stop_id: stopId, active: true,
-        pickup_address: pickupAddress || null, pickup_latitude: pickupLatitude, pickup_longitude: pickupLongitude,
-        drop_address: dropAddress || null, drop_latitude: dropLatitude, drop_longitude: dropLongitude,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "student_id" });
+
+      const pickupPoint = optionalStopCoordinates(body?.pickup_latitude, body?.pickup_longitude, "PICKUP");
+      const dropPoint = optionalStopCoordinates(body?.drop_latitude, body?.drop_longitude, "DROP");
+      const pickupManual = clean(body?.pickup_address, 500).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+      const dropManual = clean(body?.drop_address, 500).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+      const { data: previous, error: previousError } = await db.from("student_transport_assignments")
+        .select("route_id,stop_id,pickup_address,pickup_latitude,pickup_longitude,drop_address,drop_latitude,drop_longitude")
+        .eq("student_id", studentId).maybeSingle();
+      if (previousError) throw previousError;
+      const sameStop = previous?.route_id === routeId && previous?.stop_id === stopId;
+      const assignment: Record<string, unknown> = {
+        student_id: studentId, route_id: routeId, stop_id: stopId, active: true, updated_at: new Date().toISOString(),
+        pickup_address: pickupManual || (pickupPoint ? null : sameStop ? previous?.pickup_address || null : null),
+        pickup_latitude: pickupPoint?.latitude ?? (sameStop && !pickupManual ? previous?.pickup_latitude ?? null : null),
+        pickup_longitude: pickupPoint?.longitude ?? (sameStop && !pickupManual ? previous?.pickup_longitude ?? null : null),
+        drop_address: dropManual || (dropPoint ? null : sameStop ? previous?.drop_address || null : null),
+        drop_latitude: dropPoint?.latitude ?? (sameStop && !dropManual ? previous?.drop_latitude ?? null : null),
+        drop_longitude: dropPoint?.longitude ?? (sameStop && !dropManual ? previous?.drop_longitude ?? null : null),
+      };
+      const { error } = await db.from("student_transport_assignments").upsert(assignment, { onConflict: "student_id" });
       if (error) { console.error("transport student assignment failed:", error.message); fail(500, "STUDENT_ASSIGNMENT_FAILED"); }
-      return json({ success: true });
+
+      // Reverse geocode only coordinates explicitly submitted with an active student assignment.
+      const apiKey = clean(Deno.env.get("GEOAPIFY_API_KEY"), 256);
+      const [pickupResolvedAddress, dropResolvedAddress] = await Promise.all([
+        pickupPoint && !pickupManual && apiKey ? reverseGeocodeAssignedStudentStop(pickupPoint.latitude, pickupPoint.longitude, apiKey) : Promise.resolve(""),
+        dropPoint && !dropManual && apiKey ? reverseGeocodeAssignedStudentStop(dropPoint.latitude, dropPoint.longitude, apiKey) : Promise.resolve(""),
+      ]);
+      const addressUpdates: Record<string, string> = {};
+      if (pickupResolvedAddress) addressUpdates.pickup_address = pickupResolvedAddress;
+      if (dropResolvedAddress) addressUpdates.drop_address = dropResolvedAddress;
+      let pickupAddressResolved = Boolean(pickupManual), dropAddressResolved = Boolean(dropManual);
+      if (Object.keys(addressUpdates).length) {
+        const { error: addressError } = await db.from("student_transport_assignments").update(addressUpdates).eq("student_id", studentId);
+        if (addressError) console.warn("student stop address save failed:", addressError.message);
+        else {
+          pickupAddressResolved = pickupAddressResolved || Boolean(pickupResolvedAddress);
+          dropAddressResolved = dropAddressResolved || Boolean(dropResolvedAddress);
+        }
+      }
+      return json({ success: true, address_lookup_enabled: Boolean(apiKey), pickup_address_resolved: pickupAddressResolved, drop_address_resolved: dropAddressResolved });
     }
 
     if (action === "student-unassign") {
@@ -644,6 +664,34 @@ Deno.serve(async (req: Request) => {
   }
 });
 
+function optionalStopCoordinates(latitudeValue: unknown, longitudeValue: unknown, label: "PICKUP" | "DROP") {
+  const latitudeText = String(latitudeValue ?? "").trim();
+  const longitudeText = String(longitudeValue ?? "").trim();
+  if (!latitudeText && !longitudeText) return null;
+  const latitude = Number(latitudeText), longitude = Number(longitudeText);
+  if (!latitudeText || !longitudeText || !Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    fail(400, `INVALID_${label}_COORDINATES`);
+  }
+  return { latitude, longitude };
+}
+
+async function reverseGeocodeAssignedStudentStop(latitude: number, longitude: number, apiKey: string) {
+  try {
+    const params = new URLSearchParams({ lat: String(latitude), lon: String(longitude), format: "json", lang: "en", limit: "1", apiKey });
+    const response = await fetch("https://api.geoapify.com/v1/geocode/reverse?" + params.toString(), {
+      headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4500),
+    });
+    if (!response.ok) { console.warn("student stop address lookup returned HTTP", response.status); return ""; }
+    const payload = await response.json();
+    const properties = payload?.features?.[0]?.properties;
+    return clean(properties?.formatted || [properties?.address_line1, properties?.address_line2].filter(Boolean).join(", "), 500)
+      .replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  } catch (error) {
+    console.warn("student stop address lookup unavailable:", error instanceof Error ? error.name : "unknown error");
+    return "";
+  }
+}
+
 async function findDriverBySessionToken(db: any, value: unknown) {
   const token = clean(value, 256);
   if (!/^[a-f0-9]{64}$/i.test(token)) return null;
@@ -682,7 +730,7 @@ async function driverContext(db: any, driver: any) {
       db.from("transport_routes").select("id,route_name,notes,active").eq("id", assignment.route_id).maybeSingle(),
       db.from("transport_route_stops").select("id,route_id,stop_order,stop_name,pickup_time,drop_time,active")
         .eq("route_id", assignment.route_id).eq("active", true).order("stop_order"),
-      db.from("student_transport_assignments").select("student_id,stop_id")
+      db.from("student_transport_assignments").select("student_id,stop_id,pickup_address,pickup_latitude,pickup_longitude,drop_address,drop_latitude,drop_longitude")
         .eq("route_id", assignment.route_id).eq("active", true),
     ]);
     if (vehicleResult.error) throw vehicleResult.error;
@@ -713,7 +761,7 @@ async function driverContext(db: any, driver: any) {
           if (photoError) console.warn("Driver student photo URL unavailable:", photoError.message);
           else photoUrl = photoData?.signedUrl || "";
         }
-        return { id: student.id, enroll_no: student.enroll_no, student_name: student.student_name, class_name: student.class_name, section: student.section, photo_url: photoUrl, stop: stopById.get(studentAssignment?.stop_id) || null, boarding: boardingByStudent.get(student.id) || null };
+        return { id: student.id, enroll_no: student.enroll_no, student_name: student.student_name, class_name: student.class_name, section: student.section, photo_url: photoUrl, stop: stopById.get(studentAssignment?.stop_id) || null, pickup_address: studentAssignment?.pickup_address || "", pickup_latitude: studentAssignment?.pickup_latitude ?? null, pickup_longitude: studentAssignment?.pickup_longitude ?? null, drop_address: studentAssignment?.drop_address || "", drop_latitude: studentAssignment?.drop_latitude ?? null, drop_longitude: studentAssignment?.drop_longitude ?? null, boarding: boardingByStudent.get(student.id) || null };
       }));
       students.sort((a: any, b: any) => String(a.stop?.stop_order || 9999).localeCompare(String(b.stop?.stop_order || 9999), undefined, { numeric: true }) || String(a.student_name).localeCompare(String(b.student_name)));
     }
@@ -889,6 +937,7 @@ async function familyStatus(db: any, studentId: string) {
   };
   return {
     assigned: true,
+    assignment,
     route: routeResult.data,
     stop: stopResult.data,
     stops: stopsResult.data || [],
