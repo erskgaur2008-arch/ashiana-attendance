@@ -2259,6 +2259,8 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
             if (!requested && window.location.hash) {
               requested = String(window.location.hash.replace(/^#/, "")).trim().toLowerCase();
             }
+            var transportOnlyApp = document.documentElement?.getAttribute("data-ashiana-transport-app") === "true";
+            if (transportOnlyApp && requested && ["driver", "transport-manager", "transport_manager", "transport"].indexOf(requested) < 0) return "driver";
             if (requested === "staff" || requested === "teacher" || requested === "teacher-staff") return "teacher";
             if (requested === "admin" || requested === "administrator") return "admin";
             if (requested === "driver") return "driver";

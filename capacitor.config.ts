@@ -5,6 +5,7 @@ const variants: Record<string, { appId: string; appName: string }> = {
   admin: { appId: "com.ashianapublicschool.attendance.admin", appName: "Ashiana Admin" },
   staff: { appId: "com.ashianapublicschool.attendance.staff", appName: "Ashiana Staff" },
   driver: { appId: "com.ashianapublicschool.attendance.driver", appName: "Ashiana Driver" },
+  transport: { appId: "com.ashianapublicschool.attendance.transport", appName: "Ashiana Transport" },
   student: { appId: "com.ashianapublicschool.attendance.student", appName: "Ashiana Student" },
   all: { appId: "com.ashianapublicschool.attendance", appName: "Ashiana Attendance" }
 };
