@@ -1014,7 +1014,11 @@
     const v=$("transport-history-vehicle"),selected=v.value;v.innerHTML='<option value="">All vehicles</option>'+(adminData.vehicles||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.registration_number)+(x.active?"":" · Inactive")+'</option>').join("");if([...v.options].some(o=>o.value===selected))v.value=selected;
   }
   async function loadRoutePlayback(){
-    if(authUser()?.type!=="ADMIN")return;
+    if(!isTransportAdmin()){
+      const statusEl=$("transport-history-status");
+      if(statusEl)statusEl.textContent="Transport Manager or Administrator access is required to view route history.";
+      return;
+    }
     const date=$("transport-history-date")?.value||indiaDateString(),vehicle=$("transport-history-vehicle")?.value||"",statusEl=$("transport-history-status"),list=$("transport-history-trip-list"),button=$("transport-history-search");
     stopRoutePlayback();$("transport-history-player")?.classList.add("hidden");
     if(date<indiaDateString(new Date(Date.now()-6*86400000))||date>indiaDateString()){statusEl.textContent="Select a date within the last seven days.";return;}
@@ -1026,7 +1030,7 @@
       statusEl.textContent=routePlaybackState.trips.length+" trip(s) · "+(r.points||[]).length+" recorded GPS point(s).";
       list.innerHTML=routePlaybackState.trips.map(t=>{const n=(routePlaybackState.byTrip.get(String(t.id))||[]).length;return '<article class="flex flex-col justify-between gap-3 rounded-xl border bg-white p-3 sm:flex-row sm:items-center"><div class="min-w-0"><b class="block text-xs text-slate-900">'+esc(t.route_name)+' · '+(t.direction==="PICKUP"?"Pickup":"Drop")+'</b><span class="mt-1 block text-[10px] text-slate-500">'+esc(t.vehicle_number)+' · '+esc(t.driver?.driver_name||"Driver")+'</span><span class="mt-1 block text-[10px] text-slate-500">'+esc(driverHistoryDate(t.started_at))+' · '+esc(t.status)+' · '+n+' GPS points</span></div>'+(n?'<button type="button" data-route-play-trip="'+esc(t.id)+'" class="shrink-0 rounded-lg bg-emerald-800 px-3 py-2 text-[10px] font-extrabold text-white">Replay route</button>':'<span class="rounded-lg bg-amber-50 px-3 py-2 text-[10px] font-bold text-amber-800">No GPS history</span>')+'</article>';}).join("");
       list.querySelectorAll("[data-route-play-trip]").forEach(b=>b.addEventListener("click",()=>selectRoutePlaybackTrip(b.dataset.routePlayTrip)));
-    }catch(e){statusEl.textContent="GPS history could not be loaded: "+(e?.message||"Service unavailable.");list.innerHTML='<p class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">Unable to load route history. Verify administrator access and the transport service.</p>';}
+    }catch(e){statusEl.textContent="GPS history could not be loaded: "+(e?.message||"Service unavailable.");list.innerHTML='<p class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">Unable to load route history. Verify Transport Manager access and the transport service.</p>';}
     finally{button.disabled=false;}
   }
   function ensureLeaflet(){
