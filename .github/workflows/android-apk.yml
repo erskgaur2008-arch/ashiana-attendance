@@ -53,6 +53,7 @@ jobs:
           mkdir -p mobile/www/assets/vendor
           cp index.html mobile/www/
           cp dark-mode.css mobile/www/
+          cp rectangular-buttons.css mobile/www/
           cp dark-mode.js mobile/www/
           cp role-permissions.js mobile/www/
           cp portal-passkey-lock.js mobile/www/

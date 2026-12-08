@@ -1,0 +1,38 @@
+/* Consistent rectangular button treatment across every Ashiana Attendance role.
+   Keep controls clearly tappable while removing pill/circular button styling. */
+:root {
+  --ashiana-button-radius: 6px;
+}
+body :where(
+  button,
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  [role="button"],
+  a.btn,
+  a.button,
+  a[class*="button"]
+) {
+  border-radius: var(--ashiana-button-radius) !important;
+}
+body :where(a[class*="rounded-"][class*="bg-"]) {
+  border-radius: var(--ashiana-button-radius) !important;
+}
+/* Keep button corners rectangular in hover, focus, active and disabled states too. */
+body :where(
+  button:hover,
+  button:focus,
+  button:focus-visible,
+  button:active,
+  button:disabled,
+  input[type="button"]:hover,
+  input[type="submit"]:hover,
+  input[type="reset"]:hover,
+  [role="button"]:hover,
+  [role="button"]:focus-visible,
+  a.btn:hover,
+  a.button:hover,
+  a[class*="button"]:hover
+) {
+  border-radius: var(--ashiana-button-radius) !important;
+}
