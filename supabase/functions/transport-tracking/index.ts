@@ -36,6 +36,10 @@ function newDriverSessionToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+function newTransportManagerSessionToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -62,6 +66,84 @@ Deno.serve(async (req: Request) => {
       }
       if (!studentId) fail(401, "STUDENT_SESSION_EXPIRED");
       return json({ success: true, ...(await familyStatus(db, String(studentId))) });
+    }
+
+    if (action === "transport-manager-login") {
+      const managerCode = String(body?.manager_code ?? "").trim().toUpperCase();
+      const pin = String(body?.pin ?? "").trim();
+      if (managerCode.length > 30 || !/^TMA-[0-9]{5,}$/.test(managerCode) || !/^\d{6}$/.test(pin)) fail(401, "INVALID_TRANSPORT_MANAGER_CREDENTIALS");
+
+      const forwardedIp = clean(req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0], 80);
+      if (forwardedIp) {
+        const { data: ipLimit, error: ipLimitError } = await db.rpc("consume_student_login_attempt", {
+          p_login_key: "ip:" + forwardedIp,
+          p_max_attempts: 40,
+          p_window_seconds: 600,
+        });
+        if (ipLimitError) {
+          console.error("transport manager IP rate-limit check failed:", ipLimitError.message);
+          fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+        }
+        if (!ipLimit?.allowed) fail(429, "RATE_LIMIT");
+      }
+
+      const { data: limit, error: limitError } = await db.rpc("consume_student_login_attempt", {
+        p_login_key: "transport-manager:" + managerCode,
+        p_max_attempts: 5,
+        p_window_seconds: 1800,
+      });
+      if (limitError) {
+        console.error("transport manager login rate-limit check failed:", limitError.message);
+        fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+      }
+      if (!limit?.allowed) fail(429, "RATE_LIMIT");
+
+      const { data: matches, error: verifyError } = await db.rpc("verify_transport_manager_login", {
+        p_manager_code: managerCode,
+        p_pin: pin,
+      });
+      if (verifyError) {
+        console.error("transport manager credential check failed:", verifyError.message);
+        fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+      }
+      const matched = Array.isArray(matches) ? matches[0] : matches;
+      if (!matched?.manager_id) fail(401, "INVALID_TRANSPORT_MANAGER_CREDENTIALS");
+      await db.rpc("clear_student_login_attempt", { p_login_key: "transport-manager:" + managerCode });
+
+      const token = newTransportManagerSessionToken();
+      const tokenHash = await sha256Hex(token);
+      const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const { error: sessionError } = await db.from("transport_manager_sessions").insert({
+        token_hash: tokenHash,
+        manager_id: matched.manager_id,
+        expires_at: expiresAt,
+      });
+      if (sessionError) {
+        console.error("transport manager session creation failed:", sessionError.message);
+        fail(500, "TRANSPORT_MANAGER_SESSION_CREATE_FAILED");
+      }
+      return json({
+        success: true,
+        transport_manager_session_token: token,
+        expires_at: expiresAt,
+        manager: { id: matched.manager_id, manager_code: matched.manager_code, manager_name: matched.manager_name },
+      });
+    }
+
+    if (action === "transport-manager-session") {
+      const manager = await findTransportManagerBySessionToken(db, body?.transport_manager_session_token);
+      if (!manager) fail(401, "TRANSPORT_MANAGER_SESSION_EXPIRED");
+      return json({ success: true, manager: { id: manager.id, manager_code: manager.manager_code, manager_name: manager.manager_name } });
+    }
+
+    if (action === "transport-manager-logout") {
+      const token = clean(body?.transport_manager_session_token, 256);
+      if (!/^[a-f0-9]{64}$/i.test(token)) return json({ success: true });
+      const tokenHash = await sha256Hex(token);
+      const { error } = await db.from("transport_manager_sessions").update({ revoked_at: new Date().toISOString() })
+        .eq("token_hash", tokenHash).is("revoked_at", null);
+      if (error) throw error;
+      return json({ success: true });
     }
 
     if (action === "driver-login") {
@@ -182,14 +264,22 @@ Deno.serve(async (req: Request) => {
     const accessToken = bearer.startsWith("Bearer ") ? bearer.slice(7).trim() : "";
     const driverActions = new Set(["driver-context", "driver-profile-upload-url", "driver-profile-save", "driver-trip-history", "trip-start", "trip-location", "trip-end", "student-board", "student-deboard"]);
     const driver = driverActions.has(action) ? await findDriverBySessionToken(db, body?.driver_session_token) : null;
-    if (!accessToken && !driverActions.has(action)) fail(401, "AUTHENTICATION_REQUIRED");
+    const transportManagerActions = new Set(["admin-overview", "admin-live", "admin-route-history", "vehicle-save", "route-save", "stop-save", "driver-save", "driver-assign", "driver-status", "student-search", "student-assign", "student-unassign"]);
+    const transportManager = transportManagerActions.has(action)
+      ? await findTransportManagerBySessionToken(db, body?.transport_manager_session_token)
+      : null;
+    if (transportManagerActions.has(action) && !transportManager && !accessToken) fail(401, "TRANSPORT_MANAGER_SESSION_EXPIRED");
+    if (!accessToken && !driverActions.has(action) && !transportManager) fail(401, "AUTHENTICATION_REQUIRED");
     if (driverActions.has(action) && !driver) fail(401, "DRIVER_SESSION_EXPIRED");
-    const { data: authData, error: authError } = !driverActions.has(action) && accessToken
+    const { data: authData, error: authError } = !driverActions.has(action) && !transportManager && accessToken
       ? await db.auth.getUser(accessToken)
       : { data: null, error: null };
     const user = authData?.user;
     const email = clean(user?.email, 200).toLowerCase();
-    if (!driverActions.has(action) && (authError || !user?.id || !email)) fail(401, "AUTHENTICATION_REQUIRED");
+    if (!driverActions.has(action) && !transportManager && accessToken && (authError || !user?.id || !email)) {
+      if (transportManagerActions.has(action)) fail(401, "TRANSPORT_MANAGER_SESSION_EXPIRED");
+      fail(401, "AUTHENTICATION_REQUIRED");
+    }
 
     const adminLookup = email
       ? await db.from("admin_users").select("email").ilike("email", escapeLike(email)).eq("active", true).maybeSingle()
@@ -203,19 +293,75 @@ Deno.serve(async (req: Request) => {
     const isAdmin = Boolean(adminRow);
 
     const needAdmin = () => { if (!isAdmin) fail(403, "ADMINISTRATOR_ACCESS_REQUIRED"); };
+    const needTransportAdmin = () => { if (!isAdmin && !transportManager) fail(403, "TRANSPORT_MANAGER_ACCESS_REQUIRED"); };
     const needDriver = () => { if (!driver) fail(403, "ACTIVE_TRANSPORT_DRIVER_REQUIRED"); return driver; };
 
-    if (action === "admin-overview") {
+    if (action === "transport-manager-list") {
       needAdmin();
+      const { data, error } = await db.from("transport_manager_accounts")
+        .select("id,manager_code,manager_name,active,created_at,pin_hash").order("created_at", { ascending: false });
+      if (error) throw error;
+      return json({ success: true, managers: (data || []).map(({ pin_hash, ...manager }: any) => ({ ...manager, has_pin: Boolean(pin_hash) })) });
+    }
+
+    if (action === "transport-manager-save") {
+      needAdmin();
+      const id = body?.id ? requiredId(body.id, "transport manager id") : null;
+      const managerName = clean(body?.manager_name, 120);
+      const pin = String(body?.pin ?? "").trim();
+      if (managerName.length < 2) fail(400, "TRANSPORT_MANAGER_NAME_REQUIRED");
+      if (pin && !/^\d{6}$/.test(pin)) fail(400, "TRANSPORT_MANAGER_PIN_MUST_BE_6_DIGITS");
+      if (!id && !/^\d{6}$/.test(pin)) fail(400, "TRANSPORT_MANAGER_PIN_REQUIRED");
+
+      const result = id
+        ? await db.from("transport_manager_accounts").update({ manager_name: managerName, updated_at: new Date().toISOString() })
+          .eq("id", id).select("id,manager_code,manager_name,active").maybeSingle()
+        : await db.from("transport_manager_accounts").insert({ manager_name: managerName, active: true })
+          .select("id,manager_code,manager_name,active").single();
+      if (result.error) throw result.error;
+      if (!result.data?.id) fail(404, "TRANSPORT_MANAGER_NOT_FOUND");
+
+      if (pin) {
+        const { data: pinSaved, error: pinError } = await db.rpc("set_transport_manager_pin", { p_manager_id: result.data.id, p_pin: pin });
+        if (pinError) {
+          console.error("transport manager PIN update failed:", pinError.message);
+          fail(500, "TRANSPORT_MANAGER_PIN_SAVE_FAILED");
+        }
+        if (!pinSaved) fail(400, "TRANSPORT_MANAGER_PIN_SAVE_FAILED");
+        const { error: sessionError } = await db.from("transport_manager_sessions").update({ revoked_at: new Date().toISOString() })
+          .eq("manager_id", result.data.id).is("revoked_at", null);
+        if (sessionError) throw sessionError;
+      }
+      return json({ success: true, id: result.data.id, manager_code: result.data.manager_code, manager_name: result.data.manager_name });
+    }
+
+    if (action === "transport-manager-status") {
+      needAdmin();
+      const id = requiredId(body?.id, "transport manager id");
+      const active = body?.active === true;
+      const { data, error } = await db.from("transport_manager_accounts").update({ active, updated_at: new Date().toISOString() })
+        .eq("id", id).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) fail(404, "TRANSPORT_MANAGER_NOT_FOUND");
+      if (!active) {
+        const { error: sessionError } = await db.from("transport_manager_sessions").update({ revoked_at: new Date().toISOString() })
+          .eq("manager_id", id).is("revoked_at", null);
+        if (sessionError) throw sessionError;
+      }
+      return json({ success: true });
+    }
+
+    if (action === "admin-overview") {
+      needTransportAdmin();
       return json({ success: true, ...(await adminOverview(db)) });
     }
 
     if (action === "admin-live") {
-      needAdmin();
+      needTransportAdmin();
       return json({ success: true, ...(await adminLive(db)) });
     }
     if (action === "admin-route-history") {
-      needAdmin();
+      needTransportAdmin();
       const serviceDate = clean(body?.service_date, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate) || !Number.isFinite(Date.parse(serviceDate + "T00:00:00Z"))) fail(400, "INVALID_HISTORY_DATE");
       const vehicleId = body?.vehicle_id ? requiredId(body.vehicle_id, "vehicle id") : "";
@@ -257,7 +403,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "student-search") {
-      needAdmin();
+      needTransportAdmin();
       const query = clean(body?.query, 80).replace(/[^\p{L}\p{N}\s.'-]/gu, " ").replace(/\s+/g, " ").trim();
       if (query.length < 2) return json({ success: true, students: [] });
       const pattern = `%${escapeLike(query)}%`;
@@ -274,7 +420,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "vehicle-save") {
-      needAdmin();
+      needTransportAdmin();
       const id = body?.id ? requiredId(body.id, "vehicle id") : null;
       const registration = clean(body?.registration_number, 24).toUpperCase();
       const vehicleType = clean(body?.vehicle_type || "School Bus", 60);
@@ -305,7 +451,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "route-save") {
-      needAdmin();
+      needTransportAdmin();
       const id = body?.id ? requiredId(body.id, "route id") : null;
       const routeName = clean(body?.route_name, 120);
       const notes = clean(body?.notes, 500) || null;
@@ -335,7 +481,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "stop-save") {
-      needAdmin();
+      needTransportAdmin();
       const id = body?.id ? requiredId(body.id, "stop id") : null;
       const routeId = requiredId(body?.route_id, "route id");
       const stopName = clean(body?.stop_name, 160);
@@ -367,7 +513,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "driver-save") {
-      needAdmin();
+      needTransportAdmin();
       const id = body?.id ? requiredId(body.id, "driver id") : null;
       const driverName = clean(body?.driver_name, 120);
       const driverCode = clean(body?.driver_code, 30).toUpperCase();
@@ -409,7 +555,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "driver-assign") {
-      needAdmin();
+      needTransportAdmin();
       const driverId = requiredId(body?.driver_id, "driver id");
       const active = body?.active !== false;
       const { data: driverRow, error: driverError } = await db.from("transport_drivers")
@@ -450,7 +596,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "driver-status") {
-      needAdmin();
+      needTransportAdmin();
       const driverId = requiredId(body?.driver_id, "driver id");
       const active = body?.active === true;
       const { data: driverRow, error: driverError } = await db.from("transport_drivers")
@@ -477,7 +623,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "student-assign") {
-      needAdmin();
+      needTransportAdmin();
       const studentId = requiredId(body?.student_id, "student id");
       const routeId = requiredId(body?.route_id, "route id");
       const stopId = requiredId(body?.stop_id, "stop id");
@@ -535,7 +681,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "student-unassign") {
-      needAdmin();
+      needTransportAdmin();
       const studentId = requiredId(body?.student_id, "student id");
       const { error } = await db.from("student_transport_assignments").update({ active: false, updated_at: new Date().toISOString() }).eq("student_id", studentId);
       if (error) { console.error("transport student unassign failed:", error.message); fail(500, "STUDENT_UNASSIGN_FAILED"); }
@@ -710,6 +856,26 @@ async function findDriverBySessionToken(db: any, value: unknown) {
     fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
   }
   return driver || null;
+}
+
+async function findTransportManagerBySessionToken(db: any, value: unknown) {
+  const token = clean(value, 256);
+  if (!/^[a-f0-9]{64}$/i.test(token)) return null;
+  const tokenHash = await sha256Hex(token);
+  const { data: session, error: sessionError } = await db.from("transport_manager_sessions")
+    .select("manager_id,expires_at,revoked_at").eq("token_hash", tokenHash).maybeSingle();
+  if (sessionError) {
+    console.error("transport manager session lookup failed:", sessionError.message);
+    fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+  }
+  if (!session || session.revoked_at || Date.parse(session.expires_at) <= Date.now()) return null;
+  const { data: manager, error } = await db.from("transport_manager_accounts")
+    .select("id,manager_code,manager_name,active").eq("id", session.manager_id).eq("active", true).maybeSingle();
+  if (error) {
+    console.error("transport manager lookup failed:", error.message);
+    fail(503, "TRANSPORT_SERVICE_UNAVAILABLE");
+  }
+  return manager || null;
 }
 
 async function driverContext(db: any, driver: any) {

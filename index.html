@@ -2069,13 +2069,15 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
             <option value="admin">Administrator</option>
             <option value="student">Student</option>
             <option value="driver">Driver</option>
+            <option value="transport-manager">Transport Manager</option>
           </select>
           <p class="text-[10px] text-emerald-200 mt-1.5 text-center">Select your login role</p>
-          <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2">
             <a href="?login=admin" class="rounded-lg border border-emerald-300/40 bg-white/10 hover:bg-white/20 px-2 py-2 text-[9px] font-extrabold text-white text-center transition">Admin Login</a>
             <a href="?login=staff" class="rounded-lg border border-emerald-300/40 bg-white/10 hover:bg-white/20 px-2 py-2 text-[9px] font-extrabold text-white text-center transition">Staff Login</a>
             <a href="?login=student" class="rounded-lg border border-emerald-300/40 bg-white/10 hover:bg-white/20 px-2 py-2 text-[9px] font-extrabold text-white text-center transition">Student Login</a>
             <a href="?login=driver" class="rounded-lg border border-cyan-300/50 bg-cyan-900/30 hover:bg-cyan-800/50 px-2 py-2 text-[9px] font-extrabold text-white text-center transition">Driver Login</a>
+            <a href="?login=transport-manager" class="rounded-lg border border-teal-300/50 bg-teal-900/30 hover:bg-teal-800/50 px-2 py-2 text-[9px] font-extrabold text-white text-center transition">Transport Login</a>
           </div>
         </div>
         </div>
@@ -2126,6 +2128,14 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           <div><label class="block text-xs font-bold text-slate-700 mb-1">Driver ID</label><input type="text" id="driver-login-id" required autocomplete="username" autocapitalize="characters" maxlength="30" placeholder="e.g. DRV-00001" class="w-full text-xs px-3.5 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-700 focus:outline-none focus:bg-white font-mono font-bold uppercase"></div>
           <div><label class="block text-xs font-bold text-slate-700 mb-1">Driver PIN</label><input type="password" id="driver-login-pin" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="current-password" placeholder="••••" class="w-full text-xs px-3.5 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-700 focus:outline-none focus:bg-white font-mono tracking-widest text-base font-bold"></div>
           <button type="submit" class="w-full py-3 bg-cyan-900 hover:bg-cyan-950 text-white font-bold rounded-xl text-xs flex items-center justify-center space-x-2 shadow-lg"><i data-lucide="log-in" class="w-4 h-4"></i><span>Sign In to Driver App</span></button>
+        </form>
+
+        <!-- TRANSPORT MANAGER LOGIN: independent account with transport-only access -->
+        <form id="transport-manager-login-form" class="space-y-3.5 hidden" onsubmit="return window.__ashianaStandaloneLogin('transport-manager', event)">
+          <div class="p-2.5 bg-teal-50 border border-teal-200 rounded-xl flex items-center space-x-2 text-xs text-teal-950"><i data-lucide="bus-front" class="w-4 h-4 text-teal-800 flex-shrink-0"></i><span>Transport operations access only. Use the Transport ID and PIN issued by your administrator.</span></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">Transport ID</label><input type="text" id="transport-manager-login-id" required autocomplete="username" autocapitalize="characters" maxlength="30" placeholder="e.g. TMA-00001" class="w-full text-xs px-3.5 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-700 focus:outline-none focus:bg-white font-mono font-bold uppercase"></div>
+          <div><label class="block text-xs font-bold text-slate-700 mb-1">6-digit PIN</label><input type="password" id="transport-manager-login-pin" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="current-password" placeholder="••••••" class="w-full text-xs px-3.5 py-2.5 sm:py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-700 focus:outline-none focus:bg-white font-mono tracking-widest text-base font-bold"></div>
+          <button type="submit" class="w-full py-3 bg-teal-800 hover:bg-teal-900 text-white font-bold rounded-xl text-xs flex items-center justify-center space-x-2 shadow-lg"><i data-lucide="log-in" class="w-4 h-4"></i><span>Sign In to Transport</span></button>
         </form>
 
         <!-- ADMIN LOGIN FORM -->
@@ -2233,7 +2243,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
         window.__ashianaNormalizeAcademicSessionLabel = normalizeAdminAcademicSessionLabel;
 
         // Direct-login routing:
-        // ?login=admin | ?login=staff | ?login=driver | ?login=student
+        // ?login=admin | ?login=staff | ?login=driver | ?login=transport-manager | ?login=student
         // No role selector is shown when one of these links is opened.
         function getAshianaLoginRouteRole() {
           try {
@@ -2252,6 +2262,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
             if (requested === "staff" || requested === "teacher" || requested === "teacher-staff") return "teacher";
             if (requested === "admin" || requested === "administrator") return "admin";
             if (requested === "driver") return "driver";
+            if (requested === "transport-manager" || requested === "transport_manager" || requested === "transport") return "transport-manager";
             if (requested === "student") return "student";
           } catch (_) {}
           return "";
@@ -2279,6 +2290,8 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
                 ? "ADMIN LOGIN"
                 : routeRole === "driver"
                   ? "DRIVER LOGIN"
+                : routeRole === "transport-manager"
+                  ? "TRANSPORT LOGIN"
                 : routeRole === "student"
                   ? "STUDENT LOGIN"
                   : "TEACHER LOGIN";
@@ -2292,12 +2305,13 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
         }
 
         function applyAshianaLoginRole(role) {
-          var selected = ["teacher", "admin", "student", "driver"].indexOf(String(role)) >= 0 ? String(role) : "teacher";
+          var selected = ["teacher", "admin", "student", "driver", "transport-manager"].indexOf(String(role)) >= 0 ? String(role) : "teacher";
           var map = {
             teacher: document.getElementById("teacher-login-form"),
             admin: document.getElementById("admin-login-form"),
             student: document.getElementById("student-login-form"),
-            driver: document.getElementById("driver-login-form")
+            driver: document.getElementById("driver-login-form"),
+            "transport-manager": document.getElementById("transport-manager-login-form")
           };
 
           Object.keys(map).forEach(function (key) {
@@ -2318,7 +2332,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           if (selector) selector.value = selected;
           var roleTitle = document.getElementById("login-role-title");
           var nativeAppRole = String(document.documentElement?.getAttribute("data-ashiana-native-role") || "").trim().toLowerCase();
-          if (roleTitle) roleTitle.textContent = nativeAppRole === "driver" || selected === "driver" ? "DRIVER LOGIN" : selected === "admin" ? "ADMIN LOGIN" : selected === "student" ? "STUDENT LOGIN" : "TEACHER LOGIN";
+          if (roleTitle) roleTitle.textContent = nativeAppRole === "driver" || selected === "driver" ? "DRIVER LOGIN" : selected === "transport-manager" ? "TRANSPORT LOGIN" : selected === "admin" ? "ADMIN LOGIN" : selected === "student" ? "STUDENT LOGIN" : "TEACHER LOGIN";
           var nativeRole = document.getElementById("login-role-" + selected);
           if (nativeRole) nativeRole.checked = true;
 
@@ -2709,6 +2723,69 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
               return false;
             }
 
+            if (role === "transport-manager") {
+              var managerCode = String(document.getElementById("transport-manager-login-id")?.value || "").trim().toUpperCase();
+              var managerPin = String(document.getElementById("transport-manager-login-pin")?.value || "").trim();
+              if (!/^TMA-[0-9]{5,}$/.test(managerCode) || !/^\d{6}$/.test(managerPin)) {
+                throw new Error("Enter your Transport ID and 6-digit PIN.");
+              }
+              var managerClient = await ashianaGetStudentLoginClient();
+              var managerLogin = await managerClient.functions.invoke("transport-tracking", {
+                body: { action: "transport-manager-login", manager_code: managerCode, pin: managerPin }
+              });
+              if (managerLogin.error || !managerLogin.data?.success) {
+                var managerErrorMessage = managerLogin.data?.error || managerLogin.error?.message || "Transport sign-in failed.";
+                try {
+                  var managerErrorContext = managerLogin.error?.context;
+                  if (managerErrorContext) {
+                    var managerPayload = await managerErrorContext.clone().json();
+                    managerErrorMessage = managerPayload?.error || managerPayload?.message || managerErrorMessage;
+                  }
+                } catch (_) {}
+                throw new Error(managerErrorMessage);
+              }
+              var managerToken = String(managerLogin.data?.transport_manager_session_token || "");
+              var managerProfile = managerLogin.data?.manager;
+              if (!/^[a-f0-9]{64}$/i.test(managerToken) || !managerProfile?.id || !managerProfile?.manager_code) {
+                throw new Error("Transport session could not be created. Please try again.");
+              }
+
+              try {
+                var managerMainClient = await ashianaGetMainSupabaseClient();
+                await managerMainClient.auth.signOut({ scope: "local" });
+                await ashianaClearMainAuthStorage();
+              } catch (_) { await ashianaClearMainAuthStorage(); }
+              var managerTokenStored = false;
+              try {
+                sessionStorage.setItem("aps_transport_manager_session_token_v1", managerToken);
+                managerTokenStored = sessionStorage.getItem("aps_transport_manager_session_token_v1") === managerToken;
+              } catch (storageError) {
+                console.warn("Transport manager tab storage unavailable:", storageError?.message || storageError);
+              }
+              try { localStorage.setItem("aps_transport_manager_session_token_v1", managerToken); }
+              catch (storageError) { console.warn("Persistent transport manager storage unavailable; using this tab only:", storageError?.message || storageError); }
+              if (!managerTokenStored) {
+                try {
+                  managerTokenStored = localStorage.getItem("aps_transport_manager_session_token_v1") === managerToken;
+                  if (managerTokenStored) sessionStorage.setItem("aps_transport_manager_session_token_v1", managerToken);
+                } catch (_) {}
+              }
+              if (!managerTokenStored) throw new Error("Your browser could not save the secure transport session. Enable site storage and try again.");
+              var pendingTransportManagerUser = { type: "TRANSPORT_MANAGER", transportManagerRecord: managerProfile };
+              sessionStorage.setItem("aps_current_auth_session_v1", JSON.stringify(pendingTransportManagerUser));
+              sessionStorage.setItem("aps_login_handoff_v1", "TRANSPORT_MANAGER");
+              if (typeof window.__ashianaFinishTransportManagerLogin === "function") {
+                var managerOpened = window.__ashianaFinishTransportManagerLogin(pendingTransportManagerUser);
+                if (managerOpened) {
+                  ashianaLoginMessage("Transport sign-in successful. Transport workspace loaded.", "success");
+                  return false;
+                }
+              }
+              ashianaLoginMessage("Transport sign-in successful. Opening your workspace…", "success");
+              window.location.replace(window.location.href.split("#")[0]);
+              return false;
+            }
+
             if (role === "driver") {
               var driverId = String(document.getElementById("driver-login-id")?.value || "").trim().toUpperCase();
               var driverPin = String(document.getElementById("driver-login-pin")?.value || "").trim();
@@ -2900,6 +2977,10 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
               message = "Incorrect Employee ID/email or PIN.";
             } else if (message.includes("INVALID_DRIVER_CREDENTIALS")) {
               message = "Incorrect Driver ID or PIN.";
+            } else if (message.includes("INVALID_TRANSPORT_MANAGER_CREDENTIALS")) {
+              message = "Incorrect Transport ID or PIN.";
+            } else if (role === "transport-manager" && (message.includes("AUTHENTICATION_REQUIRED") || message.includes("UNKNOWN_ACTION"))) {
+              message = "Transport-only login is not enabled on this backend yet. Apply the transport manager migration and updated Edge Function.";
             } else if (/invalid login credentials|invalid password|user not found/i.test(message)) {
               message = role === "admin"
                 ? "Invalid Administrator email or password."
@@ -4944,6 +5025,20 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
       </section>
     </div>
     </div>
+    <section id="transport-manager-portal-view" class="hidden flex flex-col w-full max-w-4xl space-y-4" aria-label="Transport manager portal">
+      <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-emerald-950 to-emerald-700 px-5 py-4 text-white shadow-lg">
+        <div><p class="text-[10px] font-bold uppercase tracking-[.16em] text-emerald-200">Transport Manager</p><h1 id="transport-manager-portal-name" class="mt-1 text-xl font-extrabold">Transport</h1><p id="transport-manager-portal-code" class="mt-1 text-xs text-emerald-100"></p></div>
+        <button type="button" onclick="handleLogout()" class="inline-flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-bold hover:bg-white/25"><i data-lucide="log-out" class="h-4 w-4"></i>Sign Out</button>
+      </header>
+      <div class="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-7">
+        <p class="mb-4 text-xs text-slate-500">Transport operations access</p>
+        <button type="button" onclick="window.openTransportAdmin()" class="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-left text-emerald-950 shadow-sm transition hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-800 text-white"><i data-lucide="bus-front" class="h-6 w-6"></i></span>
+          <span class="min-w-0 flex-1"><b class="block text-base font-extrabold">Transport Tracking</b><span class="mt-1 block text-xs text-emerald-800">Vehicles, routes, drivers, student stops and live trips</span></span>
+          <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-emerald-700"></i>
+        </button>
+      </div>
+    </section>
   </main>
 
   <!-- PRINT-READY REPORT CONTAINER (OFFSCREEN / VISIBLE DURING WINDOW.PRINT) -->
@@ -6074,6 +6169,39 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         try {
           secureDriverToken = String(localStorage.getItem("aps_transport_driver_session_token_v1") || sessionStorage.getItem("aps_transport_driver_session_token_v1") || "");
         } catch (_) {}
+        let secureTransportManagerToken = "";
+        try {
+          secureTransportManagerToken = String(localStorage.getItem("aps_transport_manager_session_token_v1") || sessionStorage.getItem("aps_transport_manager_session_token_v1") || "");
+        } catch (_) {}
+        if (/^[a-f0-9]{64}$/i.test(secureTransportManagerToken)) {
+          savedUser = savedUser?.type === "TRANSPORT_MANAGER" ? savedUser : { type: "TRANSPORT_MANAGER", transportManagerRecord: {} };
+        }
+        if (savedUser?.type === "TRANSPORT_MANAGER") {
+          const sharedAuthKey = "sb-oalfzgluqroqbbrulhpr-auth-token";
+          let hasSharedAuthSession = false;
+          try { hasSharedAuthSession = Boolean(localStorage.getItem(sharedAuthKey) || sessionStorage.getItem(sharedAuthKey)); } catch (_) {}
+          if (hasSharedAuthSession) { try { await supabaseClient.auth.signOut({ scope: "local" }); } catch (_) {} }
+          const { data: managerSession, error: managerSessionError } = await supabaseClient.functions.invoke("transport-tracking", {
+            body: { action: "transport-manager-session", transport_manager_session_token: secureTransportManagerToken }
+          });
+          if (managerSessionError || !managerSession?.success || !managerSession?.manager?.id) {
+            try {
+              localStorage.removeItem("aps_transport_manager_session_token_v1");
+              sessionStorage.removeItem("aps_transport_manager_session_token_v1");
+              sessionStorage.removeItem(STORAGE_KEY_CURRENT_USER);
+              sessionStorage.removeItem("aps_login_handoff_v1");
+            } catch (_) {}
+            currentAuthUser = null;
+            currentStaffId = null;
+            return false;
+          }
+          const restoredManagerUser = { type: "TRANSPORT_MANAGER", transportManagerRecord: managerSession.manager };
+          sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(restoredManagerUser));
+          sessionStorage.removeItem("aps_login_handoff_v1");
+          currentAuthUser = restoredManagerUser;
+          currentStaffId = null;
+          return true;
+        }
         if (/^[a-f0-9]{64}$/i.test(secureDriverToken)) {
           savedUser = savedUser?.type === "DRIVER" ? savedUser : { type: "DRIVER", driverRecord: {} };
         }
@@ -6558,6 +6686,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
       // Staff sessions may only read their own RLS-visible records.
       const sessionUser = currentAuthUser;
       if (!sessionUser) return;
+      if (sessionUser.type === "TRANSPORT_MANAGER") return;
 
       // Prevent duplicate manual/background/realtime syncs from competing with
       // each other. This is especially important on mobile networks where a
@@ -6809,7 +6938,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         const savedUser = sessionStorage.getItem(STORAGE_KEY_CURRENT_USER);
         if (savedUser) {
           currentAuthUser = JSON.parse(savedUser);
-          currentStaffId = currentAuthUser.staffRecord?.id || staffDatabase[0]?.id || "usr_101";
+          currentStaffId = currentAuthUser.type === "TRANSPORT_MANAGER" ? null : currentAuthUser.staffRecord?.id || staffDatabase[0]?.id || "usr_101";
         }
       } catch (e) {
         staffDatabase = getBaselineFacultyData();
@@ -8577,10 +8706,14 @@ async function refreshStudentPortalData(){
 
 
     async function handleLogout(message = "Signed out safely.") {
+      try { window.closeTransportAdmin?.(); } catch (_) {}
       try { window.closeTeacherTaskRealtime?.(); } catch (_) {}
       if (currentAuthUser?.type === "DRIVER") {
         try { await window.__ashianaRevokeTransportDriverSession?.(); } catch (_) {}
         try { window.resetTransportDriverPortal?.(); } catch (_) {}
+      }
+      if (currentAuthUser?.type === "TRANSPORT_MANAGER") {
+        try { await window.__ashianaRevokeTransportManagerSession?.(); } catch (_) {}
       }
       try { if (supabaseClient) await supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) {}
       try { sessionStorage.removeItem(staffPortalTabStorageKey(currentAuthUser)); } catch (_) {}
@@ -8603,6 +8736,8 @@ async function refreshStudentPortalData(){
       localStorage.removeItem("aps_student_session_token_v1");
       sessionStorage.removeItem("aps_transport_driver_session_token_v1");
       localStorage.removeItem("aps_transport_driver_session_token_v1");
+      sessionStorage.removeItem("aps_transport_manager_session_token_v1");
+      localStorage.removeItem("aps_transport_manager_session_token_v1");
       try { localStorage.removeItem("sb-oalfzgluqroqbbrulhpr-auth-token"); } catch (_) {}
       try { localStorage.removeItem("aps_student_session_expiry_v1"); } catch (_) {}
       try { sessionStorage.removeItem("aps_student_session_expiry_v1"); } catch (_) {}
@@ -8679,6 +8814,24 @@ async function refreshStudentPortalData(){
       return true;
     };
 
+    window.__ashianaFinishTransportManagerLogin = function (managerUser) {
+      try {
+        if (!managerUser || managerUser.type !== "TRANSPORT_MANAGER" || !managerUser.transportManagerRecord?.id) return false;
+        currentAuthUser = managerUser;
+        currentStaffId = null;
+        currentPortal = "transport-manager";
+        sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(managerUser));
+        sessionStorage.removeItem("aps_login_handoff_v1");
+        sessionStorage.removeItem("aps_admin_login_handoff_v1");
+        applyAuthenticatedUI();
+        try { if (window.lucide) lucide.createIcons(); } catch (_) {}
+        return true;
+      } catch (error) {
+        console.error("Transport manager portal handoff failed:", error);
+        return false;
+      }
+    };
+
     // Direct Admin login handoff. The lightweight login bridge is declared
     // earlier in the HTML, so this global lets Android Chrome/PWA open the
     // console without a fragile full-page reload.
@@ -8705,6 +8858,7 @@ async function refreshStudentPortalData(){
       const staffPortal = document.getElementById("staff-portal-view");
       const adminPortal = document.getElementById("admin-portal-view");
       const studentPortal = document.getElementById("student-portal-view");
+      const transportManagerPortal = document.getElementById("transport-manager-portal-view");
       const sessionControls = document.getElementById("authenticated-session-controls");
       const globalHeader = document.getElementById("global-header");
       const globalStatusBanner = document.getElementById("global-status-banner");
@@ -8718,6 +8872,7 @@ async function refreshStudentPortalData(){
           staffPortal?.classList.add("hidden");
           adminPortal?.classList.add("hidden");
           studentPortal?.classList.add("hidden");
+          transportManagerPortal?.classList.add("hidden");
           sessionControls?.classList.add("hidden");
           globalHeader?.classList.add("hidden");
           globalStatusBanner?.classList.add("hidden");
@@ -8730,6 +8885,26 @@ async function refreshStudentPortalData(){
             : currentAuthUser.academicSession || "2026-2027";
           currentAuthUser.academicSession = selectedSession;
           try { sessionStorage.setItem(STORAGE_KEY_CURRENT_USER, JSON.stringify(currentAuthUser)); } catch (_) {}
+        }
+
+        if (currentAuthUser.type === "TRANSPORT_MANAGER") {
+          const managerRecord = currentAuthUser.transportManagerRecord || {};
+          const managerName = document.getElementById("transport-manager-portal-name");
+          const managerCode = document.getElementById("transport-manager-portal-code");
+          if (managerName) managerName.textContent = managerRecord.manager_name || "Transport Manager";
+          if (managerCode) managerCode.textContent = managerRecord.manager_code || "Transport account";
+          authGateway?.classList.add("hidden");
+          staffPortal?.classList.add("hidden");
+          adminPortal?.classList.add("hidden");
+          studentPortal?.classList.add("hidden");
+          transportManagerPortal?.classList.remove("hidden");
+          sessionControls?.classList.add("hidden");
+          globalHeader?.classList.add("hidden");
+          globalStatusBanner?.classList.add("hidden");
+          currentPortal = "transport-manager";
+          try { window.resetTransportDriverPortal?.(); } catch (_) {}
+          try { if (window.lucide) lucide.createIcons(); } catch (_) {}
+          return;
         }
 
         if (currentAuthUser.type !== "DRIVER") try {
@@ -8858,6 +9033,13 @@ async function refreshStudentPortalData(){
           adminPortal?.classList.add("hidden");
           studentPortal?.classList.remove("hidden");
           sessionControls?.classList.remove("hidden");
+        } else if (currentAuthUser?.type === "TRANSPORT_MANAGER") {
+          authGateway?.classList.add("hidden");
+          staffPortal?.classList.add("hidden");
+          adminPortal?.classList.add("hidden");
+          studentPortal?.classList.add("hidden");
+          transportManagerPortal?.classList.remove("hidden");
+          sessionControls?.classList.add("hidden");
         } else if (currentAuthUser) {
           authGateway?.classList.add("hidden");
           adminPortal?.classList.add("hidden");
@@ -8885,17 +9067,19 @@ async function refreshStudentPortalData(){
         const staffPortal = document.getElementById("staff-portal-view");
         const adminPortal = document.getElementById("admin-portal-view");
         const studentPortal = document.getElementById("student-portal-view");
+        const transportManagerPortal = document.getElementById("transport-manager-portal-view");
         const sessionControls = document.getElementById("authenticated-session-controls");
 
         authGateway?.classList.add("hidden");
         staffPortal?.classList.add("hidden");
         adminPortal?.classList.add("hidden");
         studentPortal?.classList.add("hidden");
+        transportManagerPortal?.classList.add("hidden");
         sessionControls?.classList.remove("hidden");
 
         const normalized = String(roleType || "").toUpperCase();
-        const portal = normalized === "ADMIN" ? "admin" : normalized === "STUDENT" ? "student" : "staff";
-        const target = portal === "admin" ? adminPortal : portal === "student" ? studentPortal : staffPortal;
+        const portal = normalized === "ADMIN" ? "admin" : normalized === "STUDENT" ? "student" : normalized === "TRANSPORT_MANAGER" ? "transport-manager" : "staff";
+        const target = portal === "admin" ? adminPortal : portal === "student" ? studentPortal : portal === "transport-manager" ? transportManagerPortal : staffPortal;
         target?.classList.remove("hidden");
         if (target) target.style.display = "";
 
@@ -8922,13 +9106,15 @@ async function refreshStudentPortalData(){
         document.getElementById("staff-portal-view")?.classList.add("hidden");
         document.getElementById("admin-portal-view")?.classList.add("hidden");
         document.getElementById("student-portal-view")?.classList.add("hidden");
+        document.getElementById("transport-manager-portal-view")?.classList.add("hidden");
         return false;
       }
 
       const requestedPortal = String(portal || "").toLowerCase();
       const allowedPortal =
         currentAuthUser.type === "ADMIN" ? "admin" :
-        currentAuthUser.type === "STUDENT" ? "student" : "staff";
+        currentAuthUser.type === "STUDENT" ? "student" :
+        currentAuthUser.type === "TRANSPORT_MANAGER" ? "transport-manager" : "staff";
 
       if (requestedPortal !== allowedPortal) {
         console.warn("Blocked unauthorized portal switch:", requestedPortal, "for", currentAuthUser.type);
@@ -8939,9 +9125,12 @@ async function refreshStudentPortalData(){
       const staffView = document.getElementById("staff-portal-view");
       const adminView = document.getElementById("admin-portal-view");
       const studentView = document.getElementById("student-portal-view");
+      const transportManagerView = document.getElementById("transport-manager-portal-view");
 
       if (portal === 'student') {
         staffView.classList.add("hidden");adminView.classList.add("hidden");studentView?.classList.remove("hidden");populateStudentPortal(currentAuthUser?.studentRecord);if(window.lucide)lucide.createIcons();return;
+      } else if (portal === "transport-manager") {
+        staffView.classList.add("hidden");adminView.classList.add("hidden");studentView?.classList.add("hidden");transportManagerView?.classList.remove("hidden");if(window.lucide)lucide.createIcons();return;
       } else if (portal === 'staff') {
         studentView?.classList.add("hidden");staffView.classList.remove("hidden");
         adminView.classList.add("hidden");
@@ -18021,6 +18210,17 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
             <p class="rounded-xl bg-cyan-50 p-3 text-[10px] leading-relaxed text-cyan-900">Each driver receives a unique Driver ID (automatically generated as DRV-00001) and a separate 4-digit PIN. You can edit the profile or reset the PIN at any time.</p>
           </div>
         </div>
+        <section id="transport-manager-account-management" class="rounded-2xl border border-teal-100 bg-teal-50/40 p-4 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-3"><div><h3 class="font-extrabold text-slate-900">Transport-only accounts</h3><p class="mt-1 text-[10px] text-slate-600">These accounts open a portal with only the Transport Tracking button. They are separate from staff and driver logins.</p></div><button type="button" onclick="resetTransportManagerForm()" class="rounded-lg border border-teal-200 bg-white px-3 py-2 text-[10px] font-bold text-teal-900">New account</button></div>
+          <form onsubmit="saveTransportManager(event)" class="mt-3 grid gap-2 rounded-xl border border-teal-100 bg-white p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <input id="transport-manager-id" type="hidden">
+            <label class="block text-[10px] font-bold text-slate-600">Manager name<input id="transport-manager-name" required minlength="2" maxlength="120" placeholder="Full name" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+            <label class="block text-[10px] font-bold text-slate-600">6-digit PIN<input id="transport-manager-pin" type="password" required inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="new-password" placeholder="Required for new account" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 font-mono text-xs tracking-widest"><span class="mt-1 block font-normal text-slate-500">Leave blank when editing to keep the existing PIN.</span></label>
+            <button class="rounded-xl bg-teal-800 px-4 py-2.5 text-xs font-extrabold text-white">Save account</button>
+          </form>
+          <p id="transport-manager-account-setup-note" class="hidden mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[10px] text-amber-900">Account controls become available after the transport manager database migration and updated Edge Function are applied.</p>
+          <div id="transport-manager-account-list" class="mt-3 grid gap-2 md:grid-cols-2"><p class="text-xs text-slate-500">No transport-only accounts loaded.</p></div>
+        </section>
         <div class="rounded-2xl border bg-white p-4 shadow-sm"><h3 class="font-extrabold text-slate-900">Assign driver to a vehicle and route</h3><form onsubmit="assignTransportDriver(event)" class="mt-3 grid gap-2 sm:grid-cols-4"><select id="transport-assignment-driver" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select driver</option></select><select id="transport-assignment-vehicle" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select vehicle</option></select><select id="transport-assignment-route" required class="rounded-xl border border-slate-300 p-2.5 text-xs"><option value="">Select route</option></select><button class="rounded-xl bg-emerald-800 px-3 py-2.5 text-xs font-extrabold text-white">Save assignment</button></form><div id="transport-driver-list" class="mt-3 grid gap-2 md:grid-cols-2"></div></div>
         <div class="rounded-2xl border bg-white p-4 shadow-sm"><h3 class="font-extrabold text-slate-900">Vehicles</h3><div id="transport-vehicle-list" class="mt-3 grid gap-2 md:grid-cols-2"></div></div>
       </section>
@@ -18309,7 +18509,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 </style>
 <script src="./event-photo-gallery.js" defer></script>
 <script src="./portal-passkey-lock.js" defer></script>
-<script src="./transport-tracking.js?v=15" defer></script>
+<script src="./transport-tracking.js?v=16" defer></script>
 
 <style id="driver-app-only-layout">
 html[data-ashiana-native-role="driver"] #staff-side-drawer [data-role-module],

@@ -5,8 +5,10 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const authUser = () => typeof currentAuthUser === "undefined" ? null : currentAuthUser;
   const isDriverApp = () => String(document.documentElement?.dataset?.ashianaNativeRole || "").toLowerCase() === "driver";
+  const isTransportAdmin = () => ["ADMIN", "TRANSPORT_MANAGER"].includes(String(authUser()?.type || "").toUpperCase());
+  const isAdministrator = () => String(authUser()?.type || "").toUpperCase() === "ADMIN";
   const client = () => window.__ashianaMainSupabaseClient || window.supabaseClient || window.supabase;
-  let adminData = { vehicles: [], routes: [], drivers: [], students: [], student_assignments: [], active_trips: [] };
+  let adminData = { vehicles: [], routes: [], drivers: [], students: [], student_assignments: [], active_trips: [], transport_managers: [] };
   let adminTimer = null;
   let adminLoading = false;
   let adminLiveLoading = false;
@@ -29,6 +31,9 @@
     if (authUser()?.type === "DRIVER" || action === "driver-session" || action === "driver-logout" || action === "driver-trip-history") {
       try { body.driver_session_token = String(localStorage.getItem("aps_transport_driver_session_token_v1") || sessionStorage.getItem("aps_transport_driver_session_token_v1") || ""); } catch (_) {}
     }
+    if (authUser()?.type === "TRANSPORT_MANAGER" || action === "transport-manager-session" || action === "transport-manager-logout") {
+      try { body.transport_manager_session_token = String(localStorage.getItem("aps_transport_manager_session_token_v1") || sessionStorage.getItem("aps_transport_manager_session_token_v1") || ""); } catch (_) {}
+    }
     const { data, error } = await supabase.functions.invoke("transport-tracking", { body });
     if (error || !data?.success) {
       let message = data?.error || error?.message || "Transport request failed.";
@@ -38,6 +43,9 @@
           message = payload?.error || payload?.message || message;
         }
       } catch (_) {}
+      if (authUser()?.type === "TRANSPORT_MANAGER" && message.includes("TRANSPORT_MANAGER_SESSION_EXPIRED")) {
+        setTimeout(() => window.handleLogout?.("Your transport session expired. Please sign in again."), 0);
+      }
       throw new Error(message);
     }
     return data;
@@ -98,13 +106,17 @@
   };
 
   window.openTransportAdmin = async function () {
-    if (authUser()?.type !== "ADMIN") return window.showToast?.("Administrator access is required to manage transport.", "error");
+    if (!isTransportAdmin()) return window.showToast?.("Transport access is required.", "error");
     const modal = $("transport-admin-modal");
     if (!modal) return;
     modal.classList.remove("hidden");
     modal.classList.add("flex");
     ensureRoutePlaybackUi();
-    if (!window.showAdminUtilityPage?.("transport", modal)) return;
+    if (isAdministrator() && !window.showAdminUtilityPage?.("transport", modal)) return;
+    const roleLabel = modal.querySelector("header p");
+    if (roleLabel) roleLabel.textContent = isAdministrator() ? "Administrator" : "Transport Manager";
+    const accountManagement = $("transport-manager-account-management");
+    if (accountManagement) accountManagement.classList.toggle("hidden", !isAdministrator());
     window.setTransportAdminTab("overview");
     await window.loadTransportAdmin();
     if (adminTimer) clearInterval(adminTimer);
@@ -124,11 +136,23 @@
   };
 
   window.loadTransportAdmin = async function () {
-    if (authUser()?.type !== "ADMIN" || adminLoading) return;
+    if (!isTransportAdmin() || adminLoading) return;
     adminLoading = true;
     status("Loading transport records…");
     try {
       adminData = await invoke("admin-overview");
+      adminData.transport_managers = [];
+      let managerAccountSetupPending = false;
+      if (isAdministrator()) {
+        try {
+          const managerAccounts = await invoke("transport-manager-list");
+          adminData.transport_managers = managerAccounts.managers || [];
+        } catch (_) {
+          // Keep the existing transport screens usable while this local feature's
+          // database migration and Edge Function are awaiting application.
+          managerAccountSetupPending = true;
+        }
+      }
       adminData.vehicles ||= [];
       adminData.routes ||= [];
       adminData.drivers ||= [];
@@ -136,6 +160,7 @@
       adminData.student_assignments ||= [];
       adminData.active_trips ||= [];
       renderAdminTransport();
+      if (isAdministrator()) renderTransportManagers(managerAccountSetupPending);
       status("Transport records loaded · refreshed " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (error) {
       status("Transport backend is not ready: " + (error?.message || "service unavailable"), true);
@@ -148,7 +173,7 @@
 
   window.refreshTransportLive = async function () {
     const modal = $("transport-admin-modal");
-    if (authUser()?.type !== "ADMIN" || adminLiveLoading || !modal || modal.classList.contains("hidden")) return;
+    if (!isTransportAdmin() || adminLiveLoading || !modal || modal.classList.contains("hidden")) return;
     adminLiveLoading = true;
     try {
       const result = await invoke("admin-live");
@@ -223,6 +248,22 @@
     renderAdminLiveTrips();
   }
 
+  function renderTransportManagers(setupPending = false) {
+    const list = $("transport-manager-account-list");
+    if (!list) return;
+    const setupNote = $("transport-manager-account-setup-note");
+    setupNote?.classList.toggle("hidden", !setupPending);
+    const managers = adminData.transport_managers || [];
+    if (setupPending) {
+      list.innerHTML = '<p class="text-xs text-slate-500">Account controls become available after the transport manager database migration and Edge Function are applied.</p>';
+      return;
+    }
+    list.innerHTML = managers.length ? managers.map((manager) => {
+      const statusText = manager.active ? (manager.has_pin ? "Active · PIN set" : "Active · PIN required") : "Disabled";
+      return '<article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 ' + (manager.active ? "bg-white" : "bg-slate-50 opacity-70") + '"><div class="min-w-0"><b class="block truncate text-xs text-slate-900">' + esc(manager.manager_name) + ' · ' + esc(manager.manager_code) + '</b><span class="text-[10px] text-slate-500">' + esc(statusText) + '</span></div><div class="flex shrink-0 gap-1"><button type="button" onclick="editTransportManager(\'' + esc(manager.id) + '\')" class="rounded-lg border px-2 py-1.5 text-[9px] font-bold">Edit / PIN</button>' + (manager.active ? '<button type="button" onclick="setTransportManagerStatus(\'' + esc(manager.id) + '\',false)" class="rounded-lg bg-slate-100 px-2 py-1.5 text-[9px] font-bold text-slate-700">Disable</button>' : '<button type="button" onclick="setTransportManagerStatus(\'' + esc(manager.id) + '\',true)" class="rounded-lg bg-teal-50 px-2 py-1.5 text-[9px] font-bold text-teal-800">Enable</button>') + '</div></article>';
+    }).join("") : '<p class="text-xs text-slate-500">No transport-only accounts have been created.</p>';
+  }
+
   function renderAdminLiveTrips() {
     if ($("transport-active-trip-count")) $("transport-active-trip-count").textContent = adminData.active_trips.length + " active";
     const activeTrips = $("transport-active-trips");
@@ -233,6 +274,49 @@
       return '<article class="overflow-hidden rounded-2xl border border-emerald-100 bg-white"><div class="flex items-start justify-between gap-3 p-3"><div class="min-w-0"><h4 class="truncate text-xs font-extrabold text-slate-900">' + esc(trip.route?.route_name || "Route") + ' · ' + (trip.direction === "PICKUP" ? "Pickup" : "Drop") + '</h4><p class="mt-1 truncate text-[10px] text-slate-500">' + esc(trip.vehicle?.registration_number || "Vehicle") + ' · ' + esc(trip.driver?.name || "Driver") + '</p></div><span class="rounded-full px-2 py-1 text-[9px] font-extrabold ' + (fresh ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800") + '">' + (fresh ? "LIVE" : "STALE") + '</span></div>' + (src ? '<iframe title="Vehicle location" src="' + esc(src) + '" class="h-44 w-full border-t bg-slate-100" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>' : '<div class="flex h-32 items-center justify-center border-t bg-slate-50 text-xs text-slate-500">Waiting for the first GPS fix</div>') + '<p class="px-3 py-2 text-[9px] text-slate-500">Last location: ' + esc(formatWhen(location?.captured_at)) + '</p></article>';
     }).join("") : '<p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-500">No drivers have started a trip.</p>';
   }
+
+  window.resetTransportManagerForm = function () {
+    if ($("transport-manager-id")) $("transport-manager-id").value = "";
+    if ($("transport-manager-name")) $("transport-manager-name").value = "";
+    if ($("transport-manager-pin")) { $("transport-manager-pin").value = ""; $("transport-manager-pin").required = true; $("transport-manager-pin").placeholder = "Required for new account"; }
+    $("transport-manager-name")?.focus();
+  };
+  window.editTransportManager = function (id) {
+    const manager = (adminData.transport_managers || []).find((row) => String(row.id) === String(id));
+    if (!manager) return;
+    $("transport-manager-id").value = manager.id;
+    $("transport-manager-name").value = manager.manager_name || "";
+    $("transport-manager-pin").value = "";
+    $("transport-manager-pin").required = false;
+    $("transport-manager-pin").placeholder = "Leave blank to keep current PIN";
+    $("transport-manager-name")?.focus();
+  };
+  window.saveTransportManager = async function (event) {
+    event.preventDefault();
+    const id = $("transport-manager-id")?.value || "";
+    const pin = $("transport-manager-pin")?.value || "";
+    if ((!id || pin) && !/^\d{6}$/.test(pin)) return window.showToast?.("Enter a 6-digit transport manager PIN.", "error");
+    try {
+      const saved = await invoke("transport-manager-save", { id: id || undefined, manager_name: $("transport-manager-name")?.value, pin });
+      window.resetTransportManagerForm();
+      await window.loadTransportAdmin();
+      window.showToast?.("Transport-only account saved · ID " + (saved.manager_code || ""), "success");
+    } catch (error) { window.showToast?.("Transport-only account could not be saved: " + (error?.message || error), "error"); }
+  };
+  window.setTransportManagerStatus = async function (id, active) {
+    const manager = (adminData.transport_managers || []).find((row) => String(row.id) === String(id));
+    if (!manager) return;
+    if (!active && !confirm("Disable this transport-only account and end its active sessions?")) return;
+    try {
+      await invoke("transport-manager-status", { id, active });
+      await window.loadTransportAdmin();
+      window.showToast?.(active ? "Transport-only account enabled." : "Transport-only account disabled.", "success");
+    } catch (error) { window.showToast?.(error?.message || "Transport-only account status could not be changed.", "error"); }
+  };
+
+  window.__ashianaRevokeTransportManagerSession = async function () {
+    try { await invoke("transport-manager-logout"); } catch (_) {}
+  };
 
   window.saveTransportVehicle = async function (event) {
     event.preventDefault();
