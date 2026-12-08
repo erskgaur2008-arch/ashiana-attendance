@@ -123,6 +123,14 @@
     adminTimer = setInterval(() => window.refreshTransportLive(), 15000);
   };
 
+  window.openTransportRoutePlayback = async function () {
+    await window.openTransportAdmin();
+    const modal = $("transport-admin-modal");
+    if (!modal || modal.classList.contains("hidden")) return;
+    window.setTransportAdminTab("playback");
+    loadRoutePlayback();
+  };
+
   window.closeTransportAdmin = function () {
     const modal = $("transport-admin-modal");
     if (modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); }

@@ -5034,11 +5034,18 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
       </header>
       <div class="rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-7">
         <p class="mb-4 text-xs text-slate-500">Transport operations access</p>
-        <button type="button" onclick="window.openTransportAdmin()" class="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-left text-emerald-950 shadow-sm transition hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
-          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-800 text-white"><i data-lucide="bus-front" class="h-6 w-6"></i></span>
-          <span class="min-w-0 flex-1"><b class="block text-base font-extrabold">Transport Tracking</b><span class="mt-1 block text-xs text-emerald-800">Vehicles, routes, drivers, student stops and live trips</span></span>
-          <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-emerald-700"></i>
-        </button>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <button type="button" onclick="window.openTransportAdmin()" class="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-left text-emerald-950 shadow-sm transition hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-800 text-white"><i data-lucide="bus-front" class="h-6 w-6"></i></span>
+            <span class="min-w-0 flex-1"><b class="block text-base font-extrabold">Transport Tracking</b><span class="mt-1 block text-xs text-emerald-800">Vehicles, routes, drivers, student stops and live trips</span></span>
+            <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-emerald-700"></i>
+          </button>
+          <button type="button" onclick="window.openTransportRoutePlayback()" class="flex min-h-24 w-full items-center gap-4 rounded-2xl border border-sky-200 bg-sky-50 px-5 py-4 text-left text-sky-950 shadow-sm transition hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-700">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-800 text-white"><i data-lucide="route" class="h-6 w-6"></i></span>
+            <span class="min-w-0 flex-1"><b class="block text-base font-extrabold">Route Playback</b><span class="mt-1 block text-xs text-sky-800">Replay recorded driver GPS routes from the last 7 days</span></span>
+            <i data-lucide="chevron-right" class="h-5 w-5 shrink-0 text-sky-700"></i>
+          </button>
+        </div>
       </div>
     </section>
   </main>
@@ -18511,7 +18518,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 </style>
 <script src="./event-photo-gallery.js" defer></script>
 <script src="./portal-passkey-lock.js" defer></script>
-<script src="./transport-tracking.js?v=16" defer></script>
+<script src="./transport-tracking.js?v=17" defer></script>
 
 <style id="driver-app-only-layout">
 html[data-ashiana-native-role="driver"] #staff-side-drawer [data-role-module],
