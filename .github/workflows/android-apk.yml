@@ -23,8 +23,6 @@ jobs:
             label: Ashiana-Admin
           - role: staff
             label: Ashiana-Staff
-          - role: driver
-            label: Ashiana-Driver
           - role: transport
             label: Ashiana-Transport
           - role: student
