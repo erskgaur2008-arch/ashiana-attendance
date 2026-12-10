@@ -1,0 +1,47 @@
+name: Examination Admit Card Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'exam-admit-cards.js'
+      - 'sw.js'
+      - 'supabase/migrations/*exam_admit_card*'
+      - '.github/workflows/exam-admit-card-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  admit-card-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          node --check exam-admit-cards.js
+          node --check sw.js
+      - name: Check admin integration and migration
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const js = fs.readFileSync('exam-admit-cards.js', 'utf8');
+          const sql = fs.readFileSync('supabase/migrations/20261210090000_exam_admit_card_timetable.sql', 'utf8');
+          const checks = [
+            [html.includes('data-admin-page="exam-admit-cards"'), 'Admin navigation entry missing'],
+            [html.includes("'exam-admit-cards':{title:'Examination Admit Cards'"), 'Admin page registry missing'],
+            [html.includes('./exam-admit-cards.js?v=1'), 'Admit-card module script missing'],
+            [js.includes("currentAuthUser?.type") && js.includes("'ADMIN'"), 'Admin-only UI guard missing'],
+            [js.includes("from('student_roster')") && js.includes("from('exam_class_subjects')"), 'Existing student/exam data sources missing'],
+            [js.includes('window.print()') || js.includes('window.print'), 'Print workflow missing'],
+            [sql.includes('exam_date date') && sql.includes('start_time time') && sql.includes('end_time time'), 'Exam timetable columns missing']
+          ];
+          for (const [ok, message] of checks) {
+            if (!ok) throw new Error(message);
+          }
+          console.log('Admit-card syntax and integration checks passed.');
+          NODE
