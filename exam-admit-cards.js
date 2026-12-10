@@ -139,7 +139,7 @@ function ensure() {
   $('ea-preview-tab').onclick = () => setView('preview');
   $('ea-mobile-preview-tab').onclick = () => setView('preview');
   ['ea-school-name','ea-school-address','ea-board-line','ea-affiliation','ea-school-code','ea-exam-title','ea-watermark','ea-left-sign','ea-right-sign','ea-instructions','ea-venue','ea-report'].forEach(id => {
-    $(id).addEventListener('input', () => { if (id === 'ea-venue' || id === 'ea-report') renderPreview(); });
+    $(id).addEventListener('input', () => renderPreview());
   });
   $('ea-subjects').addEventListener('input', e => {
     if (e.target && e.target.dataset && e.target.dataset.k === 'exam_date') {
