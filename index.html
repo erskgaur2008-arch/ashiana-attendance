@@ -11557,10 +11557,10 @@ async function loadAdminStudentAttendance(){
           </div>
           <div class="qr-area">
             
-            <div class="valid">Property of<br><b>Ashiana Public School</b><br>Sector 46-A, Chandigarh<br>Scan to verify staff identity</div>
+            <div class="valid">Property of<br><b>${escapeIdCardHtml(school.name)}</b><br>${escapeIdCardHtml(school.address)}<br>Scan to verify staff identity</div>
             <div class="qrcode" id="bulk-qr-${index}"></div>
           </div>
-          <div class="footer">Authorized Staff Identification • Ashiana Public School</div>
+          <div class="footer">Authorized Staff Identification • ${escapeIdCardHtml(school.name)}</div>
         </div>`;
     }
 
@@ -11791,7 +11791,7 @@ window.addEventListener('load',async function(){
     function buildStaffIdCardExport(s){
       const v=x=>escapeIdCardHtml(x||'—'),logo=escapeIdCardHtml(new URL('logo 2.png',location.href).href),photo=String(s.avatarUrl||s.avatar_url||'').trim(),ph=photo?'<img src="'+escapeIdCardHtml(photo)+'" alt="Staff Photo">':'<div class="photo-fallback">'+escapeIdCardHtml(getStaffInitials(s.name))+'</div>';
       const payload={school:'ASHIANA_PUBLIC_SCHOOL',employee_id:s.empId||s.emp_id||'',name:s.name||'',role:s.role||'',department:s.department||'',gender:s.gender||'',dob:s.dob||'',valid_thru:s.validThru||s.valid_thru||''};
-      const html='<div class="staff-id-preview-card"><div class="id-top"><div class="id-school"><img class="id-logo" src="'+logo+'"><div class="id-school-name">ASHIANA PUBLIC SCHOOL</div><div class="id-school-sub">SECTOR 46-CHANDIGARH</div><div class="id-school-phone">PHONE: +91-9872500460</div><div class="id-school-aff">Affiliated to CBSE | Affiliation No. 2630065</div><div class="id-red-line"></div></div></div><div class="id-photo-wrap">'+ph+'</div><div class="id-name-band"><div class="id-name">'+v(s.name||'STAFF MEMBER')+'</div><div class="id-role">'+v(s.role||'STAFF')+'</div></div><div class="id-details"><div class="id-row"><span >Employee ID</span><b >'+v(s.empId||s.emp_id)+'</b></div><div class="id-row"><span >Gender</span><b >'+v(s.gender)+'</b></div><div class="id-row"><span >DOB</span><b >'+v(s.dob)+'</b></div><div class="id-row"><span >Valid Thru</span><b >'+v(s.validThru||s.valid_thru)+'</b></div><div class="id-row"><span >Phone</span><b >'+v(s.phone||s.mobile||s.mobileNumber)+'</b></div><div class="id-row"><span >Address</span><b >'+v(s.address||s.residentialAddress)+'</b></div></div><div class="id-qr-area"><div class="id-valid">Property of<br><strong>Ashiana Public School</strong><br>Sector 46-A, Chandigarh<br>Scan to verify staff identity</div><div class="id-qrcode"></div></div><div class="id-footer">Authorized Staff Identification • Ashiana Public School</div></div>';
+      const html='<div class="staff-id-preview-card"><div class="id-top"><div class="id-school"><img class="id-logo" src="'+logo+'"><div class="id-school-name">ASHIANA PUBLIC SCHOOL</div><div class="id-school-sub">SECTOR 46-CHANDIGARH</div><div class="id-school-phone">PHONE: +91-9872500460</div><div class="id-school-aff">Affiliated to CBSE | Affiliation No. 2630065</div><div class="id-red-line"></div></div></div><div class="id-photo-wrap">'+ph+'</div><div class="id-name-band"><div class="id-name">'+v(s.name||'STAFF MEMBER')+'</div><div class="id-role">'+v(s.role||'STAFF')+'</div></div><div class="id-details"><div class="id-row"><span >Employee ID</span><b >'+v(s.empId||s.emp_id)+'</b></div><div class="id-row"><span >Gender</span><b >'+v(s.gender)+'</b></div><div class="id-row"><span >DOB</span><b >'+v(s.dob)+'</b></div><div class="id-row"><span >Valid Thru</span><b >'+v(s.validThru||s.valid_thru)+'</b></div><div class="id-row"><span >Phone</span><b >'+v(s.phone||s.mobile||s.mobileNumber)+'</b></div><div class="id-row"><span >Address</span><b >'+v(s.address||s.residentialAddress)+'</b></div></div><div class="id-qr-area"><div class="id-valid">Property of<br><strong>${escapeIdCardHtml(school.name)}</strong><br>${escapeIdCardHtml(school.address)}<br>Scan to verify staff identity</div><div class="id-qrcode"></div></div><div class="id-footer">Authorized Staff Identification • ${escapeIdCardHtml(school.name)}</div></div>';
       return {html,payload};
     }
     async function exportIdCards(items,format,baseName){
@@ -11922,6 +11922,48 @@ window.addEventListener('load',async function(){
       if (window.lucide) lucide.createIcons();
     }
 
+    // Always resolve the latest school branding from the canonical Supabase profile.
+    // ID cards are standalone documents, so they must not use the legacy local logo file.
+    async function getCurrentSchoolIdentity() {
+      const fallback = {
+        school_name: "Ashiana Public School",
+        school_address: "Sector 46-A, Chandigarh",
+        phone_number: "",
+        email_address: "",
+        tagline: "",
+        logo_url: new URL("logo 2.png", window.location.href).href
+      };
+      try {
+        const client = supabaseClient || window.supabaseClient;
+        if (!client) return window.getAshianaSchoolProfile?.() || fallback;
+        const { data, error } = await client.from("school_profile_settings")
+          .select("school_name,school_address,phone_number,email_address,tagline,logo_path,updated_at")
+          .eq("school_code", "ashiana").maybeSingle();
+        if (error) throw error;
+        if (!data) return window.getAshianaSchoolProfile?.() || fallback;
+        let logoUrl = fallback.logo_url;
+        if (data.logo_path) {
+          logoUrl = client.storage.from("school-profile-assets").getPublicUrl(data.logo_path).data.publicUrl;
+          if (data.updated_at) logoUrl += (logoUrl.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(new Date(data.updated_at).getTime());
+        }
+        return { ...fallback, ...data, logo_url: logoUrl };
+      } catch (error) {
+        console.warn("Could not load current school identity for ID card:", error);
+        return window.getAshianaSchoolProfile?.() || fallback;
+      }
+    }
+    function schoolIdentityText(identity) {
+      const address = String(identity.school_address || "").trim();
+      const phone = String(identity.phone_number || "").trim();
+      const tagline = String(identity.tagline || "").trim();
+      return {
+        name: String(identity.school_name || "School").trim(),
+        address: address,
+        phone: phone ? "PHONE: " + phone : "",
+        tagline: tagline
+      };
+    }
+
     async function viewMyStaffIdCard() {
       const signedInRecord=currentAuthUser?.staffRecord||{};
       const resolvedStaff=staffDatabase.find(s => String(s.id)===String(signedInRecord.id) || (signedInRecord.empId && String(s.empId||"").trim().toLowerCase()===String(signedInRecord.empId).trim().toLowerCase()));
@@ -11952,8 +11994,10 @@ window.addEventListener('load',async function(){
         document.body.appendChild(modal);
       }
 
+      const identity = await getCurrentSchoolIdentity();
+      const school = schoolIdentityText(identity);
       const photo = String(staff.avatarUrl || staff.avatar_url || '').trim();
-      const logoUrl = new URL('logo 2.png', window.location.href).href;
+      const logoUrl = identity.logo_url;
       const photoHtml = photo
         ? `<img src="${escapeIdCardHtml(photo)}" alt="Staff Photo">`
         : `<div class="photo-fallback">${escapeIdCardHtml(getStaffInitials(staff.name))}</div>`;
@@ -11974,10 +12018,10 @@ window.addEventListener('load',async function(){
           <div class="id-top">
             <div class="id-school">
               <img class="id-logo" src="${escapeIdCardHtml(logoUrl)}" alt="Ashiana Public School">
-              <div class="id-school-name">ASHIANA PUBLIC SCHOOL</div>
-              <div class="id-school-sub">SECTOR 46-CHANDIGARH</div>
-              <div class="id-school-phone">PHONE: +91-9872500460</div>
-              <div class="id-school-aff">Affiliated to CBSE | Affiliation No. 2630065</div>
+              <div class="id-school-name">${escapeIdCardHtml(school.name)}</div>
+              <div class="id-school-sub">${escapeIdCardHtml(school.address)}</div>
+              <div class="id-school-phone">${escapeIdCardHtml(school.phone)}</div>
+              <div class="id-school-aff">${escapeIdCardHtml(school.tagline)}</div>
               <div class="id-red-line"></div>
               
             </div>
@@ -12128,8 +12172,10 @@ window.addEventListener('load',async function(){
         return;
       }
 
+      const identity = await getCurrentSchoolIdentity();
+      const school = schoolIdentityText(identity);
       const photo = String(staff.avatarUrl || staff.avatar_url || '').trim();
-      const logoUrl = new URL('logo 2.png', window.location.href).href;
+      const logoUrl = identity.logo_url;
       const photoHtml = photo
         ? `<img src="${escapeIdCardHtml(photo)}" alt="Staff Photo">`
         : `<div class="photo-fallback">${escapeIdCardHtml(getStaffInitials(staff.name))}</div>`;
@@ -12257,10 +12303,10 @@ window.addEventListener('load',async function(){
       <div class="school">
         <img class="school-logo" src="${escapeIdCardHtml(logoUrl)}" alt="Ashiana Public School">
         <div class="school-copy">
-          <div class="school-name">ASHIANA PUBLIC SCHOOL</div>
-          <div class="school-sub">SECTOR 46-CHANDIGARH</div>
-          <div class="school-phone">PHONE: +91-9872500460</div>
-          <div class="school-aff">Affiliated to CBSE | Affiliation No. 2630065</div>
+          <div class="school-name">${escapeIdCardHtml(school.name)}</div>
+          <div class="school-sub">${escapeIdCardHtml(school.address)}</div>
+          <div class="school-phone">${escapeIdCardHtml(school.phone)}</div>
+          <div class="school-aff">${escapeIdCardHtml(school.tagline)}</div>
           <div class="school-line"></div>
           
         </div>
