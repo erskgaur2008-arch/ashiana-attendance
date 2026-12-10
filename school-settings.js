@@ -106,7 +106,18 @@ function syncAcademicSession(label){
  const login=$('admin-login-academic-session');if(login){let option=[...login.options].find(x=>x.value===key);if(!option){option=document.createElement('option');option.value=key;option.textContent=display+' · School setting';login.appendChild(option);}login.value=key;}
  window.dispatchEvent(new CustomEvent('ashiana:school-profile-updated',{detail:{...profile,academic_session_label:label}}));
 }
+function updateTextIdentity(root){
+ const old=window.ASHIANA_SCHOOL_PROFILE||DEFAULTS;
+ const pairs=[
+  [old.school_name,profile.school_name],[DEFAULTS.school_name,profile.school_name],
+  [old.school_address,profile.school_address],[DEFAULTS.school_address,profile.school_address],
+  [old.phone_number,profile.phone_number],[old.email_address,profile.email_address]
+ ].filter(x=>x[0]&&x[1]&&x[0]!==x[1]);
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+ while((node=walker.nextNode())){let value=node.nodeValue;for(const [from,to] of pairs)value=value.split(from).join(to);if(value!==node.nodeValue)node.nodeValue=value;}
+}
 function applyEverywhere(){
+ updateTextIdentity(document);
  const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,tagline:profile.tagline,session:profile.academic_session_label||''};
  document.querySelectorAll('[data-school-setting]').forEach(el=>{
   const key=el.getAttribute('data-school-setting');if(key==='logo'){if(logoUrl)el.src=logoUrl;else if(!el.dataset.defaultSrc)el.src='./logo%202.png';}
@@ -136,4 +147,8 @@ async function boot(){
  }catch(e){console.warn('School profile could not be loaded:',e.message);}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+if(typeof MutationObserver!=='undefined'){
+ const observer=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)updateTextIdentity(node);});
+ observer.observe(document.documentElement,{childList:true,subtree:true});
+}
 })();
