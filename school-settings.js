@@ -44,6 +44,9 @@ function ensureModal(){
  $('school-settings-form').addEventListener('submit',save);
  wrap.addEventListener('click',e=>{if(e.target===wrap)window.closeSchoolSettings();});
 }
+function publicLogoUrl(c,row){if(!row?.logo_path)return '';let url=c.storage.from(BUCKET).getPublicUrl(row.logo_path).data.publicUrl;const stamp=row.updated_at?new Date(row.updated_at).getTime():Date.now();return url+(url.includes('?')?'&':'?')+'v='+encodeURIComponent(stamp);}
+async function refreshProfileFromServer(){const c=await client();const r=await c.from('school_profile_settings').select('*').eq('school_code','ashiana').maybeSingle();if(r.error)throw r.error;if(r.data){profile={...DEFAULTS,...r.data};logoUrl=publicLogoUrl(c,r.data);const session=profile.academic_session_id?sessions.find(x=>x.id===profile.academic_session_id):null;if(session)profile.academic_session_label=session.label;applyEverywhere();}return {...profile,logo_url:logoUrl};}
+window.refreshAshianaSchoolProfile=refreshProfileFromServer;
 function status(message,error=false){const el=$('school-settings-status');if(!el)return;el.textContent=message;el.className='rounded-xl p-3 text-xs '+(error?'bg-rose-50 text-rose-800':'bg-emerald-50 text-emerald-800');}
 function fill(){
  $('school-settings-name').value=profile.school_name||DEFAULTS.school_name;
@@ -65,7 +68,7 @@ async function load(){
   ]);
   if(p.error)throw p.error;if(s.error)throw s.error;
   profile={...DEFAULTS,...(p.data||{})};sessions=s.data||[];profile.academic_session_label=sessions.find(x=>x.id===profile.academic_session_id)?.label||sessions.find(x=>x.is_active)?.label||sessions[0]?.label||'';if(!profile.academic_session_id)profile.academic_session_id=sessions.find(x=>x.is_active)?.id||sessions[0]?.id||null;
-  logoUrl=profile.logo_path?c.storage.from(BUCKET).getPublicUrl(profile.logo_path).data.publicUrl:'';
+  logoUrl=publicLogoUrl(c,profile);
   fill();applyEverywhere();status('Saved school profile loaded.');
  }catch(e){status(e.message||'Could not load school settings.',true);}
  finally{loading=false;}
