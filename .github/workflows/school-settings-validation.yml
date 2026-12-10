@@ -1,0 +1,51 @@
+name: School Settings Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'school-settings.js'
+      - 'sw.js'
+      - 'docs/SCHOOL-SETTINGS.md'
+      - 'supabase/migrations/*school_global_profile_settings.sql'
+      - 'supabase/migrations/*school_profile_public_read_for_branding.sql'
+      - '.github/workflows/school-settings-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  school-settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          node --check school-settings.js
+          node --check sw.js
+      - name: Check integration and security expectations
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const js = fs.readFileSync('school-settings.js', 'utf8');
+          const migration = fs.readFileSync('supabase/migrations/20261210190635_school_global_profile_settings.sql', 'utf8');
+          const publicRead = fs.readFileSync('supabase/migrations/20261210190702_school_profile_public_read_for_branding.sql', 'utf8');
+          const checks = [
+            [html.includes('admin-nav-school-settings'), 'Admin menu item missing'],
+            [html.includes("'school-settings':{title:'School Settings'"), 'Admin page registry missing'],
+            [html.includes('./school-settings.js?v=1'), 'School settings module not loaded'],
+            [html.includes('data-school-setting="logo"') && html.includes('data-school-setting="name"'), 'Shared logo/name hooks missing'],
+            [js.includes("school_profile_settings") && js.includes("academic_sessions"), 'Supabase profile/session integration missing'],
+            [js.includes("currentAuthUser?.type==='ADMIN'"), 'Admin-only UI guard missing'],
+            [js.includes("school-admit-card-assets") === false, 'Unexpected dependency on admit-card asset bucket'],
+            [js.includes("school_admit_card_settings"), 'Admit-card identity sync missing'],
+            [migration.includes('private.is_admin()') && migration.includes('school-profile-assets'), 'Admin write policies/logo bucket missing'],
+            [publicRead.includes('to anon, authenticated') && publicRead.includes('public = true'), 'Shared school identity read policy missing']
+          ];
+          for (const [ok, message] of checks) if (!ok) throw new Error(message);
+          console.log('School settings integration and policy checks passed.');
+          NODE
