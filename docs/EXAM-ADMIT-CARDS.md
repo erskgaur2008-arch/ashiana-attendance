@@ -5,7 +5,7 @@ The Administrator dashboard includes an Examination Admit Card Studio at **Admin
 ## Requirements
 
 - The existing examination setup must have an academic session, examination, class/section, and active subject mappings.
-- Apply `supabase/migrations/20261210090000_exam_admit_card_timetable.sql` and `supabase/migrations/20261211090000_school_admit_card_branding.sql` to the intended Supabase project before using all Studio features.
+- Apply `supabase/migrations/20261210090000_exam_admit_card_timetable.sql` and `supabase/migrations/20261210184558_school_admit_card_branding.sql` to the intended Supabase project before using all Studio features.
 - The signed-in user must be an authorized administrator. Existing exam timetable policies remain in place. The branding settings table and its private Storage bucket use the existing `private.is_admin()` authorization helper.
 - Student records remain in `student_roster`; the Studio never creates or modifies student records.
 
@@ -39,6 +39,6 @@ The Administrator dashboard includes an Examination Admit Card Studio at **Admin
 ## Database migrations
 
 - `20261210090000_exam_admit_card_timetable.sql`: adds timetable fields to existing class/subject examination mappings.
-- `20261211090000_school_admit_card_branding.sql`: adds admin-only school branding settings and a private Storage bucket for signature/stamp images.
+- `20261210184558_school_admit_card_branding.sql`: adds admin-only school branding settings and a private Storage bucket for signature/stamp images.
 
 Adding a migration file to GitHub does not apply it to a live database. Confirm the target Supabase project and migration status before release.
