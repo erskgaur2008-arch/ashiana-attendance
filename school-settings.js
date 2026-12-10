@@ -121,7 +121,7 @@ function applyEverywhere(){
  const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,tagline:profile.tagline,session:profile.academic_session_label||''};
  document.querySelectorAll('[data-school-setting]').forEach(el=>{
   const key=el.getAttribute('data-school-setting');if(key==='logo'){if(logoUrl)el.src=logoUrl;else if(!el.dataset.defaultSrc)el.src='./logo%202.png';}
-  else if(Object.prototype.hasOwnProperty.call(map,key)&&map[key])el.textContent=map[key];
+  else if(Object.prototype.hasOwnProperty.call(map,key))el.textContent=map[key]||'';
  });
  document.querySelectorAll('img[data-school-setting="logo"]').forEach(img=>{img.alt=(profile.school_name||DEFAULTS.school_name)+' logo';});
  const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=(profile.school_name||DEFAULTS.school_name)+' portal for attendance, school updates and student services.'+(profile.tagline?' '+profile.tagline:'');
