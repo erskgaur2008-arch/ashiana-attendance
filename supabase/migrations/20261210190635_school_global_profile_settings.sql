@@ -13,11 +13,9 @@ create table if not exists public.school_profile_settings (
 );
 alter table public.school_profile_settings enable row level security;
 grant select, insert, update, delete on public.school_profile_settings to authenticated;
-grant select on public.school_profile_settings to anon, authenticated;
 drop policy if exists school_profile_settings_admin_select on public.school_profile_settings;
-drop policy if exists school_profile_settings_public_select on public.school_profile_settings;
-create policy school_profile_settings_public_select on public.school_profile_settings
-  for select to anon, authenticated using (school_code = 'ashiana');
+create policy school_profile_settings_admin_select on public.school_profile_settings
+  for select to authenticated using (private.is_admin() and school_code = 'ashiana');
 drop policy if exists school_profile_settings_admin_insert on public.school_profile_settings;
 create policy school_profile_settings_admin_insert on public.school_profile_settings
   for insert to authenticated with check (private.is_admin() and school_code = 'ashiana');
@@ -29,8 +27,8 @@ drop policy if exists school_profile_settings_admin_delete on public.school_prof
 create policy school_profile_settings_admin_delete on public.school_profile_settings
   for delete to authenticated using (private.is_admin() and school_code = 'ashiana');
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('school-profile-assets', 'school-profile-assets', true, 5242880, array['image/jpeg','image/png','image/webp','image/svg+xml'])
-on conflict (id) do update set public = true, file_size_limit = 5242880,
+values ('school-profile-assets', 'school-profile-assets', false, 5242880, array['image/jpeg','image/png','image/webp','image/svg+xml'])
+on conflict (id) do update set public = false, file_size_limit = 5242880,
   allowed_mime_types = array['image/jpeg','image/png','image/webp','image/svg+xml'];
 drop policy if exists school_profile_assets_admin_select on storage.objects;
 drop policy if exists school_profile_assets_admin_insert on storage.objects;
