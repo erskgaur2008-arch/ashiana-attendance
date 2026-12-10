@@ -11936,8 +11936,19 @@ window.addEventListener('load',async function(){
         logo_url: new URL("logo 2.png", window.location.href).href
       };
       try {
-        const client = supabaseClient || window.supabaseClient;
-        if (!client) return window.getAshianaSchoolProfile?.() || fallback;
+        // Use the same canonical Supabase client/profile loader as School Settings.
+        // The previous code only checked the legacy supabaseClient globals, which
+        // can be absent in the staff portal and silently returned the old logo.
+        if (typeof window.refreshAshianaSchoolProfile === "function") {
+          const fresh = await window.refreshAshianaSchoolProfile();
+          if (fresh && fresh.school_name) {
+            return { ...fallback, ...fresh, logo_url: fresh.logo_url || fallback.logo_url };
+          }
+        }
+        const client = typeof window.__ashianaGetMainSupabaseClient === "function"
+          ? await window.__ashianaGetMainSupabaseClient()
+          : (typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient);
+        if (!client) throw new Error("Canonical school profile client is unavailable");
         const { data, error } = await client.from("school_profile_settings")
           .select("school_name,school_address,phone_number,email_address,tagline,logo_path,updated_at")
           .eq("school_code", "ashiana").maybeSingle();
@@ -11946,12 +11957,14 @@ window.addEventListener('load',async function(){
         let logoUrl = fallback.logo_url;
         if (data.logo_path) {
           logoUrl = client.storage.from("school-profile-assets").getPublicUrl(data.logo_path).data.publicUrl;
-          if (data.updated_at) logoUrl += (logoUrl.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(new Date(data.updated_at).getTime());
+          const stamp = data.updated_at ? new Date(data.updated_at).getTime() : Date.now();
+          logoUrl += (logoUrl.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(stamp);
         }
         return { ...fallback, ...data, logo_url: logoUrl };
       } catch (error) {
-        console.warn("Could not load current school identity for ID card:", error);
-        return window.getAshianaSchoolProfile?.() || fallback;
+        console.warn("Could not refresh canonical school identity for ID card:", error);
+        const cached = window.getAshianaSchoolProfile?.() || window.ASHIANA_SCHOOL_PROFILE;
+        return cached?.school_name ? { ...fallback, ...cached, logo_url: cached.logo_url || fallback.logo_url } : fallback;
       }
     }
     function schoolIdentityText(identity) {
@@ -19574,6 +19587,6 @@ body.admin-utility-page-open{overflow:hidden!important}
   </section>
 </div>
 <script src="./exam-admit-cards.js?v=2"></script>
-<script src="./school-settings.js?v=1" defer></script>
+<script src="./school-settings.js?v=2" defer></script>
 </body>
 </html>
