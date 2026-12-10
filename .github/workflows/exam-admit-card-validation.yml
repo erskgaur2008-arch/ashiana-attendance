@@ -33,7 +33,7 @@ jobs:
           const html = fs.readFileSync('index.html', 'utf8');
           const js = fs.readFileSync('exam-admit-cards.js', 'utf8');
           const sql = fs.readFileSync('supabase/migrations/20261210090000_exam_admit_card_timetable.sql', 'utf8');
-          const branding = fs.readFileSync('supabase/migrations/20261211090000_school_admit_card_branding.sql', 'utf8');
+          const branding = fs.readFileSync('supabase/migrations/20261210184558_school_admit_card_branding.sql', 'utf8');
           const checks = [
             [html.includes('data-admin-page="exam-admit-cards"'), 'Admin navigation entry missing'],
             [html.includes("'exam-admit-cards':{title:'Examination Admit Cards'"), 'Admin page registry missing'],
