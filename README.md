@@ -304,3 +304,8 @@ This README consolidates requirements and status reported during development; it
 ---
 
 Maintained for Ashiana Public School. Keep this document aligned with current code, workflows, backend configuration, and verified production behavior.
+
+
+### Global School Settings
+
+Administrators can manage the canonical school identity from **Admin Menu → School Settings**. The settings include the school logo, name, address, phone, email, tagline, and an existing academic session. The school profile is stored in Supabase and shared with the login page, application branding, supported dashboards, and examination admit cards. The logo is stored in Supabase Storage; administrators control edits, while school identity/logo reads are available to app visitors. Student records and academic-session records are not created or changed by this settings page.

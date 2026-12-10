@@ -1986,10 +1986,10 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
         
         <div>
           <h1 class="text-xs sm:text-base font-extrabold leading-tight tracking-tight flex items-center space-x-1.5 text-white">
-            <span class="tracking-wide">ASHIANA PUBLIC SCHOOL</span>
+            <span class="tracking-wide" data-school-setting="name">ASHIANA PUBLIC SCHOOL</span>
             <span class="text-[8px] sm:text-[9px] uppercase tracking-widest bg-emerald-400/20 text-emerald-200 font-bold px-1.5 py-0.5 rounded-full border border-emerald-400/30">EduPunch</span>
           </h1>
-          <p class="text-[9px] sm:text-[11px] text-emerald-200/90 font-medium truncate max-w-[190px] sm:max-w-none">Sector 46-A, Chandigarh • Staff Portal</p>
+          <p class="text-[9px] sm:text-[11px] text-emerald-200/90 font-medium truncate max-w-[190px] sm:max-w-none"><span data-school-setting="address">Sector 46-A, Chandigarh</span> • Staff Portal</p><p data-school-setting="tagline" class="mt-1 text-[9px] text-emerald-100/80"></p>
         </div>
       </div>
 
@@ -2041,7 +2041,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
     <div id="auth-gateway-view" class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden my-auto">
       <div id="login-hero" class="bg-gradient-to-br from-emerald-950 via-[#064E3B] to-emerald-900 p-6 text-white text-center relative overflow-hidden">
         <div class="login-school-logo w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-3 rounded-full bg-white p-1 shadow-lg border-2 border-emerald-400/50 flex items-center justify-center overflow-hidden">
-          <img src="logo 2.png" alt="Ashiana Public School" 
+          <img data-school-setting="logo" data-default-src="logo 2.png" src="logo 2.png" alt="Ashiana Public School" 
                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');" 
                class="w-full h-full object-cover rounded-full">
           <svg class="w-full h-full hidden" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -3274,7 +3274,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
       <div class="login-home-credit">
         Developed by <a href="https://wa.me/918360484931" target="_blank" rel="noopener noreferrer" aria-label="Chat with ER. SK GAUR on WhatsApp" class="font-bold text-emerald-700 hover:text-emerald-800 hover:underline">ER. SK GAUR</a><br>
         © 2026 Ashiana Public School. All rights reserved.<br>
-        <span class="login-home-links"><a href="mailto:ashianapublicschool@gmail.com" class="hover:underline">ashianapublicschool@gmail.com</a>&nbsp; • &nbsp;<a href="tel:+919872500460" class="hover:underline">+91-9872500460</a></span><br>
+        <span class="login-home-links"><a data-school-setting="email" href="mailto:ashianapublicschool@gmail.com" class="hover:underline">ashianapublicschool@gmail.com</a>&nbsp; • &nbsp;<a data-school-setting="phone" href="tel:+919872500460" class="hover:underline">+91-9872500460</a></span><br>
         <span class="login-home-links"><a href="./privacy-policy.html" class="hover:underline" aria-label="Read Privacy Policy">Privacy Policy</a>&nbsp; • &nbsp;<a href="./terms-of-service.html" class="hover:underline" aria-label="Read Terms of Service">Terms of Service</a>&nbsp; • &nbsp;<a href="./help-support.html" class="hover:underline" aria-label="Get Help and Support">Help &amp; Support</a></span>
       </div>
     </section>
@@ -3933,11 +3933,11 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <button type="button" id="admin-menu-open" class="admin-dashboard-menu-button" aria-label="Open navigation menu" aria-controls="admin-side-menu" aria-expanded="false">
             <i data-lucide="menu"></i>
           </button>
-          <h1>Dashboard <span class="admin-dashboard-session-context"><span>Academic session</span><strong id="admin-selected-academic-session">2026–2027</strong></span></h1>
+          <h1>Dashboard <span class="admin-dashboard-session-context"><span>Academic session</span><strong id="admin-selected-academic-session" data-school-setting="session">2026–2027</strong></span></h1>
         </div>
         <div class="admin-dashboard-actions admin-dashboard-compact-actions">
           <div class="admin-dashboard-logo admin-dashboard-compact-logo">
-            <img src="logo%202.png" alt="Ashiana Public School logo" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
+            <img data-school-setting="logo" data-default-src="logo%202.png" src="logo%202.png" alt="Ashiana Public School logo" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
             <span class="hidden">A</span>
           </div>
         </div>
@@ -3956,6 +3956,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         <button type="button" data-admin-page="student-portal" onclick="window.openAdminMenuPage('student-portal')" title="Student Portal Management"><i data-lucide="panels-top-left"></i><span>Student Portal</span></button>
         <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
         <button type="button" id="admin-nav-exam-admit-cards" data-admin-page="exam-admit-cards" onclick="window.openAdminMenuPage('exam-admit-cards')" title="Create and print examination admit cards"><i data-lucide="ticket-check"></i><span>Admit Cards</span></button>
+        <button type="button" id="admin-nav-school-settings" data-admin-page="school-settings" onclick="window.openAdminMenuPage('school-settings')" title="Manage official school identity"><i data-lucide="school"></i><span>School Settings</span></button>
         <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
         <button type="button" id="admin-nav-transfer-certificate" data-admin-page="transfer-certificate" onclick="window.openAdminMenuPage('transfer-certificate')" title="Issue a Transfer Certificate"><i data-lucide="file-check-2"></i><span>Issue Certificate</span></button>
         <button type="button" id="admin-nav-transfer-certificate-archive" data-admin-page="transfer-certificate-archive" onclick="window.openAdminMenuPage('transfer-certificate-archive')" title="View and download issued certificates"><i data-lucide="archive"></i><span>Issued Certificate Archive</span></button>
@@ -19181,6 +19182,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'student-portal':{title:'Student Portal',tab:'student-portal'},
     'report-cards':{title:'Report Cards',tab:'report-cards'},
     'exam-admit-cards':{title:'Examination Admit Cards',modalId:'admin-exam-admit-card-modal',open:()=>window.openExamAdmitCardGenerator(),close:()=>window.closeExamAdmitCardGenerator()},
+    'school-settings':{title:'School Settings',modalId:'admin-school-settings-modal',open:()=>window.openSchoolSettings(),close:()=>window.closeSchoolSettings()},
     'students':{title:'Students',tab:'students'},
     'transfer-certificate':{title:'Issue Certificate',tab:'transfer-certificate'},
     'transfer-certificate-archive':{title:'Issued Certificate Archive',tab:'transfer-certificate-archive'},
@@ -19524,5 +19526,6 @@ body.admin-utility-page-open{overflow:hidden!important}
   </section>
 </div>
 <script src="./exam-admit-cards.js?v=2"></script>
+<script src="./school-settings.js?v=1" defer></script>
 </body>
 </html>
