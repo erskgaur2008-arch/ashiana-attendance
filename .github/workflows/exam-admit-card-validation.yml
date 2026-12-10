@@ -7,7 +7,9 @@ on:
       - 'index.html'
       - 'exam-admit-cards.js'
       - 'sw.js'
+      - 'docs/EXAM-ADMIT-CARDS.md'
       - 'supabase/migrations/*exam_admit_card*'
+      - 'supabase/migrations/*school_admit_card*'
       - '.github/workflows/exam-admit-card-validation.yml'
   workflow_dispatch:
 
@@ -24,24 +26,30 @@ jobs:
         run: |
           node --check exam-admit-cards.js
           node --check sw.js
-      - name: Check admin integration and migration
+      - name: Check admin integration, privacy, and migrations
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('index.html', 'utf8');
           const js = fs.readFileSync('exam-admit-cards.js', 'utf8');
           const sql = fs.readFileSync('supabase/migrations/20261210090000_exam_admit_card_timetable.sql', 'utf8');
+          const branding = fs.readFileSync('supabase/migrations/20261211090000_school_admit_card_branding.sql', 'utf8');
           const checks = [
             [html.includes('data-admin-page="exam-admit-cards"'), 'Admin navigation entry missing'],
             [html.includes("'exam-admit-cards':{title:'Examination Admit Cards'"), 'Admin page registry missing'],
-            [html.includes('./exam-admit-cards.js?v=1'), 'Admit-card module script missing'],
-            [js.includes("currentAuthUser?.type") && js.includes("'ADMIN'"), 'Admin-only UI guard missing'],
+            [html.includes('./exam-admit-cards.js?v=2'), 'Updated admit-card module script missing'],
+            [js.includes("currentAuthUser") && js.includes("'ADMIN'"), 'Admin-only UI guard missing'],
             [js.includes("from('student_roster')") && js.includes("from('exam_class_subjects')"), 'Existing student/exam data sources missing'],
+            [js.includes("school_admit_card_settings") && js.includes("school-admit-card-assets"), 'Persistent branding storage integration missing'],
+            [js.includes('data-qr') && js.includes('opaqueQr'), 'Privacy-safe QR reference missing'],
+            [js.includes('function parseCsv') && js.includes('admission_number'), 'Roster CSV selection missing'],
+            [js.includes('function dayFmt') && js.includes('weekday'), 'Weekday display helper missing'],
             [js.includes('window.print()') || js.includes('window.print'), 'Print workflow missing'],
-            [sql.includes('exam_date date') && sql.includes('start_time time') && sql.includes('end_time time'), 'Exam timetable columns missing']
+            [sql.includes('exam_date date') && sql.includes('start_time time') && sql.includes('end_time time'), 'Exam timetable columns missing'],
+            [branding.includes('private.is_admin()') && branding.includes('school-admit-card-assets') && branding.includes('enable row level security'), 'Admin-only branding database/storage policies missing']
           ];
           for (const [ok, message] of checks) {
             if (!ok) throw new Error(message);
           }
-          console.log('Admit-card syntax and integration checks passed.');
+          console.log('Admit-card syntax, integration, and privacy checks passed.');
           NODE
