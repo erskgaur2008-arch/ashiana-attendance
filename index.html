@@ -3955,6 +3955,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 
         <button type="button" data-admin-page="student-portal" onclick="window.openAdminMenuPage('student-portal')" title="Student Portal Management"><i data-lucide="panels-top-left"></i><span>Student Portal</span></button>
         <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
+        <button type="button" id="admin-nav-exam-admit-cards" data-admin-page="exam-admit-cards" onclick="window.openAdminMenuPage('exam-admit-cards')" title="Create and print examination admit cards"><i data-lucide="ticket-check"></i><span>Admit Cards</span></button>
         <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
         <button type="button" id="admin-nav-transfer-certificate" data-admin-page="transfer-certificate" onclick="window.openAdminMenuPage('transfer-certificate')" title="Issue a Transfer Certificate"><i data-lucide="file-check-2"></i><span>Issue Certificate</span></button>
         <button type="button" id="admin-nav-transfer-certificate-archive" data-admin-page="transfer-certificate-archive" onclick="window.openAdminMenuPage('transfer-certificate-archive')" title="View and download issued certificates"><i data-lucide="archive"></i><span>Issued Certificate Archive</span></button>
@@ -19179,6 +19180,7 @@ body.admin-utility-page-open{overflow:hidden!important}
   const pages={
     'student-portal':{title:'Student Portal',tab:'student-portal'},
     'report-cards':{title:'Report Cards',tab:'report-cards'},
+    'exam-admit-cards':{title:'Examination Admit Cards',modalId:'admin-exam-admit-card-modal',open:()=>window.openExamAdmitCardGenerator(),close:()=>window.closeExamAdmitCardGenerator()},
     'students':{title:'Students',tab:'students'},
     'transfer-certificate':{title:'Issue Certificate',tab:'transfer-certificate'},
     'transfer-certificate-archive':{title:'Issued Certificate Archive',tab:'transfer-certificate-archive'},
@@ -19521,5 +19523,6 @@ body.admin-utility-page-open{overflow:hidden!important}
     </form>
   </section>
 </div>
+<script src="./exam-admit-cards.js?v=1"></script>
 </body>
 </html>
