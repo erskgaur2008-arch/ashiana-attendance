@@ -64,7 +64,7 @@ async function load(){
    c.from('academic_sessions').select('id,label,is_active').eq('school_code','ashiana').order('starts_on',{ascending:false})
   ]);
   if(p.error)throw p.error;if(s.error)throw s.error;
-  profile={...DEFAULTS,...(p.data||{})};sessions=s.data||[];
+  profile={...DEFAULTS,...(p.data||{})};sessions=s.data||[];profile.academic_session_label=sessions.find(x=>x.id===profile.academic_session_id)?.label||sessions.find(x=>x.is_active)?.label||sessions[0]?.label||'';if(!profile.academic_session_id)profile.academic_session_id=sessions.find(x=>x.is_active)?.id||sessions[0]?.id||null;
   logoUrl=profile.logo_path?c.storage.from(BUCKET).getPublicUrl(profile.logo_path).data.publicUrl:'';
   fill();applyEverywhere();status('Saved school profile loaded.');
  }catch(e){status(e.message||'Could not load school settings.',true);}
@@ -114,6 +114,7 @@ function applyEverywhere(){
  });
  document.querySelectorAll('img[data-school-setting="logo"]').forEach(img=>{img.alt=(profile.school_name||DEFAULTS.school_name)+' logo';});
  const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=(profile.school_name||DEFAULTS.school_name)+' portal for attendance, school updates and student services.'+(profile.tagline?' '+profile.tagline:'');
+ document.querySelectorAll('[data-school-setting=phone]').forEach(el=>{if(profile.phone_number)el.textContent=profile.phone_number;});document.querySelectorAll('[data-school-setting=email]').forEach(el=>{if(profile.email_address)el.textContent=profile.email_address;});
  document.title=(profile.school_name||DEFAULTS.school_name)+' | Attendance & School Portal';
  window.ASHIANA_SCHOOL_PROFILE={...profile,logo_url:logoUrl,academic_session_label:profile.academic_session_label||''};
  window.dispatchEvent(new CustomEvent('ashiana:school-profile-updated',{detail:window.ASHIANA_SCHOOL_PROFILE}));
