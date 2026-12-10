@@ -11522,7 +11522,8 @@ async function loadAdminStudentAttendance(){
       printBulkStaffIdCards(ids);
     }
 
-    function makeBulkIdCardHtml(staff, logoUrl, index) {
+    function makeBulkIdCardHtml(staff, identity, index) {
+      const school = schoolIdentityText(identity);
       const photo = String(staff.avatarUrl || staff.avatar_url || '').trim();
       const photoHtml = photo
         ? `<img class="photo-img" src="${escapeIdCardHtml(photo)}" alt="Staff Photo">`
@@ -11533,10 +11534,10 @@ async function loadAdminStudentAttendance(){
             <div class="school">
               <img class="school-logo" src="${escapeIdCardHtml(logoUrl)}" alt="Ashiana Public School">
               <div class="school-copy">
-                <div class="school-name">ASHIANA PUBLIC SCHOOL</div>
-                <div class="school-sub">SECTOR 46-CHANDIGARH</div>
-                <div class="school-phone">PHONE: +91-9872500460</div>
-                <div class="school-aff">Affiliated to CBSE | Affiliation No. 2630065</div>
+                <div class="school-name">${escapeIdCardHtml(school.name)}</div>
+                <div class="school-sub">${escapeIdCardHtml(school.address)}</div>
+                <div class="school-phone">${escapeIdCardHtml(school.phone)}</div>
+                <div class="school-aff">${escapeIdCardHtml(school.tagline)}</div>
                 <div class="school-line"></div>
                 
               </div>
@@ -11586,8 +11587,8 @@ async function loadAdminStudentAttendance(){
       }
       setupPrintWindowBackHandling(win);
 
-      const logoUrl = new URL('logo 2.png', window.location.href).href;
-      const cards = selectedStaff.map((s, i) => makeBulkIdCardHtml(s, logoUrl, i));
+      const identity = await getCurrentSchoolIdentity();
+      const cards = selectedStaff.map((s, i) => makeBulkIdCardHtml(s, identity, i));
       const pages = [];
       for (let i = 0; i < cards.length; i += 9) {
         pages.push(`<div class="page">${cards.slice(i, i + 9).join('')}</div>`);
@@ -11788,18 +11789,19 @@ window.addEventListener('load',async function(){
       if(idCardExportLibrariesPromise)return idCardExportLibrariesPromise;
       idCardExportLibrariesPromise=(async()=>{const load=(src,ready)=>new Promise((resolve,reject)=>{if(ready())return resolve();const e=document.createElement('script');e.src=src;e.async=true;e.onload=()=>ready()?resolve():reject(new Error('Download library initialization failed.'));e.onerror=()=>reject(new Error('Could not load download library.'));document.head.appendChild(e);});await load('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',()=>typeof window.html2canvas==='function');await load('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',()=>!!window.jspdf?.jsPDF);await load('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',()=>typeof window.JSZip==='function');})().catch(e=>{idCardExportLibrariesPromise=null;throw e;});return idCardExportLibrariesPromise;
     }
-    function buildStaffIdCardExport(s){
-      const v=x=>escapeIdCardHtml(x||'—'),logo=escapeIdCardHtml(new URL('logo 2.png',location.href).href),photo=String(s.avatarUrl||s.avatar_url||'').trim(),ph=photo?'<img src="'+escapeIdCardHtml(photo)+'" alt="Staff Photo">':'<div class="photo-fallback">'+escapeIdCardHtml(getStaffInitials(s.name))+'</div>';
+    function buildStaffIdCardExport(s,identity){
+      const school=schoolIdentityText(identity),v=x=>escapeIdCardHtml(x||'—'),logo=escapeIdCardHtml(identity.logo_url),photo=String(s.avatarUrl||s.avatar_url||'').trim(),ph=photo?'<img src="'+escapeIdCardHtml(photo)+'" alt="Staff Photo">':'<div class="photo-fallback">'+escapeIdCardHtml(getStaffInitials(s.name))+'</div>';
       const payload={school:'ASHIANA_PUBLIC_SCHOOL',employee_id:s.empId||s.emp_id||'',name:s.name||'',role:s.role||'',department:s.department||'',gender:s.gender||'',dob:s.dob||'',valid_thru:s.validThru||s.valid_thru||''};
-      const html='<div class="staff-id-preview-card"><div class="id-top"><div class="id-school"><img class="id-logo" src="'+logo+'"><div class="id-school-name">ASHIANA PUBLIC SCHOOL</div><div class="id-school-sub">SECTOR 46-CHANDIGARH</div><div class="id-school-phone">PHONE: +91-9872500460</div><div class="id-school-aff">Affiliated to CBSE | Affiliation No. 2630065</div><div class="id-red-line"></div></div></div><div class="id-photo-wrap">'+ph+'</div><div class="id-name-band"><div class="id-name">'+v(s.name||'STAFF MEMBER')+'</div><div class="id-role">'+v(s.role||'STAFF')+'</div></div><div class="id-details"><div class="id-row"><span >Employee ID</span><b >'+v(s.empId||s.emp_id)+'</b></div><div class="id-row"><span >Gender</span><b >'+v(s.gender)+'</b></div><div class="id-row"><span >DOB</span><b >'+v(s.dob)+'</b></div><div class="id-row"><span >Valid Thru</span><b >'+v(s.validThru||s.valid_thru)+'</b></div><div class="id-row"><span >Phone</span><b >'+v(s.phone||s.mobile||s.mobileNumber)+'</b></div><div class="id-row"><span >Address</span><b >'+v(s.address||s.residentialAddress)+'</b></div></div><div class="id-qr-area"><div class="id-valid">Property of<br><strong>${escapeIdCardHtml(school.name)}</strong><br>${escapeIdCardHtml(school.address)}<br>Scan to verify staff identity</div><div class="id-qrcode"></div></div><div class="id-footer">Authorized Staff Identification • ${escapeIdCardHtml(school.name)}</div></div>';
+      const html='<div class="staff-id-preview-card"><div class="id-top"><div class="id-school"><img class="id-logo" src="'+logo+'"><div class="id-school-name">'+escapeIdCardHtml(school.name)+'</div><div class="id-school-sub">'+escapeIdCardHtml(school.address)+'</div><div class="id-school-phone">'+escapeIdCardHtml(school.phone)+'</div><div class="id-school-aff">'+escapeIdCardHtml(school.tagline)+'</div><div class="id-red-line"></div></div></div><div class="id-photo-wrap">'+ph+'</div><div class="id-name-band"><div class="id-name">'+v(s.name||'STAFF MEMBER')+'</div><div class="id-role">'+v(s.role||'STAFF')+'</div></div><div class="id-details"><div class="id-row"><span >Employee ID</span><b >'+v(s.empId||s.emp_id)+'</b></div><div class="id-row"><span >Gender</span><b >'+v(s.gender)+'</b></div><div class="id-row"><span >DOB</span><b >'+v(s.dob)+'</b></div><div class="id-row"><span >Valid Thru</span><b >'+v(s.validThru||s.valid_thru)+'</b></div><div class="id-row"><span >Phone</span><b >'+v(s.phone||s.mobile||s.mobileNumber)+'</b></div><div class="id-row"><span >Address</span><b >'+v(s.address||s.residentialAddress)+'</b></div></div><div class="id-qr-area"><div class="id-valid">Property of<br><strong>${escapeIdCardHtml(school.name)}</strong><br>${escapeIdCardHtml(school.address)}<br>Scan to verify staff identity</div><div class="id-qrcode"></div></div><div class="id-footer">Authorized Staff Identification • ${escapeIdCardHtml(school.name)}</div></div>';
       return {html,payload};
     }
     async function exportIdCards(items,format,baseName){
       if(!items.length)return showToast('No officially issued ID cards found to download.','info');let stage=null;
       try{
         await ensureIdCardExportLibraries();const zip=format==='zip'?new window.JSZip():null,PDF=window.jspdf.jsPDF;let pdf=null;
+        const schoolIdentity=await getCurrentSchoolIdentity();
         for(let i=0;i<items.length;i++){
-          stage=document.createElement('div');stage.style.cssText='position:fixed;left:-12000px;top:0;width:54mm;height:85.6mm;overflow:visible;background:#fff;z-index:-1;';stage.innerHTML=items[i].html;document.body.appendChild(stage);const card=stage.firstElementChild;
+          stage=document.createElement('div');stage.style.cssText='position:fixed;left:-12000px;top:0;width:54mm;height:85.6mm;overflow:visible;background:#fff;z-index:-1;';stage.innerHTML=buildStaffIdCardExport(items[i].staff||items[i],schoolIdentity).html;document.body.appendChild(stage);const card=stage.firstElementChild;
           // Isolate staff PNG/PDF rendering from preview/mobile CSS and force a fixed physical-card grid.
           card.classList.add('staff-id-export-render');
           if(!document.getElementById('staff-id-export-render-css')){
