@@ -134,8 +134,9 @@ Workflows discussed include:
 
 - Administrator-only CBSE-inspired examination hall-ticket generator.
 - Reuses existing academic sessions, exams, subject mappings, and active student roster records.
-- Supports subject-wise exam dates/times, reporting time, examination venue, individual or class-wise student selection, student photos, QR ticket identifiers, and A4 print/PDF output.
-- See [Examination Admit Card Generator](docs/EXAM-ADMIT-CARDS.md) for setup and the required Supabase migration.
+- Supports subject-wise exam dates/times with calculated weekdays, reporting time, examination venue, student photos, private school branding settings, principal signature/stamp uploads, editable candidate instructions, live preview, CSV-based selection of existing roster students, selected-roster CSV export, privacy-safe QR ticket references, and A4 batch print/PDF output.
+- School branding and signature/stamp assets are stored in admin-only Supabase records and a private Storage bucket. Student roster records remain the source of truth; CSV selection never imports or modifies student data.
+- See [Examination Admit Card Generator](docs/EXAM-ADMIT-CARDS.md) for setup, privacy notes, and the required Supabase migrations.
 
 ### ID cards
 Student and staff ID-card workflows have included QR codes, photos, school details, card layout adjustments, and a student-card back that can show the QR code. The requested footer is:
