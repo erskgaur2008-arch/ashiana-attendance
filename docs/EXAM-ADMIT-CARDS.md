@@ -1,26 +1,44 @@
 # Examination Admit Card Generator
 
-The Administrator dashboard includes an Examination Admit Card Generator at **Admin Menu → Admit Cards**.
+The Administrator dashboard includes an Examination Admit Card Studio at **Admin Menu → Admit Cards**.
 
 ## Requirements
 
 - The existing examination setup must have an academic session, examination, class/section, and active subject mappings.
-- Apply `supabase/migrations/20261210090000_exam_admit_card_timetable.sql` to the intended Supabase project before using the timetable editor. This migration adds per-subject examination date, reporting time, start/end time, and venue fields to `exam_class_subjects`; it does not create or duplicate student records.
-- The signed-in user must be an authorized administrator. Existing RLS on `exam_class_subjects` continues to enforce administrator-only writes.
+- Apply `supabase/migrations/20261210090000_exam_admit_card_timetable.sql` and `supabase/migrations/20261211090000_school_admit_card_branding.sql` to the intended Supabase project before using all Studio features.
+- The signed-in user must be an authorized administrator. Existing exam timetable policies remain in place. The branding settings table and its private Storage bucket use the existing `private.is_admin()` authorization helper.
+- Student records remain in `student_roster`; the Studio never creates or modifies student records.
 
 ## Workflow
 
 1. Open **Admin Menu → Admit Cards**.
 2. Select an existing examination, class, and section.
-3. Set an exam date, start time, and end time for every configured subject. Set the examination centre and reporting time.
-4. Save the timetable. The values are stored on the existing class/subject examination mapping.
-5. Select individual students or use **Select all**.
-6. Preview/print the admit cards. The print layout produces one A4 portrait admit card per student, including the existing student details, available student photo, subject timetable, ticket number, QR identifier, instructions, and signature lines.
+3. Set an exam date, start time, and end time for every configured subject. The weekday is calculated automatically. Set the examination centre and reporting time.
+4. Save the timetable to the existing `exam_class_subjects` mappings.
+5. Set the school name/address and optional board/affiliation fields. Only enter board, affiliation, or school-code values after verifying them with official school records.
+6. Optionally upload the principal signature and school stamp (PNG, JPG, or WebP; maximum 2 MB each). These assets are stored in a private, administrator-only bucket. The repository school logo is used by default.
+7. Edit candidate instructions and signatory labels, then save branding settings.
+8. Select individual students, select all active students, or upload a CSV to select matching students already present in the chosen roster.
+9. Use the live preview, then print the selected batch. Each student receives an A4 portrait page; use the browser print dialog to save as PDF.
 
-## Important notes
+## CSV selection and export
 
-- Only active students from the selected class and section are included.
-- The QR value identifies the exam/student ticket for reference; it is not an authentication token and must not be treated as proof of identity.
-- Student photos are loaded through short-lived signed URLs from the existing `student-photos` bucket.
+- CSV selection requires an `admission_number` or `roll_no` header (aliases such as `admission_no`, `enroll_no`, and `roll_number` are accepted).
+- CSV matching only selects existing active roster records in the selected class and section. It does not import, create, or update student records.
+- The selected roster can be exported to CSV by an administrator. Treat exported files as confidential student data.
+
+## Privacy and security
+
+- Only active students in the selected class and section are included.
+- Student photos use short-lived signed URLs from the existing private `student-photos` bucket.
+- Signature and stamp images use the private `school-admit-card-assets` bucket. Only administrators can read or write the school branding row and these assets.
+- The QR code contains a random, non-personal ticket reference. It is not a login credential and there is no online verification endpoint in this feature; do not present it as proof of identity.
+- Optional CBSE affiliation details are blank by default; this feature does not certify that the school or an examination is CBSE-affiliated.
 - Browser pop-ups must be allowed for print preview. Printing and PDF saving are handled by the browser print dialog.
-- This migration is a source-controlled migration file. Adding it to GitHub does **not** apply it to the live database. Review the SQL and apply it separately to the correct Supabase project before release.
+
+## Database migrations
+
+- `20261210090000_exam_admit_card_timetable.sql`: adds timetable fields to existing class/subject examination mappings.
+- `20261211090000_school_admit_card_branding.sql`: adds admin-only school branding settings and a private Storage bucket for signature/stamp images.
+
+Adding a migration file to GitHub does not apply it to a live database. Confirm the target Supabase project and migration status before release.
