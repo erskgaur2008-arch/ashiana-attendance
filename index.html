@@ -12042,10 +12042,10 @@ window.addEventListener('load',async function(){
           </div>
           <div class="id-qr-area">
             
-            <div class="id-valid">Property of<br><strong>Ashiana Public School</strong><br>Sector 46-A, Chandigarh<br>Scan to verify staff identity</div>
+            <div class="id-valid">Property of<br><strong>${escapeIdCardHtml(school.name)}</strong><br>${escapeIdCardHtml(school.address)}<br>Scan to verify staff identity</div>
             <div id="staff-preview-qr" class="id-qrcode"></div>
           </div>
-          <div class="id-footer">Authorized Staff Identification • Ashiana Public School</div>
+          <div class="id-footer">Authorized Staff Identification • ${escapeIdCardHtml(school.name)}</div>
         </div>`;
 
       // Match the administrator's bulk-card QR error correction level (M).
@@ -12329,7 +12329,7 @@ window.addEventListener('load',async function(){
     </div>
     <div class="qr-area">
       
-      <div class="valid">Property of<br><b>Ashiana Public School</b><br>Sector 46-A, Chandigarh<br>Scan to verify staff identity</div>
+      <div class="valid">Property of<br><b>${escapeIdCardHtml(school.name)}</b><br>${escapeIdCardHtml(school.address)}<br>Scan to verify staff identity</div>
       <div id="qrcode"></div>
     </div>
     <div class="footer">Authorized Staff Identification • Ashiana Public School</div>
