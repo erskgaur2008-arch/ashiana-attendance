@@ -130,6 +130,13 @@ Workflows discussed include:
 - Reviewing attendance and student services.
 - Managing student/staff ID-card previews and QR codes.
 
+### Examination admit cards
+
+- Administrator-only CBSE-inspired examination hall-ticket generator.
+- Reuses existing academic sessions, exams, subject mappings, and active student roster records.
+- Supports subject-wise exam dates/times, reporting time, examination venue, individual or class-wise student selection, student photos, QR ticket identifiers, and A4 print/PDF output.
+- See [Examination Admit Card Generator](docs/EXAM-ADMIT-CARDS.md) for setup and the required Supabase migration.
+
 ### ID cards
 Student and staff ID-card workflows have included QR codes, photos, school details, card layout adjustments, and a student-card back that can show the QR code. The requested footer is:
 
