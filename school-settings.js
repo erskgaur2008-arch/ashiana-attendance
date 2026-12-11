@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const BUCKET='school-profile-assets';
-const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',tagline:'',logo_path:null,academic_session_id:null};
+const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',tagline:'',affiliation_details:'',logo_path:null,academic_session_id:null};
 let profile={...DEFAULTS},sessions=[],logoUrl='',loading=false,saving=false;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -29,7 +29,7 @@ function ensureModal(){
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">School address<textarea id="school-settings-address" required maxlength="300" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Full school address"></textarea></label>
     <label class="block text-xs font-bold text-slate-700">Phone number<input id="school-settings-phone" type="tel" maxlength="30" inputmode="tel" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="School contact number"></label>
     <label class="block text-xs font-bold text-slate-700">Email address<input id="school-settings-email" type="email" maxlength="160" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="office@school.in"></label>
-    <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Tagline<input id="school-settings-tagline" maxlength="180" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="School motto / tagline"></label>
+    <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Affiliation details<input id="school-settings-affiliation" maxlength="180" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Affiliated to CBSE | Affiliation No. 2630065"><span class="mt-1 block text-[10px] font-normal text-slate-500">Printed on student and staff ID cards.</span></label>
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Academic session<select id="school-settings-session" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"><option value="">Loading academic sessions…</option></select><span class="mt-1 block text-[10px] font-normal text-slate-500">Uses an existing session configured in the school database.</span></label>
    </div>
    <p id="school-settings-status" class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600" aria-live="polite">Changes are saved centrally and shared across supported app screens.</p>
@@ -53,7 +53,7 @@ function fill(){
  $('school-settings-address').value=profile.school_address||DEFAULTS.school_address;
  $('school-settings-phone').value=profile.phone_number||'';
  $('school-settings-email').value=profile.email_address||'';
- $('school-settings-tagline').value=profile.tagline||'';
+ $('school-settings-affiliation').value=profile.affiliation_details||'';
  const sel=$('school-settings-session');sel.innerHTML='<option value="">Select academic session</option>'+sessions.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+(x.is_active?' · Active':'')+'</option>').join('');
  sel.value=profile.academic_session_id||sessions.find(x=>x.is_active)?.id||sessions[0]?.id||'';
  $('school-settings-logo-preview').src=logoUrl||'./logo%202.png';
@@ -89,7 +89,7 @@ async function save(e){
   if(file){const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';logoPath='ashiana/profile/school-logo.'+ext;
    const up=await c.storage.from(BUCKET).upload(logoPath,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(up.error)throw up.error;}
   const sessionId=$('school-settings-session').value||null;
-  const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,tagline:$('school-settings-tagline').value.trim(),logo_path:logoPath,academic_session_id:sessionId,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
+  const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,affiliation_details:$('school-settings-affiliation').value.trim(),logo_path:logoPath,academic_session_id:sessionId,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
   const saved=await c.from('school_profile_settings').upsert(payload,{onConflict:'school_code'}).select('*').single();if(saved.error)throw saved.error;
   profile={...DEFAULTS,...saved.data};logoUrl=logoPath?c.storage.from(BUCKET).getPublicUrl(logoPath).data.publicUrl:'';
   // Keep the existing admit-card branding table in sync so exam documents use the canonical school identity.
@@ -121,13 +121,13 @@ function updateTextIdentity(root){
 }
 function applyEverywhere(){
  updateTextIdentity(document);
- const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,tagline:profile.tagline,session:profile.academic_session_label||''};
+ const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,tagline:'',affiliation:profile.affiliation_details,session:profile.academic_session_label||''};
  document.querySelectorAll('[data-school-setting]').forEach(el=>{
   const key=el.getAttribute('data-school-setting');if(key==='logo'){if(logoUrl)el.src=logoUrl;else if(!el.dataset.defaultSrc)el.src='./logo%202.png';}
   else if(Object.prototype.hasOwnProperty.call(map,key))el.textContent=map[key]||'';
  });
  document.querySelectorAll('img[data-school-setting="logo"]').forEach(img=>{img.alt=(profile.school_name||DEFAULTS.school_name)+' logo';});
- const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=(profile.school_name||DEFAULTS.school_name)+' portal for attendance, school updates and student services.'+(profile.tagline?' '+profile.tagline:'');
+ const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=(profile.school_name||DEFAULTS.school_name)+' portal for attendance, school updates and student services.';
  document.querySelectorAll('[data-school-setting=phone]').forEach(el=>{if(profile.phone_number){el.textContent=profile.phone_number;if(el.tagName==='A')el.href='tel:'+profile.phone_number.replace(/[^+0-9]/g,'');}});document.querySelectorAll('[data-school-setting=email]').forEach(el=>{if(profile.email_address){el.textContent=profile.email_address;if(el.tagName==='A')el.href='mailto:'+profile.email_address;}});
  document.title=(profile.school_name||DEFAULTS.school_name)+' | Attendance & School Portal';
  window.ASHIANA_SCHOOL_PROFILE={...profile,logo_url:logoUrl,academic_session_label:profile.academic_session_label||''};

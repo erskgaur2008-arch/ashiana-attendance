@@ -1,4 +1,4 @@
-const CACHE_NAME = "ashiana-attendance-v95";
+const CACHE_NAME = "ashiana-attendance-v97";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const APP_SHELL = [
   "./event-photo-gallery.js",
   "./exam-admit-cards.js?v=2",
   "./school-settings.js?v=2",
+  "./classes-subjects.js?v=1",
   "./transport-tracking.js?v=17",
   "./academic-session-rollover.js?v=1",
   "./dark-mode.css?v=8",

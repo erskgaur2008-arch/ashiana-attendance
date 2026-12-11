@@ -3,7 +3,7 @@
 
   const CLASS_ORDER = ["PRE-NURSERY", "NURSERY", "LKG", "UKG", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
   const CLASS_ALIASES = { "PRE-NUR": "PRE-NURSERY", "PRE NUR": "PRE-NURSERY", "PRE NURSERY": "PRE-NURSERY", "NUR": "NURSERY" };
-  const state = { sessions: [], source: null, students: [], groups: [], previewKey: "" };
+  const state = { sessions: [], source: null, students: [], groups: [], catalogClasses: [], catalogSections: [], previewKey: "" };
   const byId = (id) => document.getElementById(id);
   const client = () => window.__ashianaMainSupabaseClient || window.supabaseClient || window.supabase || null;
 
@@ -61,12 +61,21 @@
   }
 
   function progression(className) {
-    const raw = String(className || "").trim().toUpperCase().replace(/^CLASS\s+/, "");
-    const current = CLASS_ALIASES[raw] || raw;
+    const current = canonicalClassName(className);
     const index = CLASS_ORDER.indexOf(current);
     if (index < 0) return { className: current, status: "ENROLLED" };
     if (index === CLASS_ORDER.length - 1) return { className: current, status: "PASSOUT" };
     return { className: CLASS_ORDER[index + 1], status: "ENROLLED" };
+  }
+
+  function canonicalClassName(className) {
+    const raw = String(className || "").trim().toUpperCase().replace(/^CLASS\s+/, "");
+    return CLASS_ALIASES[raw] || raw;
+  }
+
+  function catalogClassForName(className) {
+    const exact = state.catalogClasses.find((row) => row.class_name === className);
+    return exact || state.catalogClasses.find((row) => canonicalClassName(row.class_name) === canonicalClassName(className));
   }
 
   function rosterGroupKey(student) {
@@ -172,14 +181,21 @@
       if (badge) badge.textContent = "0 classes";
       return;
     }
-    const classes = [...new Set([...CLASS_ORDER, ...state.groups.map((group) => group.className).filter(Boolean)])];
+    const classes = [...new Set([...CLASS_ORDER, ...state.catalogClasses.map((row) => row.class_name), ...state.groups.map((group) => group.className).filter(Boolean)].map(canonicalClassName))];
     tbody.innerHTML = state.groups.map((group) => {
       const options = classes.map((className) => '<option value="' + escapeHtml(className) + '" ' + (className === group.targetClass ? "selected" : "") + '>' + escapeHtml(className) + '</option>').join("");
+      const targetClass = catalogClassForName(group.targetClass);
+      const targetSections = targetClass ? state.catalogSections.filter((row) => row.class_id === targetClass.id && row.active).map((row) => row.section) : [];
+      const sectionField = state.catalogClasses.length
+        ? '<select data-move-section class="w-24 rounded-lg border border-slate-300 bg-white p-2 text-xs">' +
+          '<option value="">' + (targetSections.length ? 'Select section' : 'Add section in Classes &amp; Subjects') + '</option>' +
+          targetSections.map((section) => '<option value="' + escapeHtml(section) + '" ' + (section === group.targetSection ? 'selected' : '') + '>' + escapeHtml(section) + '</option>').join("") + '</select>'
+        : '<input data-move-section maxlength="20" class="w-24 rounded-lg border border-slate-300 p-2 text-xs" value="' + escapeHtml(group.targetSection) + '">';
       return '<tr data-rollover-group="' + escapeHtml(group.key) + '">' +
         '<td class="p-3 font-bold text-slate-800">' + escapeHtml(group.className) + ' · ' + escapeHtml(group.section) + '</td>' +
         '<td class="p-3">' + group.count.toLocaleString("en-IN") + '</td>' +
         '<td class="p-3"><select data-move-class class="w-full min-w-24 rounded-lg border border-slate-300 p-2 text-xs">' + options + '</select></td>' +
-        '<td class="p-3"><input data-move-section maxlength="20" class="w-24 rounded-lg border border-slate-300 p-2 text-xs" value="' + escapeHtml(group.targetSection) + '"></td>' +
+        '<td class="p-3">' + sectionField + '</td>' +
         '<td class="p-3"><select data-move-status class="w-full min-w-32 rounded-lg border border-slate-300 p-2 text-xs">' +
         '<option value="ENROLLED" ' + (group.enrollmentStatus === "ENROLLED" ? "selected" : "") + '>Continue / promote</option>' +
         '<option value="PASSOUT" ' + (group.enrollmentStatus === "PASSOUT" ? "selected" : "") + '>Pass out</option>' +
@@ -188,6 +204,18 @@
     }).join("");
     if (badge) badge.textContent = state.groups.length.toLocaleString("en-IN") + " class/section groups";
     tbody.querySelectorAll("[data-move-status]").forEach((select) => updateMoveFields(select.closest("tr")));
+  }
+
+  function refreshMoveSections(row) {
+    const select = row?.querySelector("select[data-move-section]");
+    if (!select) return;
+    const className = row.querySelector("[data-move-class]")?.value || "";
+    const classRow = catalogClassForName(className);
+    const sections = classRow ? state.catalogSections.filter((item) => item.class_id === classRow.id && item.active).map((item) => item.section) : [];
+    const prior = select.value;
+    select.innerHTML = '<option value="">' + (sections.length ? 'Select section' : 'Add section in Classes &amp; Subjects') + '</option>' +
+      sections.map((section) => '<option value="' + escapeHtml(section) + '">' + escapeHtml(section) + '</option>').join("");
+    if (sections.includes(prior)) select.value = prior;
   }
 
   function updateMoveFields(row) {
@@ -204,8 +232,8 @@
     const result = new Map();
     tbody?.querySelectorAll("tr[data-rollover-group]").forEach((row) => {
       result.set(row.dataset.rolloverGroup, {
-        className: String(row.querySelector("[data-move-class]")?.value || "").trim().toUpperCase(),
-        section: String(row.querySelector("[data-move-section]")?.value || "").trim().toUpperCase(),
+        className: String(row.querySelector("[data-move-class]")?.value || "").trim(),
+        section: String(row.querySelector("[data-move-section]")?.value || "").trim(),
         status: String(row.querySelector("[data-move-status]")?.value || "").trim().toUpperCase(),
       });
     });
@@ -218,6 +246,12 @@
       if (!choice) throw new Error("A class or section mapping is missing. Refresh the page and try again.");
       if (choice.status === "ENROLLED" && (!choice.className || !choice.section)) {
         throw new Error("Enter a new class and section for every continuing group.");
+      }
+      if (choice.status === "ENROLLED" && state.catalogClasses.length) {
+        const classRow = catalogClassForName(choice.className);
+        if (!classRow || !state.catalogSections.some((row) => row.class_id === classRow.id && row.section === choice.section && row.active)) {
+          throw new Error("Choose a class and section configured in Classes & Subjects before applying this rollover.");
+        }
       }
       return {
         student_id: student.id,
@@ -336,6 +370,20 @@
       if (targetEnd) targetEnd.value = plusYear(active.ends_on) || defaultDates(nextLabel(active.label)).end;
 
       state.students = await fetchAllStudents(db);
+      state.catalogClasses = [];
+      state.catalogSections = [];
+      try {
+        const [classResult, sectionResult] = await Promise.all([
+          db.from("school_classes").select("id,class_name").eq("school_code", "ashiana").eq("active", true),
+          db.from("school_class_sections").select("class_id,section,active").eq("school_code", "ashiana").eq("active", true),
+        ]);
+        if (!classResult.error && !sectionResult.error) {
+          state.catalogClasses = classResult.data || [];
+          state.catalogSections = sectionResult.data || [];
+        }
+      } catch (catalogError) {
+        console.warn("Class catalogue is unavailable during rollover:", catalogError?.message || catalogError);
+      }
       buildGroups(state.students);
       renderGroups();
       const count = byId("academic-rollover-student-count");
@@ -453,7 +501,9 @@
     if (mappingRows && mappingRows.dataset.bound !== "1") {
       mappingRows.dataset.bound = "1";
       mappingRows.addEventListener("change", (event) => {
-        updateMoveFields(event.target.closest("tr"));
+        const row = event.target.closest("tr");
+        if (event.target.matches("[data-move-class]")) refreshMoveSections(row);
+        updateMoveFields(row);
         clearPreview();
       });
       mappingRows.addEventListener("input", clearPreview);

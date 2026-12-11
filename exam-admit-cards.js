@@ -183,12 +183,17 @@ async function options() {
   const results = await Promise.all([
     c.from('school_exams').select('id,exam_name,exam_type,starts_on,ends_on,status,academic_session_id').eq('school_code','ashiana').order('created_at',{ascending:false}),
     c.from('student_roster').select('class_name,section').eq('school_code','ashiana').eq('status','ACTIVE').range(0,4999),
-    c.from('academic_sessions').select('id,label').eq('school_code','ashiana')
+    c.from('academic_sessions').select('id,label').eq('school_code','ashiana'),
+    c.from('school_class_sections').select('id,class_id,section').eq('school_code','ashiana').eq('active',true),
+    c.from('school_classes').select('id,class_name').eq('school_code','ashiana').eq('active',true)
   ]);
   results.forEach(x => { if (x.error) throw x.error; });
   exams = results[0].data || [];
   sessions = results[2].data || [];
-  classes = Array.from(new Map((results[1].data || []).filter(x => x.class_name && x.section).map(x => [x.class_name + '|' + x.section, [x.class_name, x.section]])).values());
+  const classNamesById = new Map((results[4].data || []).map(row => [String(row.id), row.class_name]));
+  const catalogClasses = (results[3].data || []).map(row => [classNamesById.get(String(row.class_id)), row.section]).filter(row => row[0] && row[1]);
+  const rosterClasses = (results[1].data || []).filter(row => row.class_name && row.section).map(row => [row.class_name, row.section]);
+  classes = Array.from(new Map([...catalogClasses, ...rosterClasses].map(row => [row[0] + '|' + row[1], row])).values());
   $('ea-exam').innerHTML = '<option value="">Select examination</option>' + exams.map(x => '<option value="' + esc(x.id) + '">' + esc(x.exam_name) + ' · ' + esc(sessions.find(s => s.id === x.academic_session_id) ? sessions.find(s => s.id === x.academic_session_id).label : '') + '</option>').join('');
   const classNames = Array.from(new Set(classes.map(x => x[0]))).sort((a,b) => a.localeCompare(b, undefined, { numeric: true }));
   $('ea-class').innerHTML = '<option value="">Select class</option>' + classNames.map(x => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join('');
