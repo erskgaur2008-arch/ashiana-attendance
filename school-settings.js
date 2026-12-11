@@ -91,7 +91,7 @@ async function save(e){
   const sessionId=$('school-settings-session').value||null;
   const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,affiliation_details:$('school-settings-affiliation').value.trim(),logo_path:logoPath,academic_session_id:sessionId,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
   const saved=await c.from('school_profile_settings').upsert(payload,{onConflict:'school_code'}).select('*').single();if(saved.error)throw saved.error;
-  profile={...DEFAULTS,...saved.data};logoUrl=logoPath?c.storage.from(BUCKET).getPublicUrl(logoPath).data.publicUrl:'';
+  profile={...DEFAULTS,...saved.data};logoUrl=publicLogoUrl(c,saved.data);
   // Keep the existing admit-card branding table in sync so exam documents use the canonical school identity.
   const admit=await c.from('school_admit_card_settings').upsert({school_code:'ashiana',school_name:name,school_address:address},{onConflict:'school_code'});
   if(admit.error)console.warn('Admit-card branding sync was not available:',admit.error.message);
@@ -109,16 +109,53 @@ function syncAcademicSession(label){
  const login=$('admin-login-academic-session');if(login){let option=[...login.options].find(x=>x.value===key);if(!option){option=document.createElement('option');option.value=key;option.textContent=display+' · School setting';login.appendChild(option);}login.value=key;}
  window.dispatchEvent(new CustomEvent('ashiana:school-profile-updated',{detail:{...profile,academic_session_label:label}}));
 }
-function updateTextIdentity(root){
- const old=window.ASHIANA_SCHOOL_PROFILE||DEFAULTS;
- const pairs=[
-  [old.school_name,profile.school_name],[DEFAULTS.school_name,profile.school_name],
-  [old.school_address,profile.school_address],[DEFAULTS.school_address,profile.school_address],
-  [old.phone_number,profile.phone_number],[old.email_address,profile.email_address]
- ].filter(x=>x[0]&&x[1]&&x[0]!==x[1]);
- const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
- while((node=walker.nextNode())){let value=node.nodeValue;for(const [from,to] of pairs)value=value.split(from).join(to);if(value!==node.nodeValue)node.nodeValue=value;}
+function replaceInsensitive(value,from,to){
+ const source=String(value==null?'':value),needle=String(from||'');
+ if(!needle||!to)return source;
+ const lower=source.toLowerCase(),target=needle.toLowerCase();let out='',cursor=0,at;
+ while((at=lower.indexOf(target,cursor))!==-1){out+=source.slice(cursor,at)+String(to);cursor=at+needle.length;}
+ return out+source.slice(cursor);
 }
+function replaceIdentityText(value){
+ let result=String(value==null?'':value);
+ const current=window.ASHIANA_SCHOOL_PROFILE||DEFAULTS;
+ const name=String(profile.school_name||DEFAULTS.school_name).trim();
+ const address=String(profile.school_address||DEFAULTS.school_address).trim();
+ const pairs=[
+  [current.school_name,name],[DEFAULTS.school_name,name],['ASHIANA PUBLIC SCHOOL',name],
+  [current.school_address,address],[DEFAULTS.school_address,address],
+  ['Sector 46-A, Chandigarh (U.T.)',address],['SECTOR 46-A, CHANDIGARH',address],
+  [current.phone_number,profile.phone_number],[current.email_address,profile.email_address],
+  ['ashianapublicschool@gmail.com',profile.email_address],['+91-9872500460',profile.phone_number],['9872500460',profile.phone_number]
+ ];
+ if(profile.affiliation_details){pairs.push(['Affiliated to CBSE, Affiliation No. 2630065',profile.affiliation_details]);pairs.push(['Official CBSE Affiliation',profile.affiliation_details]);}
+ for(const pair of pairs)if(pair[0]&&pair[1]&&String(pair[0]).trim()!==String(pair[1]).trim())result=replaceInsensitive(result,pair[0],pair[1]);
+ result=replaceInsensitive(result,'Ashiana Faculty Attendance',name+' Attendance');
+ return result;
+}
+function nameForBranding(){return String(profile.school_name||DEFAULTS.school_name);}
+function updateTextIdentity(root){
+ if(!root)return;
+ const skip=node=>node&&node.nodeType===Node.ELEMENT_NODE&&/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(node.tagName);
+ const updateText=node=>{
+  if(node&&node.nodeType===Node.TEXT_NODE&&!skip(node.parentElement)){
+   const next=replaceIdentityText(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next;
+  }
+ };
+ if(root.nodeType===Node.TEXT_NODE){updateText(root);return;}
+ if(root.nodeType!==Node.ELEMENT_NODE&&root!==document)return;
+ if(root.nodeType===Node.ELEMENT_NODE&&!skip(root)){
+  for(const attr of ['alt','title','aria-label','placeholder'])if(root.hasAttribute(attr)){
+   const old=root.getAttribute(attr),next=replaceIdentityText(old);if(next!==old)root.setAttribute(attr,next);
+  }
+  if(root.matches('img')&&(root.matches('[data-school-setting="logo"]')||/school.{0,20}logo|logo.{0,20}school/i.test(root.alt||'')||/(^|\/)logo(%20| )?2\.png([?#]|$)|report-card-school-logo\.png/i.test(root.getAttribute('src')||''))){
+   root.src=logoUrl||root.dataset.defaultSrc||'./logo%202.png';root.alt=nameForBranding()+' logo';
+  }
+ }
+ const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+ while((node=walker.nextNode()))updateText(node);
+}
+window.applyAshianaSchoolBranding=function(root){updateTextIdentity(root||document);};
 function applyEverywhere(){
  updateTextIdentity(document);
  const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,tagline:'',affiliation:profile.affiliation_details,session:profile.academic_session_label||''};
@@ -151,7 +188,13 @@ async function boot(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 if(typeof MutationObserver!=='undefined'){
- const observer=new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)updateTextIdentity(node);});
- observer.observe(document.documentElement,{childList:true,subtree:true});
+ const observer=new MutationObserver(records=>{
+  for(const record of records){
+   if(record.type==='characterData')updateTextIdentity(record.target);
+   for(const node of record.addedNodes||[])if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)updateTextIdentity(node);
+  }
+ });
+ observer.observe(document.documentElement,{childList:true,characterData:true,subtree:true});
 }
+window.addEventListener('ashiana:school-profile-updated',()=>applyEverywhere());
 })();
