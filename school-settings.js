@@ -135,7 +135,7 @@ function applyEverywhere(){
 }
 window.getAshianaSchoolProfile=()=>({...profile,logo_url:logoUrl});
 window.openSchoolSettings=async function(){
- if(!isAdmin()){notify('Administrator access is required.','error');return;}
+ if(!isAdmin()&&!window.AshianaRolePermissions?.canOpenAdminPage?.('school-settings')){notify('Administrator access is required.','error');return;}
  ensureModal();const modal=$('admin-school-settings-modal');modal.classList.remove('hidden');
  if(window.showAdminUtilityPage)window.showAdminUtilityPage('school-settings',modal);
  await load();

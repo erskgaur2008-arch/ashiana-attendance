@@ -77,7 +77,7 @@
   <!-- Supabase JS Client (v2) for PostgreSQL Cloud Sync -->
   <script src="./assets/vendor/supabase.js" defer></script>
   <script src="./dark-mode.js?v=7" defer></script>
-  <script src="./role-permissions.js?v=1" defer></script>
+  <script src="./role-permissions.js?v=2" defer></script>
 
   <script>
     tailwind.config = {
@@ -3436,6 +3436,10 @@ id="student-dashboard-panel-body" class="space-y-3 text-xs"></div>
             <button id="staff-drawer-fees" type="button" onclick="selectStaffDrawerFees()" class="staff-drawer-item hidden">
               <i data-lucide="wallet"></i><span>Fee Confirmations</span>
             </button>
+            <div id="staff-drawer-admin-pages-divider" class="hidden my-3 border-t border-slate-200"></div>
+            <button id="staff-drawer-admin-pages" type="button" onclick="window.openStaffAdminPages?.()" class="staff-drawer-item hidden">
+              <i data-lucide="shield-check"></i><span>Admin Portal Pages</span>
+            </button>
             <div class="my-3 border-t border-slate-200"></div>
             <button type="button" onclick="selectStaffDrawerSignOut()" class="staff-drawer-item danger">
               <i data-lucide="log-out"></i><span>Sign Out</span>
@@ -3948,7 +3952,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <button type="button" id="admin-menu-open" class="admin-dashboard-menu-button" aria-label="Open navigation menu" aria-controls="admin-side-menu" aria-expanded="false">
             <i data-lucide="menu"></i>
           </button>
-          <h1>Dashboard <span class="admin-dashboard-session-context"><span>Academic session</span><strong id="admin-selected-academic-session" data-school-setting="session">2026–2027</strong></span></h1>
+          <h1><span id="admin-dashboard-title">Dashboard</span> <span class="admin-dashboard-session-context"><span>Academic session</span><strong id="admin-selected-academic-session" data-school-setting="session">2026–2027</strong></span></h1>
         </div>
         <div class="admin-dashboard-actions admin-dashboard-compact-actions">
           <div class="admin-dashboard-logo admin-dashboard-compact-logo">
@@ -3962,8 +3966,8 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 <aside id="admin-side-menu" class="admin-side-menu" aria-label="Administrator navigation" aria-hidden="true">
 <div class="admin-side-menu-header">
 <div class="admin-side-menu-brand">ASHIANA ATTENDANCE</div>
-<h2>Admin Menu</h2>
-<p>Administrator</p>
+<h2 id="admin-side-menu-title">Admin Menu</h2>
+<p id="admin-side-menu-subtitle">Administrator</p>
 <button type="button" class="admin-side-menu-close" id="admin-side-menu-close" aria-label="Close menu"><i data-lucide="x"></i></button>
 </div><nav class="admin-side-menu-items" aria-label="Admin menu">
 <div class="admin-quick-actions">
@@ -4031,6 +4035,17 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 <button type="button" onclick="window.closeAdminSideMenu&&window.closeAdminSideMenu();handleLogout();" aria-label="Sign out"><i data-lucide="log-out"></i><span>Sign Out</span></button>
 </div>
 </aside>
+
+      <section id="staff-admin-portal-home" class="hidden rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-[10px] font-extrabold uppercase tracking-[.16em] text-emerald-700">Staff access</p>
+            <h2 class="mt-1 text-lg font-extrabold text-slate-900">Authorized Admin Portal pages</h2>
+            <p class="mt-2 max-w-2xl text-xs leading-5 text-slate-600">Open the menu to use pages assigned to your role. Database permissions continue to control which records and actions are available.</p>
+          </div>
+          <button type="button" onclick="switchPortal('staff')" class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-900">Back to Staff Portal</button>
+        </div>
+      </section>
 
       <!-- Top KPI Row -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
@@ -9037,6 +9052,9 @@ async function refreshStudentPortalData(){
           authGateway?.classList.remove("hidden");
           staffPortal?.classList.add("hidden");
           adminPortal?.classList.add("hidden");
+          adminPortal?.classList.remove("admin-delegated-portal");
+          document.body.classList.remove("staff-admin-portal-open");
+          document.getElementById("staff-admin-portal-home")?.classList.add("hidden");
           studentPortal?.classList.add("hidden");
           transportManagerPortal?.classList.add("hidden");
           sessionControls?.classList.add("hidden");
@@ -9281,8 +9299,10 @@ async function refreshStudentPortalData(){
         currentAuthUser.type === "ADMIN" ? "admin" :
         currentAuthUser.type === "STUDENT" ? "student" :
         currentAuthUser.type === "TRANSPORT_MANAGER" ? "transport-manager" : "staff";
+      const delegatedAdminRequest = requestedPortal === "admin" && ["STAFF", "TEACHER"].includes(currentAuthUser.type) &&
+        window.AshianaRolePermissions?.hasAnyAdminPage?.() === true;
 
-      if (requestedPortal !== allowedPortal) {
+      if (requestedPortal !== allowedPortal && !delegatedAdminRequest) {
         console.warn("Blocked unauthorized portal switch:", requestedPortal, "for", currentAuthUser.type);
         return false;
       }
@@ -9292,6 +9312,17 @@ async function refreshStudentPortalData(){
       const adminView = document.getElementById("admin-portal-view");
       const studentView = document.getElementById("student-portal-view");
       const transportManagerView = document.getElementById("transport-manager-portal-view");
+      const delegatedAdminPortal = requestedPortal === "admin" && ["STAFF", "TEACHER"].includes(currentAuthUser.type);
+      adminView?.classList.toggle("admin-delegated-portal", delegatedAdminPortal);
+      document.body.classList.toggle("staff-admin-portal-open", delegatedAdminPortal);
+      document.getElementById("staff-admin-portal-home")?.classList.toggle("hidden", !delegatedAdminPortal);
+      const adminTitle = document.getElementById("admin-dashboard-title");
+      if (adminTitle) adminTitle.textContent = delegatedAdminPortal ? "Authorized pages" : "Dashboard";
+      const menuTitle = document.getElementById("admin-side-menu-title");
+      const menuSubtitle = document.getElementById("admin-side-menu-subtitle");
+      if (menuTitle) menuTitle.textContent = delegatedAdminPortal ? "Admin Pages" : "Admin Menu";
+      if (menuSubtitle) menuSubtitle.textContent = delegatedAdminPortal ? (getAccessRole() === "TEACHER" ? "Teacher access" : "Staff access") : "Administrator";
+      applyAdminMenuPagePermissions();
 
       if (portal === 'student') {
         staffView.classList.add("hidden");adminView.classList.add("hidden");studentView?.classList.remove("hidden");populateStudentPortal(currentAuthUser?.studentRecord);if(window.lucide)lucide.createIcons();return;
@@ -9300,24 +9331,37 @@ async function refreshStudentPortalData(){
       } else if (portal === 'staff') {
         studentView?.classList.add("hidden");staffView.classList.remove("hidden");
         adminView.classList.add("hidden");
+        adminView?.classList.remove("admin-delegated-portal");
+        document.body.classList.remove("staff-admin-portal-open");
+        document.getElementById("staff-admin-portal-home")?.classList.add("hidden");
         currentStaffTab=readSavedStaffPortalTab(currentAuthUser);
         toggleStaffDrawer(false);
         switchStaffTab(currentStaffTab);
       } else {
         studentView?.classList.add("hidden");staffView.classList.add("hidden");
         adminView.classList.remove("hidden");
-        renderLiveAttendanceTable();
-        renderStaffDirectoryTable();
-        updateKPICards();
-        void loadStaffAbsenceRecordsToday(false);
-        if (!staffAbsenceRecordsRefreshInterval) {
-          staffAbsenceRecordsRefreshInterval = window.setInterval(() => {
-            if (currentAuthUser?.type === 'ADMIN' && currentPortal === 'admin') void loadStaffAbsenceRecordsToday(false);
-          }, 15 * 60 * 1000);
+        if (!delegatedAdminPortal) {
+          renderLiveAttendanceTable();
+          renderStaffDirectoryTable();
+          updateKPICards();
+          void loadStaffAbsenceRecordsToday(false);
+          if (!staffAbsenceRecordsRefreshInterval) {
+            staffAbsenceRecordsRefreshInterval = window.setInterval(() => {
+              if (currentAuthUser?.type === 'ADMIN' && currentPortal === 'admin') void loadStaffAbsenceRecordsToday(false);
+            }, 15 * 60 * 1000);
+          }
         }
       }
       if (window.lucide) lucide.createIcons();
     }
+    window.switchPortal = switchPortal;
+    window.openStaffAdminPages = function(){
+      if(!["STAFF","TEACHER"].includes(currentAuthUser?.type)||window.AshianaRolePermissions?.hasAnyAdminPage?.()!==true){
+        showToast('No Admin Portal pages are enabled for your role.','error');
+        return false;
+      }
+      return switchPortal('admin');
+    };
 
     // Core Attendance Calculations
     function getTodayPunches(staffId) {
@@ -9969,6 +10013,7 @@ async function refreshStudentPortalData(){
     // Role-based UI permissions. Staff designation is descriptive; database RLS remains the security boundary.
     function getAccessRole(user=currentAuthUser){
       if(user?.type==='ADMIN') return 'ADMIN';
+      if(user?.type==='TEACHER') return 'TEACHER';
       if(user?.type!=='STAFF') return 'GUEST';
       const designation=String(user.staffRecord?.role||'').trim().toLowerCase();
       return /\b(teacher|tgt|pgt|prt|pre-primary teacher|special educator|pet)\b/.test(designation) ? 'TEACHER' : 'STAFF';
@@ -9976,6 +10021,27 @@ async function refreshStudentPortalData(){
     function canOpenPortalModule(moduleKey){
       if(!currentAuthUser||currentAuthUser.type==='ADMIN')return true;
       return window.AshianaRolePermissions?.canOpen(moduleKey) ?? true;
+    }
+    function applyAdminMenuPagePermissions(){
+      const isAdmin=currentAuthUser?.type==='ADMIN';
+      const checker=window.AshianaRolePermissions;
+      document.querySelectorAll('#admin-side-menu [data-admin-page]').forEach(button=>{
+        const allowed=isAdmin||(
+          ["STAFF","TEACHER"].includes(currentAuthUser?.type)&&checker?.canOpenAdminPage?.(button.dataset.adminPage)===true
+        );
+        button.classList.toggle('hidden',!allowed);
+        if(allowed)button.removeAttribute('aria-hidden');else button.setAttribute('aria-hidden','true');
+      });
+      document.querySelectorAll('#admin-side-menu .admin-menu-group').forEach(group=>{
+        const buttons=[...group.querySelectorAll('[data-admin-page]')];
+        const visible=buttons.filter(button=>!button.classList.contains('hidden'));
+        group.classList.toggle('hidden',visible.length===0);
+        const count=group.querySelector('.admin-menu-group-count');
+        if(count)count.textContent=String(isAdmin?buttons.length:visible.length);
+      });
+      const hasPages=["STAFF","TEACHER"].includes(currentAuthUser?.type)&&checker?.hasAnyAdminPage?.()===true;
+      document.getElementById('staff-drawer-admin-pages')?.classList.toggle('hidden',!hasPages);
+      document.getElementById('staff-drawer-admin-pages-divider')?.classList.toggle('hidden',!hasPages);
     }
     function applyPortalModulePermissions(){
       if(!currentAuthUser)return;
@@ -9985,7 +10051,8 @@ async function refreshStudentPortalData(){
         else el.classList.toggle('hidden',!allowed);
         if(allowed)el.removeAttribute('aria-hidden');else el.setAttribute('aria-hidden','true');
       });
-      if(currentAuthUser.type==='STAFF'){
+      applyAdminMenuPagePermissions();
+      if(['STAFF','TEACHER'].includes(currentAuthUser.type)){
         applyStaffRoleAccess();
         const available=['punch','history','students','tasks'].filter(tab=>
           (tab!=='students'||canAccessStudentAttendance())&&
@@ -10005,9 +10072,12 @@ async function refreshStudentPortalData(){
       const studentHome=document.getElementById('teacher-home-students-section');
       const studentAttendanceAllowed=role==='TEACHER'&&canOpenPortalModule('students');
       const staffTasksAllowed=['TEACHER','STAFF'].includes(role)&&canOpenPortalModule('tasks');
+      const adminPagesAllowed=['TEACHER','STAFF'].includes(role)&&window.AshianaRolePermissions?.hasAnyAdminPage?.()===true;
       if(studentNav) studentNav.classList.toggle('hidden',!studentAttendanceAllowed);
       if(drawerStudentNav) drawerStudentNav.classList.toggle('hidden',!studentAttendanceAllowed);
       if(drawerTaskNav) drawerTaskNav.classList.toggle('hidden',!staffTasksAllowed);
+      document.getElementById('staff-drawer-admin-pages')?.classList.toggle('hidden',!adminPagesAllowed);
+      document.getElementById('staff-drawer-admin-pages-divider')?.classList.toggle('hidden',!adminPagesAllowed);
       if(studentHome) studentHome.classList.toggle('hidden',!studentAttendanceAllowed);
       if(staffTasksAllowed)void window.loadTeacherTaskBoard?.(true);
       else window.closeTeacherTaskRealtime?.();
@@ -10689,7 +10759,7 @@ function setAdminAnalyticsRange(days){
   if(f)f.value=iso(d);if(t)t.value=to;
 }
 function openAdminAttendanceAnalytics(){
-  if(currentAuthUser?.type!=='ADMIN')return;
+  if(currentAuthUser?.type!=='ADMIN'&&!window.AshianaRolePermissions?.canOpenAdminPage?.('analytics'))return;
   const m=document.getElementById('admin-attendance-analytics-modal'); if(!m)return;
   if(!window.showAdminUtilityPage?.('analytics',m))return;
   if(!document.getElementById('admin-analytics-from')?.value)setAdminAnalyticsRange(30);
@@ -10767,7 +10837,7 @@ async function loadAdminAttendanceAnalytics(){
 }
 function printAdminStudentAttendanceReport(){const t=document.getElementById("admin-student-attendance-report-table"),d=document.getElementById("admin-student-report-date")?.value||"",w=window.open("","_blank");if(!t||!w)return;w.document.write('<html><head><title>Students Attendance Report</title><style>body{font-family:Arial;padding:10px}h2,p{text-align:center}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #555;padding:4px;text-align:center}</style></head><body><h2>ASHIANA PUBLIC SCHOOL</h2><p>Students Attendance Report • '+d+'</p>'+t.outerHTML+'</body></html>');w.document.close();w.focus();setTimeout(()=>w.print(),300);}
 function openAdminStudentAttendanceRecordsModal(){
-  if(currentAuthUser?.type!=='ADMIN')return;
+  if(currentAuthUser?.type!=='ADMIN'&&!window.AshianaRolePermissions?.canOpenAdminPage?.('student-attendance'))return;
   const m=document.getElementById('admin-student-attendance-records-modal');
   if(!window.showAdminUtilityPage?.('student-attendance',m))return;
   const d=document.getElementById('admin-student-att-date');
@@ -17108,7 +17178,11 @@ function addMessage(text,type){
     const role=String(currentAuthUser?.type||"").toUpperCase();
     if(!supabaseClient||!currentAuthUser||!['ADMIN','PRINCIPAL','STAFF','TEACHER'].includes(role)){showToast("Sign in with a school staff account to open parent messages.","error");return;}
     const modal=document.getElementById("parent-school-messages-modal");if(!modal)return;
-    if(role==='ADMIN')window.showAdminUtilityPage?.('parent-messages',modal);
+    const delegatedAdminPage=role==='ADMIN'||(
+      currentPortal==='admin'&&['STAFF','TEACHER'].includes(role)&&
+      window.AshianaRolePermissions?.canOpenAdminPage?.('parent-messages')===true
+    );
+    if(delegatedAdminPage&&window.showAdminUtilityPage&&!window.showAdminUtilityPage('parent-messages',modal))return;
     modal.classList.add("open");modal.querySelector(".staff-comm-card")?.classList.remove("thread-open","teacher-compose-open");
     const newMessageButton=document.getElementById("teacher-message-new-button");if(newMessageButton)newMessageButton.classList.toggle("hidden",!isTeacherMessagingUser());
     const mobileNewMessageButton=document.getElementById("teacher-message-new-button-mobile");if(mobileNewMessageButton)mobileNewMessageButton.classList.toggle("hidden",!isTeacherMessagingUser());
@@ -17535,7 +17609,7 @@ function addMessage(text,type){
     document.getElementById("mwd-holiday-count").textContent=holiday;
   }
   window.openMonthlyWorkingDaysCalendar=async function(){
-    if(!isAdmin()){alert("Only an authorized Admin can manage monthly working days.");return;}
+    if(!isAdmin()&&!window.AshianaRolePermissions?.canOpenAdminPage?.('working-days')){alert("Only an authorized Admin can manage monthly working days.");return;}
     const modal=document.getElementById("monthly-working-days-modal");
     modal.classList.remove("hidden");modal.classList.add("flex");
     if(!window.showAdminUtilityPage?.('working-days',modal))return;
@@ -18341,7 +18415,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     if(header)header.textContent=header.textContent.replace(/[↑↓↕]/g,'').trim()+(ascending?' ↑':' ↓');
   };
   window.openAdminPushMonitor = function(){
-    if(currentAuthUser?.type!=='ADMIN'){showToast('Administrator access is required to view Push Monitor.','error');return;}
+    if(currentAuthUser?.type!=='ADMIN'&&!window.AshianaRolePermissions?.canOpenAdminPage?.('push-monitor')){showToast('Administrator access is required to view Push Monitor.','error');return;}
     const el=document.getElementById('admin-push-monitor-modal');
     if(!el)return;
     if(!window.showAdminUtilityPage?.('push-monitor',el))return;
@@ -18624,7 +18698,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     });
   };
   window.openStaffLiveLocationAdmin=async function(){
-    if(currentAuthUser?.type!=='ADMIN'){if(window.showToast)showToast('Administrator access required.','error');return;}
+    if(currentAuthUser?.type!=='ADMIN'&&!window.AshianaRolePermissions?.canOpenAdminPage?.('live-location')){if(window.showToast)showToast('Administrator access required.','error');return;}
     const modal=$('staff-live-location-modal');if(!modal)return;
     modal.classList.remove('hidden');modal.classList.add('flex');
     if(!window.showAdminUtilityPage?.('live-location',modal))return;
@@ -18914,6 +18988,11 @@ body.admin-utility-page-open{overflow:hidden!important}
 #staff-admin-communication-modal.admin-utility-page .staff-comm-card{width:100vw!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
 #admin-push-monitor-modal.admin-utility-page>section:first-child{height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;overflow:hidden!important}
 #admin-push-monitor-modal.admin-utility-page>section>.p-4.overflow-auto{flex:1 1 auto;min-height:0;overflow:auto!important}
+#admin-portal-view.admin-delegated-portal>:not(.admin-dashboard-header):not(#admin-menu-backdrop):not(#admin-side-menu):not(#staff-admin-portal-home):not(.admin-tab-full-page):not(.admin-utility-page){display:none!important}
+#admin-portal-view.admin-delegated-portal>.admin-dashboard-header{display:flex!important}
+#admin-portal-view.admin-delegated-portal>.admin-dashboard-header .admin-dashboard-session-context{display:none!important}
+#admin-portal-view.admin-delegated-portal>#staff-admin-portal-home:not(.hidden){display:block!important}
+#admin-portal-view.admin-delegated-portal>.admin-tab-full-page,#admin-portal-view.admin-delegated-portal>.admin-utility-page{display:block!important}
 </style>
 <script id="admin-utility-pages-controller">
 (function(){
@@ -19435,16 +19514,22 @@ body.admin-utility-page-open{overflow:hidden!important}
     'event-gallery':{title:'Event Photo Gallery',modalId:'admin-event-gallery-overlay',open:()=>window.openAdminEventPhotoGallery(),close:()=>window.closeAdminEventPhotoGallery()}
   };
   const targetIdFor=page=>{const config=pages[page];return config?.tab?'admin-tab-'+config.tab:config?.modalId||'';};
+  const canOpenAdminPageForCurrentUser=page=>currentAuthUser?.type==='ADMIN'||(
+    ['STAFF','TEACHER'].includes(currentAuthUser?.type)&&window.AshianaRolePermissions?.canOpenAdminPage?.(page)===true
+  );
+  const delegatedPageCopy=()=>currentAuthUser?.type==='ADMIN'
+    ?{eyebrow:'Administrator',back:'Back to administrator dashboard'}
+    :{eyebrow:currentAuthUser?.type==='TEACHER'?'Authorized teacher access':'Authorized staff access',back:'Back to authorized pages'};
   function ensureAdminTabHeader(page,target){
     if(target.querySelector(':scope > [data-admin-page-header]'))return;
     const config=pages[page],header=document.createElement('header');
     header.className='admin-utility-page-header admin-tab-page-header flex items-center justify-between gap-3 rounded-2xl bg-emerald-950 px-4 py-3 text-white shadow-sm';
     header.dataset.adminPageHeader=page;
     const copy=document.createElement('div');
-    copy.innerHTML='<p class="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">Administrator</p><h1 class="text-base font-extrabold">'+config.title+'</h1>';
+    copy.innerHTML='<p class="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">'+delegatedPageCopy().eyebrow+'</p><h1 class="text-base font-extrabold">'+config.title+'</h1>';
     const back=document.createElement('button');
     back.type='button';back.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
-    back.setAttribute('aria-label','Back to administrator dashboard');
+    back.setAttribute('aria-label',delegatedPageCopy().back);
     back.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
     back.addEventListener('click',()=>window.closeActiveAdminUtilityPage());
     header.append(copy,back);target.insertBefore(header,target.firstChild);
@@ -19463,12 +19548,12 @@ body.admin-utility-page-open{overflow:hidden!important}
       });
       if(closeButton){
         closeButton.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
-        closeButton.setAttribute('aria-label','Back to administrator dashboard');
+        closeButton.setAttribute('aria-label',delegatedPageCopy().back);
         closeButton.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
       }else{
         const back=document.createElement('button');
         back.type='button';back.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
-        back.setAttribute('aria-label','Back to administrator dashboard');
+        back.setAttribute('aria-label',delegatedPageCopy().back);
         back.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
         back.addEventListener('click',()=>window.closeActiveAdminUtilityPage());
         existingHeader.appendChild(back);
@@ -19480,10 +19565,10 @@ body.admin-utility-page-open{overflow:hidden!important}
     header.className='admin-utility-page-header flex items-center justify-between gap-3 bg-emerald-950 px-4 py-3 text-white';
     header.dataset.adminPageHeader=page;
     const copy=document.createElement('div');
-    copy.innerHTML='<p class="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">Administrator</p><h1 class="text-base font-extrabold">'+config.title+'</h1>';
+    copy.innerHTML='<p class="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-200">'+delegatedPageCopy().eyebrow+'</p><h1 class="text-base font-extrabold">'+config.title+'</h1>';
     const back=document.createElement('button');
     back.type='button';back.className='rounded-xl bg-white/10 px-3 py-2 text-xs font-bold hover:bg-white/20';
-    back.setAttribute('aria-label','Back to administrator dashboard');
+    back.setAttribute('aria-label',delegatedPageCopy().back);
     back.innerHTML='<i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back';
     back.addEventListener('click',()=>window.closeActiveAdminUtilityPage());
     header.append(copy,back);host.insertBefore(header,host.firstChild);
@@ -19491,7 +19576,7 @@ body.admin-utility-page-open{overflow:hidden!important}
   }
   window.showAdminUtilityPage=function(page,target){
     const config=pages[page],isTab=!!config?.tab;
-    if(currentAuthUser?.type!=='ADMIN'||!config||!target||target.id!==targetIdFor(page))return false;
+    if(!canOpenAdminPageForCurrentUser(page)||!config||!target||target.id!==targetIdFor(page))return false;
     if(document.body.dataset.adminUtilityPage===page)return true;
     document.querySelectorAll('.admin-utility-page,.admin-tab-full-page').forEach(openPage=>{
       if(openPage!==target){
@@ -19531,8 +19616,9 @@ body.admin-utility-page-open{overflow:hidden!important}
     }
   };
   window.openAdminMenuPage=function(page){
-    if(currentAuthUser?.type!=='ADMIN'){showToast('Administrator access is required to open this page.','error');return;}
     const config=pages[page];if(!config){showToast('This administrator page is not available.','error');return;}
+    if(!canOpenAdminPageForCurrentUser(page)){showToast('This Admin Portal page is not enabled for your role.','error');return;}
+    if(['STAFF','TEACHER'].includes(currentAuthUser?.type)&&currentPortal!=='admin'&&!window.switchPortal?.('admin'))return;
     if(config.tab){
       window.switchAdminTab(config.tab);
       const target=document.getElementById(targetIdFor(page));

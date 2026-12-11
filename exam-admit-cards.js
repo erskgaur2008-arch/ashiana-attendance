@@ -521,7 +521,7 @@ async function printCards() {
   }
 }
 window.openExamAdmitCardGenerator = async function () {
-  if (!admin()) return notify('Administrator access is required.','error');
+  if (!admin() && !window.AshianaRolePermissions?.canOpenAdminPage?.('exam-admit-cards')) return notify('Administrator access is required.','error');
   ensure();
   const modal = $('admin-exam-admit-card-modal');
   if (window.showAdminUtilityPage && !window.showAdminUtilityPage('exam-admit-cards', modal)) return;

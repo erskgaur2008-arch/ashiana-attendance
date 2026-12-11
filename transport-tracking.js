@@ -106,15 +106,16 @@
   };
 
   window.openTransportAdmin = async function () {
-    if (!isTransportAdmin()) return window.showToast?.("Transport access is required.", "error");
+    const delegatedAdminAccess = ["STAFF", "TEACHER"].includes(currentAuthUser?.type) && window.AshianaRolePermissions?.canOpenAdminPage?.("transport") === true;
+    if (!isTransportAdmin() && !delegatedAdminAccess) return window.showToast?.("Transport access is required.", "error");
     const modal = $("transport-admin-modal");
     if (!modal) return;
     modal.classList.remove("hidden");
     modal.classList.add("flex");
     ensureRoutePlaybackUi();
-    if (isAdministrator() && !window.showAdminUtilityPage?.("transport", modal)) return;
+    if ((isAdministrator() || delegatedAdminAccess) && !window.showAdminUtilityPage?.("transport", modal)) return;
     const roleLabel = modal.querySelector("header p");
-    if (roleLabel) roleLabel.textContent = isAdministrator() ? "Administrator" : "Transport Manager";
+    if (roleLabel) roleLabel.textContent = isAdministrator() ? "Administrator" : delegatedAdminAccess ? "Authorized staff access" : "Transport Manager";
     const accountManagement = $("transport-manager-account-management");
     if (accountManagement) accountManagement.classList.toggle("hidden", !isAdministrator());
     window.setTransportAdminTab("overview");

@@ -18,6 +18,62 @@
       "event-photos": true, messages: true
     }
   };
+  const ADMIN_PAGE_GROUPS = [
+    {
+      group: "Students & Academics",
+      items: [
+        { page: "student-portal", key: "admin_student_portal", label: "Student Portal", icon: "panels-top-left" },
+        { page: "report-cards", key: "admin_report_cards", label: "Report Cards", icon: "clipboard-check" },
+        { page: "exam-admit-cards", key: "admin_exam_admit_cards", label: "Admit Cards", icon: "ticket-check" },
+        { page: "students", key: "admin_students", label: "Students", icon: "graduation-cap" },
+        { page: "transfer-certificate", key: "admin_issue_certificate", label: "Issue Certificate", icon: "file-check-2" },
+        { page: "transfer-certificate-archive", key: "admin_certificate_archive", label: "Issued Certificate Archive", icon: "archive" }
+      ]
+    },
+    {
+      group: "Teachers & Staff",
+      items: [
+        { page: "faculty", key: "admin_faculty", label: "Faculty", icon: "users" },
+        { page: "staff-tasks", key: "admin_staff_tasks", label: "Staff Tasks", icon: "list-checks" },
+        { page: "role-permissions", key: "admin_role_permissions", label: "Role Permissions", icon: "shield-check", locked: true, note: "Only administrators can manage role permissions." },
+        { page: "live-location", key: "admin_live_location", label: "Live Staff Location", icon: "map-pin" }
+      ]
+    },
+    {
+      group: "Attendance & Reports",
+      items: [
+        { page: "student-attendance", key: "admin_student_attendance", label: "View Students Attendance", icon: "clipboard-check" },
+        { page: "attendance-report", key: "admin_attendance_report", label: "Attendance Report", icon: "clipboard-list" },
+        { page: "analytics", key: "admin_analytics", label: "Analytics 2.0", icon: "chart-no-axes-combined" },
+        { page: "report", key: "admin_report", label: "Report", icon: "file-spreadsheet" },
+        { page: "working-days", key: "admin_working_days", label: "Monthly Working Days", icon: "calendar-days" },
+        { page: "push-monitor", key: "admin_push_monitor", label: "Push Monitor", icon: "bell-ring" }
+      ]
+    },
+    {
+      group: "School Services",
+      items: [
+        { page: "attendance-rules", key: "admin_attendance_rules", label: "Attendance Rules", icon: "sliders-horizontal" },
+        { page: "leaves", key: "admin_leaves", label: "Leaves", icon: "calendar-check" },
+        { page: "corrections", key: "admin_corrections", label: "Corrections", icon: "file-pen" },
+        { page: "fees-management", key: "admin_fees_management", label: "Fees Management", icon: "wallet" },
+        { page: "transport", key: "admin_transport", label: "Transport Tracking", icon: "bus-front" },
+        { page: "school-settings", key: "admin_school_settings", label: "School Settings", icon: "school" }
+      ]
+    },
+    {
+      group: "Communications & Parents",
+      items: [
+        { page: "communication", key: "admin_communication", label: "Communication", icon: "messages-square" },
+        { page: "parent-messages", key: "admin_parent_messages", label: "Parent Messages", icon: "message-square-text" }
+      ]
+    }
+  ];
+  for (const role of ["STAFF", "TEACHER"]) {
+    for (const group of ADMIN_PAGE_GROUPS) {
+      for (const item of group.items) DEFAULTS[role][item.key] = false;
+    }
+  }
   const MODULES = {
     STAFF: [
       ["punch", "Punch & attendance"], ["history", "Attendance history"],
@@ -75,6 +131,19 @@
     return Object.prototype.hasOwnProperty.call(activePermissions, moduleKey)
       ? activePermissions[moduleKey] === true
       : cloneDefaults(activeRole)[moduleKey] === true;
+  }
+
+  function canOpenAdminPage(page) {
+    if (activeRole === "ADMIN") return true;
+    if (!activeRole) return false;
+    if (!activeReady || !["STAFF", "TEACHER"].includes(activeRole)) return false;
+    const item = ADMIN_PAGE_GROUPS.flatMap(group => group.items).find(entry => entry.page === page);
+    return Boolean(item && !item.locked && canOpen(item.key));
+  }
+
+  function hasAnyAdminPage() {
+    return ["STAFF", "TEACHER"].includes(activeRole) && activeReady &&
+      ADMIN_PAGE_GROUPS.some(group => group.items.some(item => !item.locked && canOpen(item.key)));
   }
 
   function isReady() {
@@ -193,7 +262,7 @@
     const role = selectedAdminRole;
     const current = { ...cloneDefaults(role), ...(adminPermissions[role] || {}) };
     if (role === "STAFF") current.students = false;
-    list.innerHTML = MODULES[role].map(([key, label, note]) => {
+    const portalModules = MODULES[role].map(([key, label, note]) => {
       const locked = role === "STAFF" && key === "students";
       const checked = current[key] === true;
       const showNote = locked || (role === "STUDENT" && key === "event-photos");
@@ -203,6 +272,21 @@
         <input type="checkbox" class="h-5 w-5 shrink-0 accent-emerald-700" data-role-permission-key="${key}" ${checked ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="Allow ${label} for ${ROLE_LABELS[role]}">
       </label>`;
     }).join("");
+    const adminPages = role === "STAFF" || role === "TEACHER"
+      ? `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><h4 class="text-sm font-extrabold text-slate-800">Admin Portal page access</h4><p class="mt-1 text-xs text-slate-500">Grant access to individual Admin Portal pages. Data and actions remain subject to the existing database permissions.</p></div>` +
+        ADMIN_PAGE_GROUPS.map(group => `<div class="col-span-full mt-2"><h5 class="text-xs font-extrabold uppercase tracking-wide text-emerald-800">${group.group}</h5></div>` +
+          group.items.map(item => {
+            const locked = item.locked === true;
+            const checked = !locked && current[item.key] === true;
+            const lockNote = item.note ? `<span class="block text-[11px] text-slate-500">${item.note}</span>` : "";
+            return `<label class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 ${locked ? "opacity-70" : "cursor-pointer"}">
+              <span class="min-w-0"><strong class="block text-sm text-slate-800">${item.label}</strong>${lockNote}</span>
+              <input type="checkbox" class="h-5 w-5 shrink-0 accent-emerald-700" data-role-permission-key="${item.key}" ${checked ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="Allow ${item.label} for ${ROLE_LABELS[role]}">
+            </label>`;
+          }).join("")
+        ).join("")
+      : `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><p class="text-xs text-slate-500">Admin Portal page access can be assigned to Staff and Teacher roles only.</p></div>`;
+    list.innerHTML = `<div class="col-span-full"><h4 class="text-sm font-extrabold text-slate-800">${role === "STUDENT" ? "Student portal access" : "Staff portal access"}</h4></div>${portalModules}${adminPages}`;
     list.querySelectorAll("[data-role-permission-key]").forEach(input => {
       input.addEventListener("change", () => setStatus("Unsaved changes"));
     });
@@ -281,6 +365,9 @@
   window.AshianaRolePermissions = {
     loadForUser,
     canOpen,
+    canOpenAdminPage,
+    hasAnyAdminPage,
+    getAdminPageGroups: () => ADMIN_PAGE_GROUPS,
     isReady,
     loadAdminPanel,
     saveSelectedRole,
