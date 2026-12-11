@@ -123,8 +123,8 @@ function replaceIdentityText(value){
  const address=String(profile.school_address||DEFAULTS.school_address).trim();
  const pairs=[
   [current.school_name,name],[DEFAULTS.school_name,name],['ASHIANA PUBLIC SCHOOL',name],
-  [current.school_address,address],[DEFAULTS.school_address,address],
-  ['Sector 46-A, Chandigarh (U.T.)',address],['SECTOR 46-A, CHANDIGARH',address],
+  ['Sector 46-A, Chandigarh (U.T.)',address],[current.school_address,address],[DEFAULTS.school_address,address],
+  ['SECTOR 46-A, CHANDIGARH',address],
   [current.phone_number,profile.phone_number],[current.email_address,profile.email_address],
   ['ashianapublicschool@gmail.com',profile.email_address],['+91-9872500460',profile.phone_number],['9872500460',profile.phone_number]
  ];
@@ -167,7 +167,7 @@ function applyEverywhere(){
  });
  document.querySelectorAll('img[data-school-setting="logo"]').forEach(img=>{img.alt=(profile.school_name||DEFAULTS.school_name)+' logo';});
  const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=(profile.school_name||DEFAULTS.school_name)+' portal for attendance, school updates and student services.';
- document.querySelectorAll('[data-school-setting=phone]').forEach(el=>{if(profile.phone_number){el.textContent=profile.phone_number;if(el.tagName==='A')el.href='tel:'+profile.phone_number.replace(/[^+0-9]/g,'');}});document.querySelectorAll('[data-school-setting=email]').forEach(el=>{if(profile.email_address){el.textContent=profile.email_address;if(el.tagName==='A')el.href='mailto:'+profile.email_address;}});
+ document.querySelectorAll('[data-school-setting=phone]').forEach(el=>{el.textContent=profile.phone_number||'';if(el.tagName==='A'){if(profile.phone_number)el.href='tel:'+profile.phone_number.replace(/[^+0-9]/g,'');else el.removeAttribute('href');}});document.querySelectorAll('[data-school-setting=email]').forEach(el=>{el.textContent=profile.email_address||'';if(el.tagName==='A'){if(profile.email_address)el.href='mailto:'+profile.email_address;else el.removeAttribute('href');}});
  document.title=(profile.school_name||DEFAULTS.school_name)+' | Attendance & School Portal';
  window.ASHIANA_SCHOOL_PROFILE={...profile,logo_url:logoUrl,academic_session_label:profile.academic_session_label||''};
  window.dispatchEvent(new CustomEvent('ashiana:school-profile-updated',{detail:window.ASHIANA_SCHOOL_PROFILE}));
