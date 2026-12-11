@@ -111,7 +111,7 @@ function syncAcademicSession(label){
 }
 function replaceInsensitive(value,from,to){
  const source=String(value==null?'':value),needle=String(from||'');
- if(!needle||!to)return source;
+ if(!needle||to===null||to===undefined)return source;
  const lower=source.toLowerCase(),target=needle.toLowerCase();let out='',cursor=0,at;
  while((at=lower.indexOf(target,cursor))!==-1){out+=source.slice(cursor,at)+String(to);cursor=at+needle.length;}
  return out+source.slice(cursor);
@@ -128,8 +128,8 @@ function replaceIdentityText(value){
   [current.phone_number,profile.phone_number],[current.email_address,profile.email_address],
   ['ashianapublicschool@gmail.com',profile.email_address],['+91-9872500460',profile.phone_number],['9872500460',profile.phone_number]
  ];
- if(profile.affiliation_details){pairs.push(['Affiliated to CBSE, Affiliation No. 2630065',profile.affiliation_details]);pairs.push(['Official CBSE Affiliation',profile.affiliation_details]);}
- for(const pair of pairs)if(pair[0]&&pair[1]&&String(pair[0]).trim()!==String(pair[1]).trim())result=replaceInsensitive(result,pair[0],pair[1]);
+ pairs.push(['Affiliated to CBSE, Affiliation No. 2630065',profile.affiliation_details||'']);pairs.push(['Official CBSE Affiliation',profile.affiliation_details||'']);
+ for(const pair of pairs)if(pair[0]&&pair[1]!==null&&pair[1]!==undefined&&String(pair[0]).trim()!==String(pair[1]).trim())result=replaceInsensitive(result,pair[0],pair[1]);
  result=replaceInsensitive(result,'Ashiana Faculty Attendance',name+' Attendance');
  result=replaceInsensitive(result,'Ashiana Attendance',name+' Attendance');
  return result;
@@ -159,6 +159,7 @@ function updateTextIdentity(root){
 window.applyAshianaSchoolBranding=function(root){updateTextIdentity(root||document);};
 function applyEverywhere(){
  updateTextIdentity(document);
+ document.querySelectorAll('img,[title],[aria-label],[placeholder],[alt]').forEach(updateTextIdentity);
  const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,tagline:'',affiliation:profile.affiliation_details,session:profile.academic_session_label||''};
  document.querySelectorAll('[data-school-setting]').forEach(el=>{
   const key=el.getAttribute('data-school-setting');if(key==='logo'){if(logoUrl)el.src=logoUrl;else if(!el.dataset.defaultSrc)el.src='./logo%202.png';}
@@ -197,5 +198,4 @@ if(typeof MutationObserver!=='undefined'){
  });
  observer.observe(document.documentElement,{childList:true,characterData:true,subtree:true});
 }
-window.addEventListener('ashiana:school-profile-updated',()=>applyEverywhere());
 })();
