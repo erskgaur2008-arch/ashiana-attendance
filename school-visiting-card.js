@@ -192,7 +192,7 @@
     } finally { busy=false; btn.disabled=false; btn.textContent='Share visiting card'; }
   }
   window.openSchoolVisitingCard = async function () {
-    if (String(window.currentAuthUser?.type || '').toUpperCase() !== 'ADMIN') {
+    if (String(typeof currentAuthUser !== 'undefined' ? currentAuthUser?.type : '').toUpperCase() !== 'ADMIN') {
       if (window.showToast) window.showToast('Administrator access is required.','error');
       return;
     }
