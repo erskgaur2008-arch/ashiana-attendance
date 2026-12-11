@@ -5469,9 +5469,9 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         <section id="staff-passkey-settings" class="space-y-2.5 p-3 bg-emerald-50/70 rounded-2xl border border-emerald-200">
           <div class="flex items-center gap-1.5 border-b border-emerald-200 pb-1.5">
             <i data-lucide="fingerprint" class="w-3.5 h-3.5 text-emerald-700"></i>
-            <h5 class="text-xs font-bold text-slate-800">Biometric Attendance</h5>
+            <h5 class="text-xs font-bold text-slate-800">PWA Biometric Attendance</h5>
           </div>
-          <p class="text-[10px] leading-relaxed text-slate-600">Register this device's secure passkey to verify staff attendance in the Android app or supported web browser. Your device may use fingerprint, face recognition, or screen-lock security. No biometric image is sent to the school.</p>
+          <p class="text-[10px] leading-relaxed text-slate-600">Register this device's passkey to verify staff attendance in the web app. Your device may use fingerprint, Face ID, or its screen-lock security. No biometric image is sent to the school.</p>
           <label class="block text-[10px] font-bold text-slate-600">Confirm current 4-digit staff PIN</label>
           <input id="staff-passkey-current-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="current-password" placeholder="••••" class="w-full text-xs p-2 bg-white border border-emerald-200 rounded-xl font-mono tracking-widest text-center font-bold">
           <button type="button" id="staff-passkey-register-button" onclick="registerStaffPwaPasskey()" class="w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow">
@@ -9943,7 +9943,7 @@ async function refreshStudentPortalData(){
         playTone('ERROR');
         const msg = String(e?.message || e);
         if (/GPS accuracy|GEOFENCE_|location.*(required|stale|accuracy)|outside.*(school|campus|geofence)/i.test(msg)) {
-          showScannerGeofenceAlert(msg.replace(/^GEOFENCE_[A-Z_]+:?\\s*/i, '').replace(/_/g, ' ') || 'GPS accuracy must be 25 metres or better. Move to an open area, enable precise location, and try again.');
+          showScannerGeofenceAlert(msg.replace(/^GEOFENCE_[A-Z_]+:?\s*/i, '').replace(/_/g, ' ') || 'GPS accuracy must be 25 metres or better. Move to an open area, enable precise location, and try again.');
         } else if (msg.includes('PASSKEY_NOT_REGISTERED')) {
           showToast("Register a biometric passkey in Staff Profile & Settings before marking attendance.", "error");
         } else if (msg.includes('BIOMETRIC_DISABLED_BY_ADMIN')) {
