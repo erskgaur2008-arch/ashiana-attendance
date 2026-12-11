@@ -18,6 +18,28 @@
       "event-photos": true, messages: true
     }
   };
+  const SCHOOL_STAFF_ROLES = [
+    { key: "TEACHER", label: "Teaching Staff", description: "Teacher modules for PGT, TGT, PRT, and Pre-Primary teaching staff." },
+    { key: "STAFF", label: "General Staff", description: "Common staff portal modules." },
+    { key: "PRINCIPAL", label: "Principal", description: "Principal-authorized modules assigned by the administrator." },
+    { key: "IT_ADMINISTRATOR", label: "IT Administrator", description: "IT-authorized modules assigned by the administrator." },
+    { key: "OFFICE_ADMIN", label: "Office Admin", description: "Administrative modules assigned by the administrator." },
+    { key: "ADMINISTRATION", label: "Administration", description: "Administrative modules assigned by the administrator." },
+    { key: "ACCOUNTANT", label: "Accountant", description: "Fees and accounts modules assigned by the administrator." },
+    { key: "RECEPTIONIST", label: "Receptionist", description: "Admissions and enquiry role; only existing portal pages can be assigned." },
+    { key: "LIBRARIAN", label: "Librarian", description: "Librarian role. A dedicated library module is not currently in the portal." },
+    { key: "TRANSPORT_MANAGER", label: "Transport Manager", description: "For staff designations; dedicated Transport Manager accounts use separate access controls." }
+  ];
+  const SCHOOL_STAFF_ROLE_KEYS = SCHOOL_STAFF_ROLES.map(role => role.key);
+  const SPECIALIST_MODULE_DEFAULTS = {
+    punch: true, history: true, students: false, communication: true,
+    leave: true, profile: true, biometric: false, fees: false, tasks: false
+  };
+  for (const role of SCHOOL_STAFF_ROLES) {
+    if (!Object.prototype.hasOwnProperty.call(DEFAULTS, role.key)) {
+      DEFAULTS[role.key] = { ...SPECIALIST_MODULE_DEFAULTS };
+    }
+  }
   const ADMIN_PAGE_GROUPS = [
     {
       group: "Students & Academics",
@@ -69,7 +91,7 @@
       ]
     }
   ];
-  for (const role of ["STAFF", "TEACHER"]) {
+  for (const role of SCHOOL_STAFF_ROLE_KEYS) {
     for (const group of ADMIN_PAGE_GROUPS) {
       for (const item of group.items) DEFAULTS[role][item.key] = false;
     }
@@ -102,7 +124,22 @@
       ["event-photos", "Event photos (view only)", "Students can browse published school event galleries."]
     ]
   };
-  const ROLE_LABELS = { STAFF: "Staff", TEACHER: "Teacher", STUDENT: "Student" };
+  for (const role of SCHOOL_STAFF_ROLE_KEYS) {
+    if (!MODULES[role]) MODULES[role] = MODULES.STAFF;
+  }
+  const ROLE_LABELS = {
+    ...Object.fromEntries(SCHOOL_STAFF_ROLES.map(role => [role.key, role.label])),
+    STUDENT: "Student"
+  };
+
+  function isSchoolStaffRole(role) {
+    return SCHOOL_STAFF_ROLE_KEYS.includes(String(role || "").toUpperCase());
+  }
+
+  function roleDescription(role) {
+    return SCHOOL_STAFF_ROLES.find(item => item.key === role)?.description ||
+      (role === "STUDENT" ? "Student portal modules." : "");
+  }
 
   let activeRole = "";
   let activeIdentity = "";
@@ -127,7 +164,7 @@
   function canOpen(moduleKey) {
     if (!activeRole || activeRole === "ADMIN") return true;
     if (!activeReady) return false;
-    if (activeRole === "STAFF" && moduleKey === "students") return false;
+    if (activeRole !== "TEACHER" && moduleKey === "students") return false;
     return Object.prototype.hasOwnProperty.call(activePermissions, moduleKey)
       ? activePermissions[moduleKey] === true
       : cloneDefaults(activeRole)[moduleKey] === true;
@@ -136,13 +173,13 @@
   function canOpenAdminPage(page) {
     if (activeRole === "ADMIN") return true;
     if (!activeRole) return false;
-    if (!activeReady || !["STAFF", "TEACHER"].includes(activeRole)) return false;
+    if (!activeReady || !isSchoolStaffRole(activeRole)) return false;
     const item = ADMIN_PAGE_GROUPS.flatMap(group => group.items).find(entry => entry.page === page);
     return Boolean(item && !item.locked && canOpen(item.key));
   }
 
   function hasAnyAdminPage() {
-    return ["STAFF", "TEACHER"].includes(activeRole) && activeReady &&
+    return isSchoolStaffRole(activeRole) && activeReady &&
       ADMIN_PAGE_GROUPS.some(group => group.items.some(item => !item.locked && canOpen(item.key)));
   }
 
@@ -158,7 +195,7 @@
         merged[row.module_key] = row.enabled === true;
       }
     }
-    if (role === "STAFF") merged.students = false;
+    if (role !== "TEACHER") merged.students = false;
     return merged;
   }
 
@@ -246,9 +283,9 @@
     return inputs.map(input => ({
       role,
       module_key: input.dataset.rolePermissionKey,
-      enabled: role === "STAFF" && input.dataset.rolePermissionKey === "students"
-        ? false
-        : input.checked,
+      enabled: (input.dataset.rolePermissionKey === "students" && role !== "TEACHER") ||
+        (input.dataset.rolePermissionKey === "tasks" && !["STAFF", "TEACHER"].includes(role))
+        ? false : input.checked,
       updated_by: String(adminUser?.username || adminUser?.email || "ADMIN"),
       updated_at: new Date().toISOString()
     }));
@@ -261,19 +298,24 @@
     selectedAdminRole = select.value in MODULES ? select.value : "TEACHER";
     const role = selectedAdminRole;
     const current = { ...cloneDefaults(role), ...(adminPermissions[role] || {}) };
-    if (role === "STAFF") current.students = false;
+    if (role !== "TEACHER") current.students = false;
+    const summary = document.getElementById("role-permission-role-description");
+    if (summary) summary.textContent = roleDescription(role);
     const portalModules = MODULES[role].map(([key, label, note]) => {
-      const locked = role === "STAFF" && key === "students";
+      const locked = (key === "students" && role !== "TEACHER") ||
+        (key === "tasks" && !["STAFF", "TEACHER"].includes(role));
       const checked = current[key] === true;
-      const showNote = locked || (role === "STUDENT" && key === "event-photos");
-      const lockNote = showNote && note ? `<span class="block text-[11px] text-slate-500">${note}</span>` : "";
+      const lockText = locked && key === "students" ? "Teaching Staff role required" :
+        locked && key === "tasks" ? "Available to Teaching Staff and General Staff" :
+        (role === "STUDENT" && key === "event-photos" ? note : "");
+      const lockNote = lockText ? `<span class="block text-[11px] text-slate-500">${lockText}</span>` : "";
       return `<label class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-4 py-3 ${locked ? "opacity-70" : "cursor-pointer"}">
         <span class="min-w-0"><strong class="block text-sm text-slate-800">${label}</strong>${lockNote}</span>
         <input type="checkbox" class="h-5 w-5 shrink-0 accent-emerald-700" data-role-permission-key="${key}" ${checked ? "checked" : ""} ${locked ? "disabled" : ""} aria-label="Allow ${label} for ${ROLE_LABELS[role]}">
       </label>`;
     }).join("");
-    const adminPages = role === "STAFF" || role === "TEACHER"
-      ? `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><h4 class="text-sm font-extrabold text-slate-800">Admin Portal page access</h4><p class="mt-1 text-xs text-slate-500">Grant access to individual Admin Portal pages. Data and actions remain subject to the existing database permissions.</p></div>` +
+    const adminPages = isSchoolStaffRole(role)
+      ? `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><h4 class="text-sm font-extrabold text-slate-800">Admin Portal page access</h4><p class="mt-1 text-xs text-slate-500">Grant access to individual Admin Portal pages for ${ROLE_LABELS[role]}. Data and actions remain subject to the existing database permissions.</p></div>` +
         ADMIN_PAGE_GROUPS.map(group => `<div class="col-span-full mt-2"><h5 class="text-xs font-extrabold uppercase tracking-wide text-emerald-800">${group.group}</h5></div>` +
           group.items.map(item => {
             const locked = item.locked === true;
@@ -285,8 +327,9 @@
             </label>`;
           }).join("")
         ).join("")
-      : `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><p class="text-xs text-slate-500">Admin Portal page access can be assigned to Staff and Teacher roles only.</p></div>`;
-    list.innerHTML = `<div class="col-span-full"><h4 class="text-sm font-extrabold text-slate-800">${role === "STUDENT" ? "Student portal access" : "Staff portal access"}</h4></div>${portalModules}${adminPages}`;
+      : `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><p class="text-xs text-slate-500">Admin Portal page access is available for school staff roles.</p></div>`;
+    const heading = role === "STUDENT" ? "Student portal access" : `${ROLE_LABELS[role]} access`;
+    list.innerHTML = `<div class="col-span-full"><h4 class="text-sm font-extrabold text-slate-800">${heading}</h4><p class="mt-1 text-xs text-slate-500">${roleDescription(role)}</p></div>${portalModules}${adminPages}`;
     list.querySelectorAll("[data-role-permission-key]").forEach(input => {
       input.addEventListener("change", () => setStatus("Unsaved changes"));
     });
@@ -365,6 +408,8 @@
   window.AshianaRolePermissions = {
     loadForUser,
     canOpen,
+    isSchoolStaffRole,
+    getRoleLabel: role => ROLE_LABELS[String(role || "").toUpperCase()] || String(role || ""),
     canOpenAdminPage,
     hasAnyAdminPage,
     getAdminPageGroups: () => ADMIN_PAGE_GROUPS,
