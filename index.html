@@ -12948,8 +12948,9 @@ window.addEventListener('load',async function(){
       codeFrame.style.cssText = "position:relative;display:flex;align-items:center;justify-content:center;background:#fff;padding:10px;border-radius:18px;box-shadow:0 8px 28px rgba(2,44,34,.12)";
       codeFrame.appendChild(largeCode);
       const schoolLogo = document.createElement("img");
-      schoolLogo.src = "logo 2.png";
-      schoolLogo.alt = "Ashiana Public School logo";
+      const schoolIdentity = window.getAshianaSchoolProfile?.() || window.ASHIANA_SCHOOL_PROFILE || {};
+      schoolLogo.src = schoolIdentity.logo_url || "logo 2.png";
+      schoolLogo.alt = String(schoolIdentity.school_name || "School") + " logo";
       schoolLogo.className = "admin-daily-qr-preview-logo";
       schoolLogo.onerror = () => { schoolLogo.remove(); };
       codeFrame.appendChild(schoolLogo);
@@ -19922,7 +19923,7 @@ body.admin-utility-page-open{overflow:hidden!important}
   </section>
 </div>
 <script src="./exam-admit-cards.js?v=2"></script>
-<script src="./school-settings.js?v=2" defer></script>
+<script src="./school-settings.js?v=3" defer></script>
 <script src="./classes-subjects.js?v=1" defer></script>
 <style id="admin-menu-groups-styles">
   #admin-side-menu .admin-quick-actions>.admin-menu-group{display:block!important;width:100%!important;max-width:100%!important;border:1px solid #d7e8df!important;border-radius:15px!important;background:#fff!important;overflow:hidden!important;box-shadow:0 3px 12px rgba(15,23,42,.04)!important}
