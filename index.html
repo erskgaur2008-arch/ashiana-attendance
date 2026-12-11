@@ -19398,7 +19398,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     const schoolIdentity=window.getAshianaSchoolProfile?.()||window.ASHIANA_SCHOOL_PROFILE||{};
     const schoolName=String(schoolIdentity.school_name||'Ashiana Public School');
     const schoolAddress=String(schoolIdentity.school_address||'Sector 46-A, Chandigarh');
-    const schoolAffiliation=String(schoolIdentity.affiliation_details||'Affiliated to C.B.S.E. Affiliation No. 2630065');
+    const schoolAffiliation=String(schoolIdentity.affiliation_details||'');
     const schoolEmail=String(schoolIdentity.email_address||'ashianapublicschool@gmail.com');
     pdf.setTextColor(ink,ink,ink);pdf.setDrawColor(ink,ink,ink);pdf.setLineWidth(0.42);
     const valueFor=id=>{
@@ -19435,7 +19435,7 @@ body.admin-utility-page-open{overflow:hidden!important}
 
     centered(schoolName,802,17,true);
     centered(schoolAddress,785,10);
-    centered(schoolAffiliation,770,8.8);
+    if(schoolAffiliation)centered(schoolAffiliation,770,8.8);
     if(schoolEmail)centered('email : '+schoolEmail,756,8.6);
     centered('website : www.ashianapublicschool.com',743,8.6);
     centered('TRANSFER CERTIFICATE',718,12.5,true);rule(222,373,714);
