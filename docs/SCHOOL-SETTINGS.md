@@ -6,6 +6,7 @@ The administrator can edit:
 - School logo (PNG, JPG, WEBP, SVG; up to 5 MB)
 - Official school name and postal address
 - School phone number and email address
+- Official HTTPS school website
 - School tagline
 - Academic session, selected from existing `academic_sessions` records
 
@@ -30,5 +31,6 @@ The selected academic session is synchronized with the existing administrator se
 
 - `20261210190635_school_global_profile_settings.sql`: adds the profile table, admin write policies, and logo bucket.
 - `20261210190702_school_profile_public_read_for_branding.sql`: enables public read access for school identity and logo delivery.
+- `20261211130000_school_profile_website_url.sql`: adds the optional official website field used in report cards and shared branding.
 
 The migrations have been applied to the configured Ashiana Supabase project. The repository migration files document the deployed schema.
