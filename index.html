@@ -7072,14 +7072,56 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
     function showToast(message, type = "info") {
       const container = document.getElementById("toast-container");
       if (!container) return;
+
+      // Errors use a centered, dismissible in-app dialog instead of a top-edge
+      // banner, so important login and attendance failures remain clearly visible.
+      if (type === "error") {
+        const overlay = document.createElement("div");
+        overlay.className = "fixed inset-0 z-[10000] flex items-center justify-center p-5 bg-slate-950/45 backdrop-blur-[2px] pointer-events-auto opacity-0 transition-opacity duration-200";
+        overlay.setAttribute("role", "presentation");
+
+        const dialog = document.createElement("section");
+        dialog.className = "w-full max-w-sm rounded-3xl bg-white border border-rose-100 shadow-2xl p-5 sm:p-6 text-center transform scale-95 transition-transform duration-200";
+        dialog.setAttribute("role", "alertdialog");
+        dialog.setAttribute("aria-modal", "true");
+        dialog.setAttribute("aria-labelledby", "app-error-dialog-title");
+        dialog.setAttribute("aria-describedby", "app-error-dialog-message");
+        dialog.innerHTML = `
+          <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+            <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+          </div>
+          <h3 id="app-error-dialog-title" class="text-lg font-extrabold text-slate-900">Something went wrong</h3>
+          <p id="app-error-dialog-message" class="mt-3 text-sm leading-relaxed text-slate-700 break-words">${escHtml(message)}</p>
+          <button type="button" data-error-dialog-dismiss class="mt-6 w-full rounded-2xl bg-emerald-800 hover:bg-emerald-900 px-5 py-3 text-sm font-bold text-white shadow-lg active:scale-[0.99]">OK</button>
+        `;
+
+        const dismiss = () => {
+          overlay.classList.add("opacity-0");
+          dialog.classList.add("scale-95");
+          setTimeout(() => overlay.remove(), 180);
+        };
+        overlay.addEventListener("click", event => {
+          if (event.target === overlay) dismiss();
+        });
+        dialog.querySelector("[data-error-dialog-dismiss]")?.addEventListener("click", dismiss);
+        overlay.appendChild(dialog);
+        container.appendChild(overlay);
+        if (window.lucide) lucide.createIcons();
+        requestAnimationFrame(() => {
+          overlay.classList.remove("opacity-0");
+          dialog.classList.remove("scale-95");
+          dialog.querySelector("[data-error-dialog-dismiss]")?.focus();
+        });
+        return;
+      }
+
       const toast = document.createElement("div");
       const bgMap = {
         success: "bg-emerald-800 text-white border-emerald-600",
-        error: "bg-rose-800 text-white border-rose-600",
         info: "bg-[#064E3B] text-white border-emerald-700"
       };
       toast.className = `p-3 rounded-2xl shadow-xl border pointer-events-auto flex items-center space-x-2 text-xs transition-all transform duration-200 translate-y-2 opacity-0 ${bgMap[type] || bgMap.info}`;
-      const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info';
+      const icon = type === 'success' ? 'check-circle' : 'info';
       toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 flex-shrink-0"></i><span class="font-medium">${escHtml(message)}</span>`;
       container.appendChild(toast);
       if (window.lucide) lucide.createIcons();
