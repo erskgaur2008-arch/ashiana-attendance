@@ -2640,28 +2640,10 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
               }
               window.__ashianaBiometricLoginPending = false;
 
-              // On Android, biometric registration is mandatory for staff access.
-              // Verify the PIN first, then register or confirm the saved biometric
-              // before allowing the staff portal session to continue.
-              if (window.AshianaNative?.isAndroid?.()) {
-                try {
-                  if (!await window.AshianaNative.staffBiometricAvailable()) {
-                    throw new Error("Set up a fingerprint or supported biometric in Android Settings before using the staff app.");
-                  }
-                  await window.AshianaNative.prepareStaffBiometricAccount(loginResult.staff.id);
-                  var enrolled = await window.AshianaNative.hasStaffBiometricEnrollment(loginResult.staff.id);
-                  if (!enrolled) {
-                    await window.AshianaNative.enableStaffBiometric({
-                      staffId: loginResult.staff.id,
-                      loginId: loginId,
-                      pin: pin
-                    });
-                  }
-                } catch (biometricEnrollError) {
-                  try { if (typeof mainClient !== "undefined" && mainClient?.auth) await mainClient.auth.signOut({ scope: "local" }); } catch (_) {}
-                  throw new Error("Fingerprint registration is required before staff login can continue. " + String(biometricEnrollError?.message || biometricEnrollError));
-                }
-              }
+              // Staff ID + PIN is the primary sign-in method. Device biometrics are
+              // optional and can be enrolled from the separate Register Fingerprint
+              // control after a successful login. Never block a valid PIN login
+              // because biometric hardware/enrollment is unavailable on this device.
 
               var staff = loginResult.staff;
               // Enforce biometric-to-staff identity binding after server-side PIN
