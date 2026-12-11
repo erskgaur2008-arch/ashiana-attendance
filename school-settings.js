@@ -29,7 +29,7 @@ function ensureModal(){
      <div class="min-w-0 flex-1">
       <p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-700">Staff attendance security</p>
       <h3 class="mt-1 text-sm font-extrabold text-slate-900">Biometric Attendance Control</h3>
-      <p class="mt-1 text-xs leading-relaxed text-slate-600">When enabled, all staff must register a device passkey and verify biometrically to mark attendance. When disabled, staff use their Employee ID and 4-digit PIN.</p>
+      <p class="mt-1 text-xs leading-relaxed text-slate-600">When enabled, all staff must register a fingerprint on Android or a device passkey in supported web browsers. Biometric verification is required to mark attendance. When disabled, staff use their Employee ID and 4-digit PIN.</p>
      </div>
      <span id="school-biometric-policy-badge" class="shrink-0 rounded-full bg-slate-200 px-3 py-1 text-[10px] font-extrabold text-slate-700">Loading…</span>
     </div>
@@ -37,7 +37,7 @@ function ensureModal(){
      <button type="button" id="school-biometric-policy-toggle" disabled class="rounded-xl bg-violet-800 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50">Loading biometric setting…</button>
      <span id="school-biometric-policy-status" class="text-[10px] text-slate-600" role="status" aria-live="polite">Reading the current school-wide policy…</span>
     </div>
-    <p class="mt-2 text-[10px] leading-relaxed text-violet-900">Disabling this option does not delete employees’ registered biometric credentials. Re-enabling it requires staff to use a registered passkey again.</p>
+    <p class="mt-2 text-[10px] leading-relaxed text-violet-900">Disabling this option does not delete employees’ registered biometric credentials. Re-enabling it requires staff to verify with their registered device biometric again.</p>
    </section>
    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">School name<input id="school-settings-name" required maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm font-semibold" placeholder="Ashiana Public School"></label>
@@ -100,7 +100,7 @@ function renderBiometricPolicy(enabled, message){
  button.dataset.enabled=active?'true':'false';
  button.textContent=active?'Disable Biometric Attendance':'Enable Biometric Attendance';
  button.className='rounded-xl px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50 '+(active?'bg-rose-700 hover:bg-rose-800':'bg-violet-800 hover:bg-violet-900');
- detail.textContent=message||(active?'Every staff member must register and verify a biometric passkey before attendance.':'Staff attendance uses Employee ID and 4-digit PIN.');
+ detail.textContent=message||(active?'Android staff register a device fingerprint; web staff register a secure passkey before attendance.':'Staff attendance uses Employee ID and 4-digit PIN.');
 }
 async function loadBiometricPolicy(){
  const button=$('school-biometric-policy-toggle'),badge=$('school-biometric-policy-badge'),detail=$('school-biometric-policy-status');
