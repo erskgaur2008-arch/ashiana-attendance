@@ -161,14 +161,23 @@ async function save(e){
    const up=await c.storage.from(BUCKET).upload(logoPath,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(up.error)throw up.error;}
   const sessionId=$('school-settings-session').value||null;
   const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,website_url:websiteUrl,tagline:$('school-settings-tagline').value.trim(),affiliation_details:$('school-settings-affiliation').value.trim(),logo_path:logoPath,academic_session_id:sessionId,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
-  const saved=await c.from('school_profile_settings').upsert(payload,{onConflict:'school_code'}).select('*').single();if(saved.error)throw saved.error;
-  profile={...DEFAULTS,...saved.data};logoUrl=publicLogoUrl(c,saved.data);profile.academic_session_label=sessions.find(x=>x.id===sessionId)?.label||'';persistProfileCache();
+  let saved=await c.from('school_profile_settings').upsert(payload,{onConflict:'school_code'}).select('*').single();
+  let websiteMigrationPending=false;
+  if(saved.error&&/website_url|column .* does not exist|schema cache/i.test(String(saved.error.message||''))){
+   const legacyPayload={...payload};delete legacyPayload.website_url;
+   saved=await c.from('school_profile_settings').upsert(legacyPayload,{onConflict:'school_code'}).select('*').single();
+   websiteMigrationPending=true;
+  }
+  if(saved.error)throw saved.error;
+  profile={...DEFAULTS,...saved.data};
+  if(websiteMigrationPending)profile.website_url='';
+  logoUrl=publicLogoUrl(c,saved.data);profile.academic_session_label=sessions.find(x=>x.id===sessionId)?.label||'';persistProfileCache();
   // Keep the existing admit-card branding table in sync so exam documents use the canonical school identity.
   const admit=await c.from('school_admit_card_settings').upsert({school_code:'ashiana',school_name:name,school_address:address},{onConflict:'school_code'});
   if(admit.error)console.warn('Admit-card branding sync was not available:',admit.error.message);
   const selected=sessions.find(x=>x.id===sessionId);if(selected)syncAcademicSession(selected.label);
-  applyEverywhere();fill();$('school-settings-logo').value='';status('School settings saved. Shared school identity updated.');
-  notify('School settings saved successfully.','success');
+  applyEverywhere();fill();$('school-settings-logo').value='';status(websiteMigrationPending?'School settings saved, but the website field is waiting for the new database migration. Other school details are synchronized.':'School settings saved. Shared school identity updated.');
+  notify(websiteMigrationPending?'School details saved. Apply the school website migration to enable website updates.':'School settings saved successfully.','success');
  }catch(err){status(err.message||'Could not save school settings.',true);}
  finally{saving=false;btn.disabled=false;btn.textContent='Save School Settings';}
 }
