@@ -167,6 +167,7 @@ function applyEverywhere(){
  });
  document.querySelectorAll('img[data-school-setting="logo"]').forEach(img=>{img.alt=(profile.school_name||DEFAULTS.school_name)+' logo';});
  const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=(profile.school_name||DEFAULTS.school_name)+' portal for attendance, school updates and student services.';
+ const appTitle=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(appTitle)appTitle.content=(profile.school_name||DEFAULTS.school_name)+' Attendance';
  document.querySelectorAll('[data-school-setting=phone]').forEach(el=>{el.textContent=profile.phone_number||'';if(el.tagName==='A'){if(profile.phone_number)el.href='tel:'+profile.phone_number.replace(/[^+0-9]/g,'');else el.removeAttribute('href');}});document.querySelectorAll('[data-school-setting=email]').forEach(el=>{el.textContent=profile.email_address||'';if(el.tagName==='A'){if(profile.email_address)el.href='mailto:'+profile.email_address;else el.removeAttribute('href');}});
  document.title=(profile.school_name||DEFAULTS.school_name)+' | Attendance & School Portal';
  window.ASHIANA_SCHOOL_PROFILE={...profile,logo_url:logoUrl,academic_session_label:profile.academic_session_label||''};
