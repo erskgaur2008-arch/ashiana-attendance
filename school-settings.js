@@ -145,14 +145,17 @@ function updateTextIdentity(root){
  };
  if(root.nodeType===Node.TEXT_NODE){updateText(root);return;}
  if(root.nodeType!==Node.ELEMENT_NODE&&root!==document)return;
- if(root.nodeType===Node.ELEMENT_NODE&&!skip(root)){
-  for(const attr of ['alt','title','aria-label','placeholder'])if(root.hasAttribute(attr)){
-   const old=root.getAttribute(attr),next=replaceIdentityText(old);if(next!==old)root.setAttribute(attr,next);
+ const updateElement=el=>{
+  if(!el||el.nodeType!==Node.ELEMENT_NODE||skip(el))return;
+  for(const attr of ['alt','title','aria-label','placeholder'])if(el.hasAttribute(attr)){
+   const old=el.getAttribute(attr),next=replaceIdentityText(old);if(next!==old)el.setAttribute(attr,next);
   }
-  if(root.matches('img')&&(root.matches('[data-school-setting="logo"]')||/school.{0,20}logo|logo.{0,20}school/i.test(root.alt||'')||/(^|\/)logo(%20| )?2\.png([?#]|$)|report-card-school-logo\.png/i.test(root.getAttribute('src')||''))){
-   root.src=logoUrl||root.dataset.defaultSrc||'./logo%202.png';root.alt=nameForBranding()+' logo';
+  if(el.matches('img')&&(el.matches('[data-school-setting="logo"]')||/school.{0,20}logo|logo.{0,20}school/i.test(el.alt||'')||/(^|\/)logo(%20| )?2\.png([?#]|$)|report-card-school-logo\.png/i.test(el.getAttribute('src')||''))){
+   el.src=logoUrl||el.dataset.defaultSrc||'./logo%202.png';el.alt=nameForBranding()+' logo';
   }
- }
+ };
+ if(root.nodeType===Node.ELEMENT_NODE)updateElement(root);
+ if(root.querySelectorAll)root.querySelectorAll('img,[title],[aria-label],[placeholder],[alt]').forEach(updateElement);
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
  while((node=walker.nextNode()))updateText(node);
 }
