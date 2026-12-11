@@ -55,7 +55,7 @@ jobs:
             [js.includes("root.querySelectorAll('img,[title],[aria-label],[placeholder],[alt]')"), 'Nested logos and labels in generated report content are not refreshed'],
             [html.includes("window.getAshianaSchoolProfile?.()") && html.includes("schoolIdentity.school_name"), 'Student attendance print report does not use current school identity'],
             [html.includes("centered(schoolName,802") && html.includes("schoolAddress,785"), 'Transfer certificate PDF does not use current school identity'],
-            [html.includes("schoolLogo.alt = \"Ashiana Public School logo\""), 'Daily QR logo refresh target missing'],
+            [html.includes("schoolIdentity.logo_url || \"logo 2.png\"") && html.includes("schoolIdentity.school_name || \"School\""), 'Daily QR preview must use current school profile'],
             [migration.includes('private.is_admin()') && migration.includes('school-profile-assets'), 'Admin write policies/logo bucket missing'],
             [publicRead.includes('to anon, authenticated') && publicRead.includes('public = true'), 'Shared school identity read policy missing']
           ];
