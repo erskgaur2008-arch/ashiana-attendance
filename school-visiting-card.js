@@ -28,9 +28,12 @@
     return new Promise(resolve => {
       if (!url) return resolve(null);
       const img = new Image();
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; clearTimeout(timeout); resolve(value); };
+      const timeout = setTimeout(() => finish(null), 2500);
       img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
+      img.onload = () => finish(img);
+      img.onerror = () => finish(null);
       img.src = url;
     });
   }
@@ -191,19 +194,22 @@
       }
     } finally { busy=false; btn.disabled=false; btn.textContent='Share visiting card'; }
   }
-  window.openSchoolVisitingCard = async function () {
+  window.openSchoolVisitingCard = function () {
     if (String(typeof currentAuthUser !== 'undefined' ? currentAuthUser?.type : '').toUpperCase() !== 'ADMIN') {
       if (window.showToast) window.showToast('Administrator access is required.','error');
       return;
     }
     ensureModal();
     $('school-visiting-card-modal').classList.remove('hidden');
-    $('school-visiting-status').textContent='Refreshing the latest saved school information…';
-    try {
-      if(window.refreshAshianaSchoolProfile) await window.refreshAshianaSchoolProfile();
-      await render();
-    } catch(error) {
-      $('school-visiting-status').textContent='Could not refresh the school profile: '+(error?.message||'Please try again.');
+    $('school-visiting-status').textContent='Preparing the card from saved school information…';
+    // Render cached data first so a slow network request never blocks the UI.
+    render().catch(error => {
+      $('school-visiting-status').textContent='Could not render the visiting card: '+(error?.message||'Please try again.');
+    });
+    if (window.refreshAshianaSchoolProfile) {
+      Promise.resolve().then(() => window.refreshAshianaSchoolProfile()).then(() => render()).catch(error => {
+        $('school-visiting-status').textContent='Showing saved school information. Latest refresh unavailable: '+(error?.message||'');
+      });
     }
   };
 })();
