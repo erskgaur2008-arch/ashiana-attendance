@@ -43,6 +43,14 @@ jobs:
             [js.includes("currentAuthUser?.type==='ADMIN'"), 'Admin-only UI guard missing'],
             [js.includes("school-admit-card-assets") === false, 'Unexpected dependency on admit-card asset bucket'],
             [js.includes("school_admit_card_settings"), 'Admit-card identity sync missing'],
+            [js.includes("window.applyAshianaSchoolBranding"), 'Shared branding refresh API missing'],
+            [js.includes("characterData:true") && js.includes("childList:true"), 'Dynamic text updates are not observed'],
+            [js.includes("replaceInsensitive") && js.includes("ASHIANA PUBLIC SCHOOL"), 'Case-insensitive legacy school-name replacement missing'],
+            [js.includes("document.querySelectorAll('img,[title],[aria-label],[placeholder],[alt]')"), 'Existing school logos and labels are not refreshed on initial load'],
+            [js.includes("root.querySelectorAll('img,[title],[aria-label],[placeholder],[alt]')"), 'Nested logos and labels in generated report content are not refreshed'],
+            [html.includes("window.getAshianaSchoolProfile?.()") && html.includes("schoolIdentity.school_name"), 'Student attendance print report does not use current school identity'],
+            [html.includes("centered(schoolName,802") && html.includes("schoolAddress,785"), 'Transfer certificate PDF does not use current school identity'],
+            [html.includes("schoolLogo.alt = \"Ashiana Public School logo\""), 'Daily QR logo refresh target missing'],
             [migration.includes('private.is_admin()') && migration.includes('school-profile-assets'), 'Admin write policies/logo bucket missing'],
             [publicRead.includes('to anon, authenticated') && publicRead.includes('public = true'), 'Shared school identity read policy missing']
           ];
