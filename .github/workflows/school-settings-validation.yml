@@ -56,6 +56,8 @@ jobs:
             [html.includes("window.getAshianaSchoolProfile?.()") && html.includes("schoolIdentity.school_name"), 'Student attendance print report does not use current school identity'],
             [html.includes("centered(schoolName,802") && html.includes("schoolAddress,785"), 'Transfer certificate PDF does not use current school identity'],
             [html.includes("schoolIdentity.logo_url || \"logo 2.png\"") && html.includes("schoolIdentity.school_name || \"School\""), 'Daily QR preview must use current school profile'],
+            [html.includes('const schoolIdentity=window.getAshianaSchoolProfile') && !html.includes('School Website: ashianapublicschool.com'), 'Student report card still contains hardcoded school identity'],
+            [fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('cp school-settings.js mobile/www/') && fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('cp exam-admit-cards.js mobile/www/'), 'Android web bundle is missing required school/document modules'],
             [migration.includes('private.is_admin()') && migration.includes('school-profile-assets'), 'Admin write policies/logo bucket missing'],
             [publicRead.includes('to anon, authenticated') && publicRead.includes('public = true'), 'Shared school identity read policy missing']
           ];
