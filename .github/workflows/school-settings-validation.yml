@@ -10,6 +10,7 @@ on:
       - 'docs/SCHOOL-SETTINGS.md'
       - 'supabase/migrations/*school_global_profile_settings.sql'
       - 'supabase/migrations/*school_profile_public_read_for_branding.sql'
+      - 'supabase/migrations/*school_profile_website_url.sql'
       - '.github/workflows/school-settings-validation.yml'
   workflow_dispatch:
 
@@ -34,6 +35,7 @@ jobs:
           const js = fs.readFileSync('school-settings.js', 'utf8');
           const migration = fs.readFileSync('supabase/migrations/20261210190635_school_global_profile_settings.sql', 'utf8');
           const publicRead = fs.readFileSync('supabase/migrations/20261210190702_school_profile_public_read_for_branding.sql', 'utf8');
+          const websiteMigration = fs.readFileSync('supabase/migrations/20261211130000_school_profile_website_url.sql', 'utf8');
           const checks = [
             [html.includes('admin-nav-school-settings'), 'Admin menu item missing'],
             [html.includes("'school-settings':{title:'School Settings'"), 'Admin page registry missing'],
@@ -43,6 +45,9 @@ jobs:
             [js.includes("currentAuthUser?.type==='ADMIN'"), 'Admin-only UI guard missing'],
             [js.includes("school-admit-card-assets") === false, 'Unexpected dependency on admit-card asset bucket'],
             [js.includes("school_admit_card_settings"), 'Admit-card identity sync missing'],
+            [js.includes("school-settings-website") && js.includes("website_url:websiteUrl") && js.includes("https://"), 'School website setting and HTTPS validation missing'],
+            [js.includes("school-settings-tagline") && js.includes("tagline:$('school-settings-tagline')"), 'School tagline setting missing'],
+            [websiteMigration.includes('add column if not exists website_url'), 'School website database migration missing'],
             [js.includes("window.applyAshianaSchoolBranding"), 'Shared branding refresh API missing'],
             [js.includes("characterData:true") && js.includes("childList:true"), 'Dynamic text updates are not observed'],
             [js.includes("replaceInsensitive") && js.includes("ASHIANA PUBLIC SCHOOL"), 'Case-insensitive legacy school-name replacement missing'],
