@@ -131,6 +131,7 @@ function replaceIdentityText(value){
  if(profile.affiliation_details){pairs.push(['Affiliated to CBSE, Affiliation No. 2630065',profile.affiliation_details]);pairs.push(['Official CBSE Affiliation',profile.affiliation_details]);}
  for(const pair of pairs)if(pair[0]&&pair[1]&&String(pair[0]).trim()!==String(pair[1]).trim())result=replaceInsensitive(result,pair[0],pair[1]);
  result=replaceInsensitive(result,'Ashiana Faculty Attendance',name+' Attendance');
+ result=replaceInsensitive(result,'Ashiana Attendance',name+' Attendance');
  return result;
 }
 function nameForBranding(){return String(profile.school_name||DEFAULTS.school_name);}
