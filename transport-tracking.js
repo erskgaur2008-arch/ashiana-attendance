@@ -653,11 +653,18 @@
     if (el) { el.textContent = message; el.className = "mt-3 rounded-xl bg-white/80 p-3 text-[10px] leading-relaxed " + (error ? "text-rose-700" : "text-slate-600"); }
   }
   function renderDriverContext(data) {
+    if (authUser()?.type !== "DRIVER") {
+      document.documentElement.removeAttribute("data-ashiana-driver-session");
+      const inactiveCard = $("staff-transport-card");
+      if (inactiveCard) inactiveCard.classList.add("hidden");
+      return;
+    }
     driverContext = data;
     const card = $("staff-transport-card");
     if (!card) return;
     card.classList.remove("hidden");
     document.documentElement.setAttribute("data-ashiana-native-role", "driver");
+    document.documentElement.setAttribute("data-ashiana-driver-session", "active");
     if ($("staff-drawer-title")) $("staff-drawer-title").textContent = "Driver Menu";
     if ($("staff-drawer-role")) $("staff-drawer-role").textContent = data.driver?.name || "Transport Driver";
     if ($("staff-transport-route")) $("staff-transport-route").textContent = data.assignment?.route?.route_name || "Waiting for route assignment";
@@ -915,13 +922,19 @@
   window.initTransportDriverPortal = async function () {
     const user = authUser();
     if (user?.type !== "DRIVER") {
+      const driverApp = isDriverApp() || document.documentElement?.getAttribute("data-ashiana-transport-app") === "true";
       window.resetTransportDriverPortal();
-      if (isDriverApp() && user && typeof window.handleLogout === "function") await window.handleLogout("The Driver app requires a transport-driver login.");
+      if (driverApp && user && typeof window.handleLogout === "function") await window.handleLogout("The Driver app requires a transport-driver login.");
+      return;
+    }
+    const driverId = String(user.driverRecord?.id || "");
+    if (!driverId) {
+      window.resetTransportDriverPortal();
       return;
     }
     document.documentElement.setAttribute("data-ashiana-native-role", "driver");
-    const driverId = String(user.driverRecord?.id || "");
-    if (!driverId || driverUserId === driverId) return;
+    document.documentElement.setAttribute("data-ashiana-driver-session", "active");
+    if (driverUserId === driverId) return;
     driverUserId = driverId;
     const card = $("staff-transport-card");
     if (card && isDriverApp()) {
@@ -961,7 +974,14 @@
   window.resetTransportDriverPortal = function () {
     driverUserId = "";
     driverContext = null;
-    document.documentElement.removeAttribute("data-ashiana-native-role");
+    const root = document.documentElement;
+    root.removeAttribute("data-ashiana-driver-session");
+    // Only clear the runtime route marker. Keep role markers baked into the
+    // Staff, Admin, Student, or Driver APK so their login restrictions persist.
+    if (root.dataset.ashianaRuntimeDriverRole === "true") {
+      root.removeAttribute("data-ashiana-native-role");
+      delete root.dataset.ashianaRuntimeDriverRole;
+    }
     const card = $("staff-transport-card"); if (card) card.classList.add("hidden");
   };
 
