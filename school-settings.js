@@ -2,8 +2,10 @@
 (function(){
 'use strict';
 const BUCKET='school-profile-assets';
-const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',tagline:'',affiliation_details:'',logo_path:null,academic_session_id:null};
-let profile={...DEFAULTS},sessions=[],logoUrl='',loading=false,saving=false;
+const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',website_url:'',tagline:'',affiliation_details:'',logo_path:null,academic_session_id:null};
+let profile={...DEFAULTS},sessions=[],logoUrl='',loading=false,saving=false,profileRefreshPromise=null,profileChannel=null,lastProfileRefresh=0,profileSyncStarted=false;
+const PROFILE_CACHE_KEY='ashiana_school_profile_cache_v1';
+const PROFILE_REFRESH_INTERVAL_MS=60000;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 async function client(){if(window.__ashianaGetMainSupabaseClient)return window.__ashianaGetMainSupabaseClient();throw new Error('School settings database connection is not available.');}
@@ -29,6 +31,8 @@ function ensureModal(){
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">School address<textarea id="school-settings-address" required maxlength="300" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Full school address"></textarea></label>
     <label class="block text-xs font-bold text-slate-700">Phone number<input id="school-settings-phone" type="tel" maxlength="30" inputmode="tel" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="School contact number"></label>
     <label class="block text-xs font-bold text-slate-700">Email address<input id="school-settings-email" type="email" maxlength="160" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="office@school.in"></label>
+    <label class="block text-xs font-bold text-slate-700">School website<input id="school-settings-website" type="url" maxlength="240" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="https://www.school.in"></label>
+    <label class="block text-xs font-bold text-slate-700 sm:col-span-2">School tagline<input id="school-settings-tagline" maxlength="180" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="School motto or tagline"></label>
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Affiliation details<input id="school-settings-affiliation" maxlength="180" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Affiliated to CBSE | Affiliation No. 2630065"><span class="mt-1 block text-[10px] font-normal text-slate-500">Printed on student and staff ID cards.</span></label>
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Academic session<select id="school-settings-session" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"><option value="">Loading academic sessions…</option></select><span class="mt-1 block text-[10px] font-normal text-slate-500">Uses an existing session configured in the school database.</span></label>
    </div>
@@ -44,15 +48,81 @@ function ensureModal(){
  $('school-settings-form').addEventListener('submit',save);
  wrap.addEventListener('click',e=>{if(e.target===wrap)window.closeSchoolSettings();});
 }
-function publicLogoUrl(c,row){if(!row?.logo_path)return '';let url=c.storage.from(BUCKET).getPublicUrl(row.logo_path).data.publicUrl;const stamp=row.updated_at?new Date(row.updated_at).getTime():Date.now();return url+(url.includes('?')?'&':'?')+'v='+encodeURIComponent(stamp);}
-async function refreshProfileFromServer(){const c=await client();const r=await c.from('school_profile_settings').select('*').eq('school_code','ashiana').maybeSingle();if(r.error)throw r.error;if(r.data){profile={...DEFAULTS,...r.data};logoUrl=publicLogoUrl(c,r.data);const session=profile.academic_session_id?sessions.find(x=>x.id===profile.academic_session_id):null;if(session)profile.academic_session_label=session.label;applyEverywhere();}return {...profile,logo_url:logoUrl};}
-window.refreshAshianaSchoolProfile=refreshProfileFromServer;
+function publicLogoUrl(c,row){
+ if(!row?.logo_path)return '';
+ const url=c.storage.from(BUCKET).getPublicUrl(row.logo_path).data.publicUrl;
+ const stamp=row.updated_at?new Date(row.updated_at).getTime():String(row.logo_path);
+ return url+(url.includes('?')?'&':'?')+'v='+encodeURIComponent(stamp);
+}
+function persistProfileCache(){
+ try{localStorage.setItem(PROFILE_CACHE_KEY,JSON.stringify({profile:{...profile},logo_url:logoUrl,cached_at:Date.now()}));}catch(_){}
+}
+function applyCachedProfile(value){
+ if(!value||!value.profile||typeof value.profile!=='object')return false;
+ profile={...DEFAULTS,...value.profile};
+ logoUrl=String(value.logo_url||'');
+ applyEverywhere();
+ return true;
+}
+function restoreCachedProfile(){
+ try{const raw=localStorage.getItem(PROFILE_CACHE_KEY);if(raw)return applyCachedProfile(JSON.parse(raw));}catch(_){}
+ return false;
+}
+async function refreshProfileFromServer(options={}){
+ if(profileRefreshPromise)return profileRefreshPromise;
+ const force=options.force===true;
+ if(!force&&Date.now()-lastProfileRefresh<15000)return {...profile,logo_url:logoUrl};
+ profileRefreshPromise=(async()=>{
+  const c=await client();
+  const r=await c.from('school_profile_settings').select('*').eq('school_code','ashiana').maybeSingle();
+  if(r.error)throw r.error;
+  if(r.data){
+   profile={...DEFAULTS,...r.data};
+   logoUrl=publicLogoUrl(c,r.data);
+   const session=profile.academic_session_id?sessions.find(x=>x.id===profile.academic_session_id):null;
+   if(session)profile.academic_session_label=session.label;
+   else if(profile.academic_session_id){
+    const sr=await c.from('academic_sessions').select('id,label').eq('id',profile.academic_session_id).maybeSingle();
+    if(!sr.error&&sr.data)profile.academic_session_label=sr.data.label||'';
+   }
+   persistProfileCache();
+   applyEverywhere();
+  }
+  lastProfileRefresh=Date.now();
+  return {...profile,logo_url:logoUrl};
+ })();
+ try{return await profileRefreshPromise;}
+ finally{profileRefreshPromise=null;}
+}
+window.refreshAshianaSchoolProfile=()=>refreshProfileFromServer({force:true});
+function startProfileSynchronization(){
+ if(profileSyncStarted)return;
+ profileSyncStarted=true;
+ const refresh=()=>{if(document.visibilityState==='hidden')return;refreshProfileFromServer({force:true}).catch(error=>console.warn('School profile refresh deferred:',error?.message||error));};
+ window.addEventListener('focus',refresh);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh();});
+ window.addEventListener('storage',event=>{
+  if(event.key!==PROFILE_CACHE_KEY||!event.newValue)return;
+  try{applyCachedProfile(JSON.parse(event.newValue));}catch(_){}
+ });
+ // Supabase Realtime provides near-immediate updates when the table is in the
+ // project's Realtime publication. Focus refresh and polling remain fallbacks.
+ client().then(c=>{
+  if(typeof c.channel!=='function')return;
+  profileChannel=c.channel('ashiana-school-profile-settings')
+   .on('postgres_changes',{event:'*',schema:'public',table:'school_profile_settings',filter:'school_code=eq.ashiana'},()=>refresh())
+   .subscribe();
+ }).catch(error=>console.warn('School profile realtime subscription unavailable:',error?.message||error));
+ window.setInterval(()=>{if(document.visibilityState==='visible')refresh();},PROFILE_REFRESH_INTERVAL_MS);
+}
 function status(message,error=false){const el=$('school-settings-status');if(!el)return;el.textContent=message;el.className='rounded-xl p-3 text-xs '+(error?'bg-rose-50 text-rose-800':'bg-emerald-50 text-emerald-800');}
 function fill(){
  $('school-settings-name').value=profile.school_name||DEFAULTS.school_name;
  $('school-settings-address').value=profile.school_address||DEFAULTS.school_address;
  $('school-settings-phone').value=profile.phone_number||'';
  $('school-settings-email').value=profile.email_address||'';
+ $('school-settings-website').value=profile.website_url||'';
+ $('school-settings-tagline').value=profile.tagline||'';
  $('school-settings-affiliation').value=profile.affiliation_details||'';
  const sel=$('school-settings-session');sel.innerHTML='<option value="">Select academic session</option>'+sessions.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+(x.is_active?' · Active':'')+'</option>').join('');
  sel.value=profile.academic_session_id||sessions.find(x=>x.is_active)?.id||sessions[0]?.id||'';
@@ -80,24 +150,34 @@ async function previewSelectedLogo(){
 }
 async function save(e){
  e.preventDefault();if(saving||!isAdmin())return;
- const name=$('school-settings-name').value.trim(),address=$('school-settings-address').value.trim(),email=$('school-settings-email').value.trim();
+ const name=$('school-settings-name').value.trim(),address=$('school-settings-address').value.trim(),email=$('school-settings-email').value.trim(),websiteInput=$('school-settings-website').value.trim();
  if(!name||!address){status('School name and address are required.',true);return;}
  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){status('Enter a valid school email address.',true);return;}
+ let websiteUrl='';if(websiteInput){try{const parsed=new URL(/^https?:\/\//i.test(websiteInput)?websiteInput:'https://'+websiteInput);if(parsed.protocol!=='https:')throw new Error();websiteUrl=parsed.href;}catch(_){status('Enter a valid secure school website address (HTTPS).',true);return;}}
  saving=true;const btn=$('school-settings-save');btn.disabled=true;btn.textContent='Saving…';
  try{
   const c=await client();let logoPath=profile.logo_path||null;const file=$('school-settings-logo').files?.[0];
   if(file){const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';logoPath='ashiana/profile/school-logo.'+ext;
    const up=await c.storage.from(BUCKET).upload(logoPath,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(up.error)throw up.error;}
   const sessionId=$('school-settings-session').value||null;
-  const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,affiliation_details:$('school-settings-affiliation').value.trim(),logo_path:logoPath,academic_session_id:sessionId,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
-  const saved=await c.from('school_profile_settings').upsert(payload,{onConflict:'school_code'}).select('*').single();if(saved.error)throw saved.error;
-  profile={...DEFAULTS,...saved.data};logoUrl=publicLogoUrl(c,saved.data);
+  const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,website_url:websiteUrl,tagline:$('school-settings-tagline').value.trim(),affiliation_details:$('school-settings-affiliation').value.trim(),logo_path:logoPath,academic_session_id:sessionId,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
+  let saved=await c.from('school_profile_settings').upsert(payload,{onConflict:'school_code'}).select('*').single();
+  let websiteMigrationPending=false;
+  if(saved.error&&/website_url|column .* does not exist|schema cache/i.test(String(saved.error.message||''))){
+   const legacyPayload={...payload};delete legacyPayload.website_url;
+   saved=await c.from('school_profile_settings').upsert(legacyPayload,{onConflict:'school_code'}).select('*').single();
+   websiteMigrationPending=true;
+  }
+  if(saved.error)throw saved.error;
+  profile={...DEFAULTS,...saved.data};
+  if(websiteMigrationPending)profile.website_url='';
+  logoUrl=publicLogoUrl(c,saved.data);profile.academic_session_label=sessions.find(x=>x.id===sessionId)?.label||'';persistProfileCache();
   // Keep the existing admit-card branding table in sync so exam documents use the canonical school identity.
   const admit=await c.from('school_admit_card_settings').upsert({school_code:'ashiana',school_name:name,school_address:address},{onConflict:'school_code'});
   if(admit.error)console.warn('Admit-card branding sync was not available:',admit.error.message);
   const selected=sessions.find(x=>x.id===sessionId);if(selected)syncAcademicSession(selected.label);
-  applyEverywhere();fill();$('school-settings-logo').value='';status('School settings saved. Shared school identity updated.');
-  notify('School settings saved successfully.','success');
+  applyEverywhere();fill();$('school-settings-logo').value='';status(websiteMigrationPending?'School settings saved, but the website field is waiting for the new database migration. Other school details are synchronized.':'School settings saved. Shared school identity updated.');
+  notify(websiteMigrationPending?'School details saved. Apply the school website migration to enable website updates.':'School settings saved successfully.','success');
  }catch(err){status(err.message||'Could not save school settings.',true);}
  finally{saving=false;btn.disabled=false;btn.textContent='Save School Settings';}
 }
@@ -125,8 +205,8 @@ function replaceIdentityText(value){
   [current.school_name,name],[DEFAULTS.school_name,name],['ASHIANA PUBLIC SCHOOL',name],
   ['Sector 46-A, Chandigarh (U.T.)',address],[current.school_address,address],[DEFAULTS.school_address,address],
   ['SECTOR 46-A, CHANDIGARH',address],
-  [current.phone_number,profile.phone_number],[current.email_address,profile.email_address],
-  ['ashianapublicschool@gmail.com',profile.email_address],['+91-9872500460',profile.phone_number],['9872500460',profile.phone_number]
+  [current.phone_number,profile.phone_number],[current.email_address,profile.email_address],[current.website_url,profile.website_url],
+  ['ashianapublicschool@gmail.com',profile.email_address],['+91-9872500460',profile.phone_number],['9872500460',profile.phone_number],['ashianapublicschool.com',profile.website_url]
  ];
  pairs.push(['Affiliated to CBSE, Affiliation No. 2630065',profile.affiliation_details||'']);pairs.push(['Official CBSE Affiliation',profile.affiliation_details||'']);
  for(const pair of pairs)if(pair[0]&&pair[1]!==null&&pair[1]!==undefined&&String(pair[0]).trim()!==String(pair[1]).trim())result=replaceInsensitive(result,pair[0],pair[1]);
@@ -163,7 +243,7 @@ window.applyAshianaSchoolBranding=function(root){updateTextIdentity(root||docume
 function applyEverywhere(){
  updateTextIdentity(document);
  document.querySelectorAll('img,[title],[aria-label],[placeholder],[alt]').forEach(updateTextIdentity);
- const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,tagline:'',affiliation:profile.affiliation_details,session:profile.academic_session_label||''};
+ const map={name:profile.school_name,address:profile.school_address,phone:profile.phone_number,email:profile.email_address,website:profile.website_url,tagline:profile.tagline,affiliation:profile.affiliation_details,session:profile.academic_session_label||''};
  document.querySelectorAll('[data-school-setting]').forEach(el=>{
   const key=el.getAttribute('data-school-setting');if(key==='logo'){if(logoUrl)el.src=logoUrl;else if(!el.dataset.defaultSrc)el.src='./logo%202.png';}
   else if(Object.prototype.hasOwnProperty.call(map,key))el.textContent=map[key]||'';
@@ -172,6 +252,7 @@ function applyEverywhere(){
  const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=(profile.school_name||DEFAULTS.school_name)+' portal for attendance, school updates and student services.';
  const appTitle=document.querySelector('meta[name="apple-mobile-web-app-title"]');if(appTitle)appTitle.content=(profile.school_name||DEFAULTS.school_name)+' Attendance';
  document.querySelectorAll('[data-school-setting=phone]').forEach(el=>{el.textContent=profile.phone_number||'';if(el.tagName==='A'){if(profile.phone_number)el.href='tel:'+profile.phone_number.replace(/[^+0-9]/g,'');else el.removeAttribute('href');}});document.querySelectorAll('[data-school-setting=email]').forEach(el=>{el.textContent=profile.email_address||'';if(el.tagName==='A'){if(profile.email_address)el.href='mailto:'+profile.email_address;else el.removeAttribute('href');}});
+ document.querySelectorAll('[data-school-setting=website]').forEach(el=>{el.textContent=profile.website_url||'';if(el.tagName==='A'){if(profile.website_url)el.href=profile.website_url;else el.removeAttribute('href');}});
  document.title=(profile.school_name||DEFAULTS.school_name)+' | Attendance & School Portal';
  window.ASHIANA_SCHOOL_PROFILE={...profile,logo_url:logoUrl,academic_session_label:profile.academic_session_label||''};
  window.dispatchEvent(new CustomEvent('ashiana:school-profile-updated',{detail:window.ASHIANA_SCHOOL_PROFILE}));
@@ -188,9 +269,12 @@ window.closeSchoolSettings=function(){
  modal.classList.add('hidden');if(window.hideAdminUtilityPage)window.hideAdminUtilityPage('school-settings',modal);
 };
 async function boot(){
- try{const c=await client();const r=await c.from('school_profile_settings').select('*').eq('school_code','ashiana').maybeSingle();if(r.error)throw r.error;
-  if(r.data){profile={...DEFAULTS,...r.data};logoUrl=profile.logo_path?c.storage.from(BUCKET).getPublicUrl(profile.logo_path).data.publicUrl:'';const sess=profile.academic_session_id?await c.from('academic_sessions').select('id,label').eq('id',profile.academic_session_id).maybeSingle():{data:null};profile.academic_session_label=sess.data?.label||'';if(profile.academic_session_label)syncAcademicSession(profile.academic_session_label);applyEverywhere();}
- }catch(e){console.warn('School profile could not be loaded:',e.message);}
+ restoreCachedProfile();
+ try{
+  const fresh=await refreshProfileFromServer({force:true});
+  if(fresh.academic_session_label)syncAcademicSession(fresh.academic_session_label);
+ }catch(e){console.warn('School profile could not be loaded; cached school identity will be used when available:',e.message);}
+ startProfileSynchronization();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 if(typeof MutationObserver!=='undefined'){

@@ -10,6 +10,7 @@ on:
       - 'docs/SCHOOL-SETTINGS.md'
       - 'supabase/migrations/*school_global_profile_settings.sql'
       - 'supabase/migrations/*school_profile_public_read_for_branding.sql'
+      - 'supabase/migrations/*school_profile_website_url.sql'
       - '.github/workflows/school-settings-validation.yml'
   workflow_dispatch:
 
@@ -34,6 +35,7 @@ jobs:
           const js = fs.readFileSync('school-settings.js', 'utf8');
           const migration = fs.readFileSync('supabase/migrations/20261210190635_school_global_profile_settings.sql', 'utf8');
           const publicRead = fs.readFileSync('supabase/migrations/20261210190702_school_profile_public_read_for_branding.sql', 'utf8');
+          const websiteMigration = fs.readFileSync('supabase/migrations/20261211130000_school_profile_website_url.sql', 'utf8');
           const checks = [
             [html.includes('admin-nav-school-settings'), 'Admin menu item missing'],
             [html.includes("'school-settings':{title:'School Settings'"), 'Admin page registry missing'],
@@ -43,6 +45,9 @@ jobs:
             [js.includes("currentAuthUser?.type==='ADMIN'"), 'Admin-only UI guard missing'],
             [js.includes("school-admit-card-assets") === false, 'Unexpected dependency on admit-card asset bucket'],
             [js.includes("school_admit_card_settings"), 'Admit-card identity sync missing'],
+            [js.includes("school-settings-website") && js.includes("website_url:websiteUrl") && js.includes("https://"), 'School website setting and HTTPS validation missing'],
+            [js.includes("school-settings-tagline") && js.includes("tagline:$('school-settings-tagline')"), 'School tagline setting missing'],
+            [websiteMigration.includes('add column if not exists website_url'), 'School website database migration missing'],
             [js.includes("window.applyAshianaSchoolBranding"), 'Shared branding refresh API missing'],
             [js.includes("PROFILE_CACHE_KEY") && js.includes("persistProfileCache") && js.includes("restoreCachedProfile"), 'Offline school profile cache missing'],
             [js.includes("postgres_changes") && js.includes("school_profile_settings"), 'Supabase school profile realtime subscription missing'],
@@ -58,7 +63,9 @@ jobs:
             [js.includes("root.querySelectorAll('img,[title],[aria-label],[placeholder],[alt]')"), 'Nested logos and labels in generated report content are not refreshed'],
             [html.includes("window.getAshianaSchoolProfile?.()") && html.includes("schoolIdentity.school_name"), 'Student attendance print report does not use current school identity'],
             [html.includes("centered(schoolName,802") && html.includes("schoolAddress,785"), 'Transfer certificate PDF does not use current school identity'],
-            [html.includes("schoolLogo.alt = \"Ashiana Public School logo\""), 'Daily QR logo refresh target missing'],
+            [html.includes("schoolIdentity.logo_url || \"logo 2.png\"") && html.includes("schoolIdentity.school_name || \"School\""), 'Daily QR preview must use current school profile'],
+            [html.includes('const schoolIdentity=window.getAshianaSchoolProfile') && !html.includes('School Website: ashianapublicschool.com'), 'Student report card still contains hardcoded school identity'],
+            [fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('cp school-settings.js mobile/www/') && fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('cp exam-admit-cards.js mobile/www/'), 'Android web bundle is missing required school/document modules'],
             [migration.includes('private.is_admin()') && migration.includes('school-profile-assets'), 'Admin write policies/logo bucket missing'],
             [publicRead.includes('to anon, authenticated') && publicRead.includes('public = true'), 'Shared school identity read policy missing']
           ];
