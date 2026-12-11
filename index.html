@@ -2114,7 +2114,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           </button>
           <button type="button" id="staff-biometric-register-button" onclick="window.__ashianaRegisterStaffBiometric()" style="display:none" class="w-full py-2.5 mt-1 bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-800 font-bold rounded-xl text-xs flex items-center justify-center space-x-2 active:scale-[0.99] transition-all">
             <i data-lucide="fingerprint" class="w-4 h-4"></i>
-            <span>Register Fingerprint for Sign In</span>
+            <span>Register Fingerprint for Attendance</span>
           </button>
           <button type="button" id="staff-biometric-login-button" onclick="window.__ashianaBiometricStaffLogin()" style="display:none" class="w-full py-2.5 mt-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold rounded-xl text-xs flex items-center justify-center space-x-2 active:scale-[0.99] transition-all">
             <i data-lucide="fingerprint" class="w-4 h-4"></i>
@@ -3047,7 +3047,7 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
               loginId: loginId,
               pin: pin
             });
-            ashianaLoginMessage("Fingerprint sign-in registered for this staff account on this phone. For attendance verification, sign in and register the attendance passkey in Staff Profile & Settings.", "success");
+            ashianaLoginMessage("Fingerprint registered for this staff account on this phone. Scan the daily school QR and verify with fingerprint. Your PIN remains available as fallback.", "success");
             await updateAshianaBiometricLoginButtons();
           } catch (error) {
             ashianaLoginMessage(error?.message || "Fingerprint registration failed. You can still use your PIN.", "error");
@@ -9597,13 +9597,7 @@ async function refreshStudentPortalData(){
         const pinSubmit = document.getElementById('scanner-attendance-pin-submit');
         const biometricButton = document.getElementById('scanner-biometric-attendance-button');
         const androidApp = Boolean(window.AshianaNative?.isAndroid?.());
-        let passkeySupported = isStaffPwaPasskeySupported();
-        if (androidApp) {
-          try {
-            await window.AshianaNative?.ensurePasskeyReady?.();
-            passkeySupported = isStaffPwaPasskeySupported();
-          } catch (_) { passkeySupported = false; }
-        }
+        const passkeySupported = isStaffPwaPasskeySupported();
         let globalBiometricEnabled = false;
         try {
           const policyResult = await supabaseClient.functions.invoke('verify-attendance', { body: { action: 'biometric-policy' } });
@@ -9622,7 +9616,16 @@ async function refreshStudentPortalData(){
 
         let biometricReady = false;
         pendingStaffPwaPasskeyOptions = null;
-        if (globalBiometricEnabled && passkeySupported) {
+        if (globalBiometricEnabled && androidApp) {
+          const ownStaffId = String(currentAuthUser?.type === 'STAFF' ? currentAuthUser?.staffRecord?.id || '' : '');
+          try {
+            const available = await window.AshianaNative.staffBiometricAvailable();
+            const enrolled = available && ownStaffId
+              ? await window.AshianaNative.hasStaffBiometricEnrollment(ownStaffId)
+              : false;
+            biometricReady = Boolean(available && enrolled);
+          } catch (_) { biometricReady = false; }
+        } else if (globalBiometricEnabled && passkeySupported) {
           if (!window.SimpleWebAuthnBrowser?.startAuthentication) {
             try { await ensureStaffPasskeyLibrary(); } catch (_) {}
           }
@@ -9631,9 +9634,7 @@ async function refreshStudentPortalData(){
               const authOptions = await callStaffPasskeys('authentication-options');
               pendingStaffPwaPasskeyOptions = authOptions?.options || null;
               biometricReady = Boolean(pendingStaffPwaPasskeyOptions?.challenge);
-            } catch (_) {
-              pendingStaffPwaPasskeyOptions = null;
-            }
+            } catch (_) { pendingStaffPwaPasskeyOptions = null; }
           }
         }
 
@@ -9648,7 +9649,9 @@ async function refreshStudentPortalData(){
           if (pinEntry) pinEntry.style.display = 'none';
           if (pinSubmit) pinSubmit.style.display = 'none';
           if (biometricButton) biometricButton.style.display = 'none';
-          if (status) status.innerHTML = '<span class="text-ashiana-green font-bold">School QR verified.</span><br><span class="text-rose-700 font-semibold">Biometric attendance is required by the administrator.</span> Register a passkey in Staff Profile & Settings first. PIN attendance is disabled while this policy is on.';
+          if (status) status.innerHTML = androidApp
+            ? '<span class="text-ashiana-green font-bold">School QR verified.</span><br><span class="text-rose-700 font-semibold">Biometric attendance is required by the administrator.</span> Register your fingerprint from the staff login screen, then scan again. PIN attendance is disabled while this policy is on.'
+            : '<span class="text-ashiana-green font-bold">School QR verified.</span><br><span class="text-rose-700 font-semibold">Biometric attendance is required by the administrator.</span> Register a device passkey in Staff Profile & Settings first. PIN attendance is disabled while this policy is on.';
         } else {
           if (pinLabel) pinLabel.style.display = '';
           if (pinEntry) pinEntry.style.display = '';
@@ -9659,7 +9662,6 @@ async function refreshStudentPortalData(){
         }
         if (window.lucide) lucide.createIcons();
         if (globalBiometricEnabled && biometricReady) {
-          // The native Android passkey provider or browser opens the biometric prompt.
           setTimeout(() => submitScannedAttendanceBiometric(), 120);
         } else if (!globalBiometricEnabled && pinInput) {
           pinInput.setAttribute('inputmode', 'numeric');
@@ -9794,8 +9796,8 @@ async function refreshStudentPortalData(){
       if (status) status.textContent = '';
       document.getElementById("modal-punch").classList.remove("hidden");
       if (window.lucide) lucide.createIcons();
-      if (currentAuthUser?.type === 'STAFF' && !window.SimpleWebAuthnBrowser?.startAuthentication) {
-        // Load the WebAuthn helper for browser and Android's native passkey bridge.
+      if (isStaffPwaPasskeySupported() && !window.SimpleWebAuthnBrowser?.startAuthentication) {
+        // Load browser passkey verification only for supported web/PWA sessions.
         ensureStaffPasskeyLibrary().catch(error => console.info("Staff passkey library will retry when needed:", error));
       }
       setTimeout(startCameraScanner, 150);
@@ -9816,7 +9818,8 @@ async function refreshStudentPortalData(){
     let pendingStaffPwaRegistrationOptions = null;
 
     function isStaffPwaPasskeySupported() {
-      return currentAuthUser?.type === 'STAFF'
+      return !window.AshianaNative?.isAndroid?.()
+        && currentAuthUser?.type === 'STAFF'
         && Boolean(navigator.credentials?.get && navigator.credentials?.create)
         && window.isSecureContext;
     }
@@ -9837,12 +9840,8 @@ async function refreshStudentPortalData(){
       const status = document.getElementById('staff-passkey-status');
       const button = document.getElementById('staff-passkey-register-button');
       const pin = document.getElementById('staff-passkey-current-pin')?.value.trim() || '';
-      try { await window.AshianaNative?.ensurePasskeyReady?.(); } catch (error) {
-        if (status) status.textContent = error?.message || 'This device does not support secure biometric passkeys.';
-        return;
-      }
       if (!isStaffPwaPasskeySupported()) {
-        if (status) status.textContent = 'This device does not support secure biometric passkeys. Ask the administrator to disable biometric attendance to use PIN verification.';
+        if (status) status.textContent = 'Use the secure HTTPS web app in a supported browser. Android staff register their fingerprint from the staff login screen.';
         return;
       }
       if (!/^\d{4}$/.test(pin)) {
@@ -9889,33 +9888,40 @@ async function refreshStudentPortalData(){
         return;
       }
       const ownStaffId = String(currentAuthUser?.type === 'STAFF' ? currentAuthUser?.staffRecord?.id || '' : '');
+      const androidApp = Boolean(window.AshianaNative?.isAndroid?.());
       if (!ownStaffId) {
         showToast("Sign in with your staff account before verifying attendance.", "error");
         return;
       }
-      try { await window.AshianaNative?.ensurePasskeyReady?.(); } catch (error) {
-        showToast(error?.message || "This device does not support secure biometric passkeys.", "error");
-        return;
-      }
-      if (!isStaffPwaPasskeySupported()) {
-        showToast("This device does not support secure biometric passkeys. Ask the administrator to disable biometric attendance to use PIN verification.", "error");
+      if (!androidApp && !isStaffPwaPasskeySupported()) {
+        showToast("This browser does not support secure passkey verification. Use a supported HTTPS browser or ask the administrator to disable biometric attendance.", "error");
         return;
       }
       const button = document.getElementById('scanner-biometric-attendance-button');
       if (button) { button.disabled = true; button.classList.add('opacity-60'); }
       try {
-        // Android uses the Capacitor WebAuthn bridge; web browsers use the
-        // platform WebAuthn API. Both produce a server-verifiable assertion.
-        const options = pendingStaffPwaPasskeyOptions;
-        pendingStaffPwaPasskeyOptions = null;
-        if (!options) throw new Error("Passkey options expired or unavailable. Scan the school QR again.");
-        const credential = await window.SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: options });
-        const verified = await callStaffPasskeys('authentication-verify', { credential });
-        if (!verified?.attendance_token) throw new Error("Passkey verification did not return an attendance authorization.");
+        let attendanceProof;
+        if (androidApp) {
+          // Android's NativeBiometric plugin unlocks the account-bound PIN from
+          // secure storage only after the device biometric prompt succeeds.
+          const credentials = await window.AshianaNative.getStaffBiometricCredentials();
+          if (String(credentials?.staffId || '') !== ownStaffId) {
+            throw new Error("The enrolled biometric belongs to a different staff account. Sign in with your own account and enroll again.");
+          }
+          attendanceProof = { pin: credentials.pin, native_biometric_verified: true };
+        } else {
+          const options = pendingStaffPwaPasskeyOptions;
+          pendingStaffPwaPasskeyOptions = null;
+          if (!options) throw new Error("Passkey options expired or unavailable. Scan the school QR again.");
+          const credential = await window.SimpleWebAuthnBrowser.startAuthentication({ optionsJSON: options });
+          const verified = await callStaffPasskeys('authentication-verify', { credential });
+          if (!verified?.attendance_token) throw new Error("Passkey verification did not return an attendance authorization.");
+          attendanceProof = { passkey_verification_token: verified.attendance_token };
+        }
         const result = await invokeVerifyAttendance({
           action: 'attendance',
           qr_token: pendingScannedQR.token,
-          passkey_verification_token: verified.attendance_token
+          ...attendanceProof
         });
         const punch = result?.punch;
         if (!punch) throw new Error("Attendance response was incomplete.");
@@ -9937,7 +9943,7 @@ async function refreshStudentPortalData(){
         playTone('ERROR');
         const msg = String(e?.message || e);
         if (/GPS accuracy|GEOFENCE_|location.*(required|stale|accuracy)|outside.*(school|campus|geofence)/i.test(msg)) {
-          showScannerGeofenceAlert(msg.replace(/^GEOFENCE_[A-Z_]+:?\s*/i, '').replace(/_/g, ' ') || 'GPS accuracy must be 25 metres or better. Move to an open area, enable precise location, and try again.');
+          showScannerGeofenceAlert(msg.replace(/^GEOFENCE_[A-Z_]+:?\\s*/i, '').replace(/_/g, ' ') || 'GPS accuracy must be 25 metres or better. Move to an open area, enable precise location, and try again.');
         } else if (msg.includes('PASSKEY_NOT_REGISTERED')) {
           showToast("Register a biometric passkey in Staff Profile & Settings before marking attendance.", "error");
         } else if (msg.includes('BIOMETRIC_DISABLED_BY_ADMIN')) {
