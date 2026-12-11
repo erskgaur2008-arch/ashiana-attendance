@@ -387,13 +387,14 @@ Deno.serve(async (req: Request) => {
       .select("enabled").eq("school_code", "ashiana").maybeSingle();
     if (biometricPolicyError || !biometricPolicy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
     const biometricRequired = biometricPolicy.enabled === true;
-    if (biometricRequired && passkeyToken.length < 40) {
-      return json({ error: "BIOMETRIC_REQUIRED_BY_ADMIN", message: "The school requires biometric verification for staff attendance. Register a biometric passkey in Staff Profile & Settings." }, 403);
+    const nativeBiometricVerified = body?.native_biometric_verified === true;
+    if (biometricRequired && passkeyToken.length < 40 && !(nativeBiometricVerified && hasPin)) {
+      return json({ error: "BIOMETRIC_REQUIRED_BY_ADMIN", message: "The school requires biometric verification for staff attendance. Verify with the enrolled device biometric." }, 403);
     }
-    if (!biometricRequired && passkeyToken) {
+    if (!biometricRequired && (passkeyToken || nativeBiometricVerified)) {
       return json({ error: "BIOMETRIC_DISABLED_BY_ADMIN", message: "Biometric attendance is disabled by the administrator. Use your 4-digit PIN." }, 403);
     }
-    if (!biometricRequired && !hasPin) return json({ error: "FOUR_DIGIT_PIN_REQUIRED" }, 400);
+    if (!hasPin && passkeyToken.length < 40) return json({ error: "FOUR_DIGIT_PIN_OR_BIOMETRIC_REQUIRED" }, 400);
 
     // PIN guessing protection for the attendance screen too
     const key = `staff:${staff.id}`;
@@ -413,6 +414,12 @@ Deno.serve(async (req: Request) => {
       // by PIN verification, so normal repeated punches do not lock out staff.
       await clear(admin, key);
     } else {
+      if (biometricRequired && !nativeBiometricVerified) {
+        return json({ error: "BIOMETRIC_REQUIRED_BY_ADMIN" }, 403);
+      }
+      // On Android, NativeBiometric unlocks the staff PIN from device-secure
+      // storage after the OS biometric prompt. The server still verifies the
+      // PIN; web/PWA clients use a cryptographically verified WebAuthn token.
       const { data: pinOk, error: pinError } = await admin.rpc("verify_staff_pin_internal", { p_staff_id: staff.id, p_pin: pin });
       if (pinError) throw pinError;
       if (pinOk !== true) return json({ error: "INVALID_PIN" }, 401);
