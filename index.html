@@ -19395,6 +19395,11 @@ body.admin-utility-page-open{overflow:hidden!important}
     const pdf=new PDF({orientation:'portrait',unit:'pt',format:'a4',compress:true});
     const pageWidth=pdf.internal.pageSize.getWidth(),pageHeight=pdf.internal.pageSize.getHeight();
     const right=555,ink=18;
+    const schoolIdentity=window.getAshianaSchoolProfile?.()||window.ASHIANA_SCHOOL_PROFILE||{};
+    const schoolName=String(schoolIdentity.school_name||'Ashiana Public School');
+    const schoolAddress=String(schoolIdentity.school_address||'Sector 46-A, Chandigarh');
+    const schoolAffiliation=String(schoolIdentity.affiliation_details||'Affiliated to C.B.S.E. Affiliation No. 2630065');
+    const schoolEmail=String(schoolIdentity.email_address||'ashianapublicschool@gmail.com');
     pdf.setTextColor(ink,ink,ink);pdf.setDrawColor(ink,ink,ink);pdf.setLineWidth(0.42);
     const valueFor=id=>{
       const field=document.getElementById(id);
@@ -19428,10 +19433,10 @@ body.admin-utility-page-open{overflow:hidden!important}
       rule(start,lineRight,bottomY-3.2);
     };
 
-    centered('ASHIANA PUBLIC SCHOOL',802,17,true);
-    centered('Sector 46-A, Chandigarh',785,10);
-    centered('Affiliated to C.B.S.E. Affiliation No. 2630065',770,8.8);
-    centered('email : ashianapublicschool@gmail.com',756,8.6);
+    centered(schoolName,802,17,true);
+    centered(schoolAddress,785,10);
+    centered(schoolAffiliation,770,8.8);
+    if(schoolEmail)centered('email : '+schoolEmail,756,8.6);
     centered('website : www.ashianapublicschool.com',743,8.6);
     centered('TRANSFER CERTIFICATE',718,12.5,true);rule(222,373,714);
 
@@ -19523,7 +19528,7 @@ body.admin-utility-page-open{overflow:hidden!important}
       else if(!window.jspdf?.jsPDF)throw new Error('The PDF generator could not be loaded. Check your internet connection and try again.');
       const PDF=window.jspdf?.jsPDF;if(!PDF)throw new Error('PDF generator is unavailable. Reload the app and try again.');
       const pdf=buildAdminTransferCertificatePdf(PDF);
-      pdf.setProperties({title:'Ashiana Public School Transfer Certificate',subject:'Transfer Certificate'});
+      pdf.setProperties({title:(window.getAshianaSchoolProfile?.()?.school_name||'Ashiana Public School')+' Transfer Certificate',subject:'Transfer Certificate'});
       const admission=document.getElementById('tc-admission-no')?.value||'';
       const name=document.getElementById('tc-pupil-name')?.value||'';
       const fileName='Transfer-Certificate-'+tcFilenamePart(admission)+'-'+tcFilenamePart(name)+'.pdf';
