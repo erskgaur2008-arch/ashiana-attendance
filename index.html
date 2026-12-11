@@ -3937,10 +3937,10 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <h1><span id="admin-dashboard-title">Dashboard</span> <span class="admin-dashboard-session-context"><span>Academic session</span><strong id="admin-selected-academic-session" data-school-setting="session">2026–2027</strong></span></h1>
         </div>
         <div class="admin-dashboard-actions admin-dashboard-compact-actions">
-          <div class="admin-dashboard-logo admin-dashboard-compact-logo">
-            <img data-school-setting="logo" data-default-src="logo%202.png" src="logo%202.png" alt="Ashiana Public School logo" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
+          <button type="button" class="admin-dashboard-logo admin-dashboard-compact-logo" id="admin-school-visiting-card-button" onclick="openSchoolVisitingCard()" aria-label="Open school visiting card" title="School visiting card">
+            <img data-school-setting="logo" data-default-src="logo%202.png" src="logo%202.png" alt="Open Ashiana Public School visiting card" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
             <span class="hidden">A</span>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -19932,6 +19932,7 @@ body.admin-utility-page-open{overflow:hidden!important}
 </div>
 <script src="./exam-admit-cards.js?v=2"></script>
 <script src="./school-settings.js?v=3" defer></script>
+<script src="./school-visiting-card.js?v=1" defer></script>
 <script src="./classes-subjects.js?v=1" defer></script>
 <style id="admin-menu-groups-styles">
   #admin-side-menu .admin-quick-actions>.admin-menu-group{display:block!important;width:100%!important;max-width:100%!important;border:1px solid #d7e8df!important;border-radius:15px!important;background:#fff!important;overflow:hidden!important;box-shadow:0 3px 12px rgba(15,23,42,.04)!important}
