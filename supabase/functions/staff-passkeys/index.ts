@@ -34,6 +34,9 @@ const sha256Hex = async (value: string) => {
 const requestIP = (req: Request) => req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
 const rpID = "erskgaur2008-arch.github.io";
 const expectedOrigin = "https://erskgaur2008-arch.github.io";
+const androidPasskeyOrigins = (Deno.env.get("ANDROID_PASSKEY_ORIGINS") || "")
+  .split(",").map((value) => value.trim()).filter((value) => /^android:apk-key-hash:[A-Za-z0-9_-]{43}$/.test(value));
+const allowedOrigins = [expectedOrigin, ...androidPasskeyOrigins];
 const rpName = "Ashiana Public School Attendance";
 
 Deno.serve(async (req: Request) => {
@@ -182,7 +185,7 @@ Deno.serve(async (req: Request) => {
       const result = await verifyRegistrationResponse({
         response: credential,
         expectedChallenge: savedChallenge,
-        expectedOrigin,
+        expectedOrigin: allowedOrigins,
         expectedRPID: rpID,
         requireUserVerification: true,
       });
@@ -260,7 +263,7 @@ Deno.serve(async (req: Request) => {
       const result = await verifyAuthenticationResponse({
         response: assertion,
         expectedChallenge: challengeValue,
-        expectedOrigin,
+        expectedOrigin: allowedOrigins,
         expectedRPID: rpID,
         credential: {
           id: stored.credential_id,
