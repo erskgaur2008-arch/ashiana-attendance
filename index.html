@@ -2386,7 +2386,10 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
         // bootstrapApp()/initSupabase() has finished.
         async function ashianaGetMainSupabaseClient() {
           if (window.__ashianaMainSupabaseClient) return window.__ashianaMainSupabaseClient;
-          if (!window.supabase?.createClient) throw new Error("Supabase client library is unavailable.");
+          // The login bridge can run before the deferred vendor script has
+          // populated window.supabase. Always await the shared resilient loader.
+          await ashianaEnsureSupabaseForLogin();
+          if (!window.supabase?.createClient) throw new Error("Supabase client library is unavailable after loading.");
           window.__ashianaMainSupabaseClient = window.supabase.createClient(
             "https://oalfzgluqroqbbrulhpr.supabase.co",
             "sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg",
@@ -2406,28 +2409,72 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
 
         // Student authentication must never share the persisted Auth session
         // used by Admin/Teacher. This client is anonymous and non-persisting.
+        // One shared Supabase UMD loader for login and application startup.
+        // Prefer the repository's bundled copy; use CDNs only as fallbacks.
+        window.__ashianaEnsureSupabaseLibrary = window.__ashianaEnsureSupabaseLibrary || function () {
+          if (window.supabase?.createClient) return Promise.resolve(true);
+          if (window.__ashianaSupabaseLoadPromise) return window.__ashianaSupabaseLoadPromise;
+          var sources = [
+            new URL("./assets/vendor/supabase.js", document.baseURI).href,
+            "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js",
+            "https://unpkg.com/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"
+          ];
+          window.__ashianaSupabaseLoadPromise = (async function () {
+            var failures = [];
+            for (var i = 0; i < sources.length; i++) {
+              if (window.supabase?.createClient) return true;
+              var src = sources[i];
+              try {
+                await new Promise(function (resolve, reject) {
+                  var script = document.createElement("script");
+                  var settled = false;
+                  var timeout = window.setTimeout(function () {
+                    if (settled) return;
+                    settled = true;
+                    script.remove();
+                    reject(new Error("Timed out loading " + src));
+                  }, 10000);
+                  function finish(error) {
+                    if (settled) return;
+                    settled = true;
+                    window.clearTimeout(timeout);
+                    if (error) {
+                      script.remove();
+                      reject(error);
+                    } else if (window.supabase?.createClient) {
+                      resolve();
+                    } else {
+                      script.remove();
+                      reject(new Error("Loaded script did not expose supabase.createClient: " + src));
+                    }
+                  }
+                  script.async = true;
+                  script.dataset.ashianaSupabaseLoader = "true";
+                  script.onload = function () { finish(); };
+                  script.onerror = function () { finish(new Error("Could not load " + src)); };
+                  script.src = src;
+                  document.head.appendChild(script);
+                });
+                if (window.supabase?.createClient) return true;
+              } catch (error) {
+                failures.push(error && error.message ? error.message : String(error));
+              }
+            }
+            throw new Error("Supabase JavaScript could not be loaded from the bundled file or either CDN. " + failures.join(" | "));
+          })();
+          return window.__ashianaSupabaseLoadPromise.catch(function (error) {
+            window.__ashianaSupabaseLoadPromise = null;
+            throw error;
+          });
+        };
         async function ashianaEnsureSupabaseForLogin() {
           if (window.supabase?.createClient) return true;
           try {
-            await new Promise(function (resolve, reject) {
-              var existing = document.querySelector('script[data-supabase-runtime="true"]');
-              if (existing) {
-                if (window.supabase?.createClient) return resolve();
-                existing.addEventListener("load", resolve, { once: true });
-                existing.addEventListener("error", reject, { once: true });
-                return;
-              }
-              var script = document.createElement("script");
-              script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js";
-              script.async = true;
-              script.dataset.supabaseRuntime = "true";
-              script.onload = resolve;
-              script.onerror = reject;
-              document.head.appendChild(script);
-            });
-          } catch (_) {}
-          if (!window.supabase?.createClient) throw new Error("Cloud authentication library could not be loaded. Please try again.");
-          return true;
+            return await window.__ashianaEnsureSupabaseLibrary();
+          } catch (error) {
+            console.error("Ashiana Supabase library loading failed:", error);
+            throw new Error("Supabase client library could not be loaded. Check your connection and reload the page. " + (error?.message || ""));
+          }
         }
 
         async function ashianaGetStudentLoginClient() {
@@ -6662,35 +6709,17 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 
     // Initialize Supabase Client with Dual Auto-Sync Engine
     async function ensureSupabaseLibrary() {
-      if (window.supabase && window.supabase.createClient) return true;
-
-      const sources = [
-        "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js",
-        "https://unpkg.com/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"
-      ];
-
-      for (const src of sources) {
-        try {
-          await new Promise((resolve, reject) => {
-            const existing = document.querySelector('script[data-supabase-runtime="true"]');
-            if (existing) {
-              if (window.supabase?.createClient) return resolve();
-              existing.addEventListener("load", resolve, { once: true });
-              existing.addEventListener("error", reject, { once: true });
-              return;
-            }
-            const script = document.createElement("script");
-            script.src = src;
-            script.async = true;
-            script.dataset.supabaseRuntime = "true";
-            script.onload = resolve;
-            script.onerror = () => reject(new Error("Supabase CDN unavailable"));
-            document.head.appendChild(script);
-          });
-          if (window.supabase && window.supabase.createClient) return true;
-        } catch (_) {}
+      if (window.supabase?.createClient) return true;
+      if (typeof window.__ashianaEnsureSupabaseLibrary !== "function") {
+        console.error("Shared Ashiana Supabase loader is unavailable.");
+        return false;
       }
-      return false;
+      try {
+        return await window.__ashianaEnsureSupabaseLibrary();
+      } catch (error) {
+        console.error("Supabase library could not be loaded:", error);
+        return false;
+      }
     }
 
     // Initialize Supabase Client with a resilient browser loader.
