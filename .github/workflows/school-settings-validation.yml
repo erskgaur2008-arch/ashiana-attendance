@@ -37,7 +37,7 @@ jobs:
           const checks = [
             [html.includes('admin-nav-school-settings'), 'Admin menu item missing'],
             [html.includes("'school-settings':{title:'School Settings'"), 'Admin page registry missing'],
-            [html.includes('./school-settings.js?v=1'), 'School settings module not loaded'],
+            [/<script\s+src=["']\.\/school-settings\.js(?:\?v=[^"']*)?["'][^>]*><\/script>/.test(html), 'School settings module not loaded'],
             [html.includes('data-school-setting="logo"') && html.includes('data-school-setting="name"'), 'Shared logo/name hooks missing'],
             [js.includes("school_profile_settings") && js.includes("academic_sessions"), 'Supabase profile/session integration missing'],
             [js.includes("currentAuthUser?.type==='ADMIN'"), 'Admin-only UI guard missing'],
