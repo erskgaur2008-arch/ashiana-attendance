@@ -9,6 +9,10 @@ on:
       - ".github/workflows/android-apk.yml"
       - "index.html"
       - "transport-tracking.js"
+      - "school-settings.js"
+      - "exam-admit-cards.js"
+      - "classes-subjects.js"
+      - "academic-session-rollover.js"
       - "sw.js"
       - "capacitor.config.ts"
 
@@ -59,6 +63,10 @@ jobs:
           cp portal-passkey-lock.js mobile/www/
           cp event-photo-gallery.js mobile/www/
           cp transport-tracking.js mobile/www/
+          cp school-settings.js mobile/www/
+          cp exam-admit-cards.js mobile/www/
+          cp classes-subjects.js mobile/www/
+          cp academic-session-rollover.js mobile/www/
           cp ios-pwa.css mobile/www/
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
@@ -105,6 +113,10 @@ jobs:
           PY
           test -s mobile/www/assets/vendor/supabase.js
           test -s mobile/www/event-photo-gallery.js
+          test -s mobile/www/school-settings.js
+          test -s mobile/www/exam-admit-cards.js
+          test -s mobile/www/classes-subjects.js
+          test -s mobile/www/academic-session-rollover.js
       - name: Install dependencies
         shell: bash
         run: |
