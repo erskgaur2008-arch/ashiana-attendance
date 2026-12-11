@@ -24,6 +24,21 @@ function ensureModal(){
     <div class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-emerald-200 bg-white"><img id="school-settings-logo-preview" src="./logo%202.png" alt="School logo preview" class="h-full w-full object-contain"></div>
     <div class="w-full"><label class="block text-sm font-bold text-slate-800">School logo</label><p class="mt-1 text-xs text-slate-500">PNG, JPG, WEBP or SVG · maximum 5 MB. Used in shared app headers and school documents.</p><input id="school-settings-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="mt-2 block w-full text-xs"><button type="button" id="school-settings-remove-logo" class="mt-2 text-xs font-bold text-rose-700">Use default school logo</button></div>
    </div>
+   <section class="rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+     <div class="min-w-0 flex-1">
+      <p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-700">Staff attendance security</p>
+      <h3 class="mt-1 text-sm font-extrabold text-slate-900">Biometric Attendance Control</h3>
+      <p class="mt-1 text-xs leading-relaxed text-slate-600">When enabled, all staff must register a fingerprint on Android or a device passkey in supported web browsers. Biometric verification is required to mark attendance. When disabled, staff use their Employee ID and 4-digit PIN.</p>
+     </div>
+     <span id="school-biometric-policy-badge" class="shrink-0 rounded-full bg-slate-200 px-3 py-1 text-[10px] font-extrabold text-slate-700">Loading…</span>
+    </div>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+     <button type="button" id="school-biometric-policy-toggle" disabled class="rounded-xl bg-violet-800 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50">Loading biometric setting…</button>
+     <span id="school-biometric-policy-status" class="text-[10px] text-slate-600" role="status" aria-live="polite">Reading the current school-wide policy…</span>
+    </div>
+    <p class="mt-2 text-[10px] leading-relaxed text-violet-900">Disabling this option does not delete employees’ registered biometric credentials. Re-enabling it requires staff to verify with their registered device biometric again.</p>
+   </section>
    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">School name<input id="school-settings-name" required maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm font-semibold" placeholder="Ashiana Public School"></label>
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">School address<textarea id="school-settings-address" required maxlength="300" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Full school address"></textarea></label>
@@ -42,6 +57,7 @@ function ensureModal(){
  $('school-settings-remove-logo').onclick=()=>{profile.logo_path=null;logoUrl='';$('school-settings-logo-preview').src='./logo%202.png';};
  $('school-settings-logo').addEventListener('change',previewSelectedLogo);
  $('school-settings-form').addEventListener('submit',save);
+ $('school-biometric-policy-toggle').addEventListener('click',toggleBiometricPolicy);
  wrap.addEventListener('click',e=>{if(e.target===wrap)window.closeSchoolSettings();});
 }
 function publicLogoUrl(c,row){if(!row?.logo_path)return '';let url=c.storage.from(BUCKET).getPublicUrl(row.logo_path).data.publicUrl;const stamp=row.updated_at?new Date(row.updated_at).getTime():Date.now();return url+(url.includes('?')?'&':'?')+'v='+encodeURIComponent(stamp);}
@@ -70,8 +86,58 @@ async function load(){
   profile={...DEFAULTS,...(p.data||{})};sessions=s.data||[];profile.academic_session_label=sessions.find(x=>x.id===profile.academic_session_id)?.label||sessions.find(x=>x.is_active)?.label||sessions[0]?.label||'';if(!profile.academic_session_id)profile.academic_session_id=sessions.find(x=>x.is_active)?.id||sessions[0]?.id||null;
   logoUrl=publicLogoUrl(c,profile);
   fill();applyEverywhere();status('Saved school profile loaded.');
+  await loadBiometricPolicy();
  }catch(e){status(e.message||'Could not load school settings.',true);}
  finally{loading=false;}
+}
+function renderBiometricPolicy(enabled, message){
+ const badge=$('school-biometric-policy-badge'),button=$('school-biometric-policy-toggle'),detail=$('school-biometric-policy-status');
+ if(!badge||!button||!detail)return;
+ const active=enabled===true;
+ badge.textContent=active?'BIOMETRIC REQUIRED':'PIN ATTENDANCE';
+ badge.className='shrink-0 rounded-full px-3 py-1 text-[10px] font-extrabold '+(active?'bg-emerald-100 text-emerald-800':'bg-slate-200 text-slate-700');
+ button.disabled=false;
+ button.dataset.enabled=active?'true':'false';
+ button.textContent=active?'Disable Biometric Attendance':'Enable Biometric Attendance';
+ button.className='rounded-xl px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50 '+(active?'bg-rose-700 hover:bg-rose-800':'bg-violet-800 hover:bg-violet-900');
+ detail.textContent=message||(active?'Android staff register a device fingerprint; web staff register a secure passkey before attendance.':'Staff attendance uses Employee ID and 4-digit PIN.');
+}
+async function loadBiometricPolicy(){
+ const button=$('school-biometric-policy-toggle'),badge=$('school-biometric-policy-badge'),detail=$('school-biometric-policy-status');
+ if(button){button.disabled=true;button.textContent='Loading…';}
+ try{
+  const c=await client();
+  const {data,error}=await c.functions.invoke('staff-passkeys',{body:{action:'admin-policy-status'}});
+  if(error)throw new Error(data?.error||error.message||'Could not load biometric policy.');
+  if(data?.error)throw new Error(data.error);
+  renderBiometricPolicy(data?.enabled===true,data?.updated_at?'Last updated '+new Date(data.updated_at).toLocaleString():'School-wide setting loaded.');
+ }catch(e){
+  if(badge){badge.textContent='UNAVAILABLE';badge.className='shrink-0 rounded-full bg-rose-100 px-3 py-1 text-[10px] font-extrabold text-rose-800';}
+  if(button){button.disabled=true;button.textContent='Setting unavailable';}
+  if(detail)detail.textContent=e?.message||'Could not read the biometric setting.';
+ }
+}
+async function toggleBiometricPolicy(){
+ if(saving||!isAdmin())return;
+ const button=$('school-biometric-policy-toggle');
+ const current=button?.dataset.enabled==='true';
+ const next=!current;
+ const promptText=next
+  ? 'Enable biometric attendance for the whole school? Staff will need to register a biometric passkey before they can mark attendance.'
+  : 'Disable biometric attendance for the whole school? Staff will use their Employee ID and 4-digit PIN to mark attendance.';
+ if(!confirm(promptText))return;
+ if(button){button.disabled=true;button.textContent='Saving…';}
+ try{
+  const c=await client();
+  const {data,error}=await c.functions.invoke('staff-passkeys',{body:{action:'admin-policy-update',enabled:next}});
+  if(error)throw new Error(data?.error||error.message||'Could not save biometric policy.');
+  if(data?.error)throw new Error(data.error);
+  renderBiometricPolicy(data?.enabled===true,'Saved by '+(data?.updated_by||'administrator')+'.');
+  notify(next?'Biometric attendance enabled for all staff.':'Biometric attendance disabled. Staff can use Employee ID and PIN.','success');
+ }catch(e){
+  if(button){button.disabled=false;button.textContent=current?'Disable Biometric Attendance':'Enable Biometric Attendance';}
+  notify(e?.message||'Could not save biometric policy.','error');
+ }
 }
 async function previewSelectedLogo(){
  const f=$('school-settings-logo').files?.[0];if(!f)return;

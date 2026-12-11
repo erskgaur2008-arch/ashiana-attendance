@@ -150,6 +150,15 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action || "attendance");
 
+    // Publicly expose only the non-sensitive school-wide policy so the staff
+    // login and scanner screens can show the correct enrollment/verification UI.
+    if (action === "biometric-policy") {
+      const { data: policy, error } = await admin.from("staff_biometric_policy")
+        .select("enabled").eq("school_code", "ashiana").maybeSingle();
+      if (error || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
+      return json({ enabled: policy.enabled === true });
+    }
+
     // =====================================================================
     // STAFF LOGIN  (login id = employee id or email, + 4 digit PIN)
     // =====================================================================
@@ -363,8 +372,8 @@ Deno.serve(async (req: Request) => {
     const pin = String(body?.pin || "").trim();
     const passkeyToken = String(body?.passkey_verification_token || "").trim();
     const hasPin = /^\d{4}$/.test(pin);
-    if ((!hasPin && passkeyToken.length < 40) || qrToken.length < 20 || qrToken.length > 100) {
-      return json({ error: "QR_TOKEN_AND_PIN_OR_PASSKEY_REQUIRED" }, 400);
+    if (qrToken.length < 20 || qrToken.length > 100) {
+      return json({ error: "QR_TOKEN_REQUIRED" }, 400);
     }
 
     const ipLimit = await consume(admin, `staff-ip:${ip}`, PER_IP_MAX, PER_IP_WINDOW);
@@ -373,6 +382,19 @@ Deno.serve(async (req: Request) => {
     const staff = await findStaffByEmail(admin, user.email);
     if (!staff) return json({ error: "STAFF_PROFILE_NOT_LINKED" }, 403);
     if (isExpired(staff.valid_thru)) return json({ error: "ID_CARD_EXPIRED", valid_thru: staff.valid_thru }, 403);
+
+    const { data: biometricPolicy, error: biometricPolicyError } = await admin.from("staff_biometric_policy")
+      .select("enabled").eq("school_code", "ashiana").maybeSingle();
+    if (biometricPolicyError || !biometricPolicy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
+    const biometricRequired = biometricPolicy.enabled === true;
+    const nativeBiometricVerified = body?.native_biometric_verified === true;
+    if (biometricRequired && passkeyToken.length < 40 && !(nativeBiometricVerified && hasPin)) {
+      return json({ error: "BIOMETRIC_REQUIRED_BY_ADMIN", message: "The school requires biometric verification for staff attendance. Verify with the enrolled device biometric." }, 403);
+    }
+    if (!biometricRequired && (passkeyToken || nativeBiometricVerified)) {
+      return json({ error: "BIOMETRIC_DISABLED_BY_ADMIN", message: "Biometric attendance is disabled by the administrator. Use your 4-digit PIN." }, 403);
+    }
+    if (!hasPin && passkeyToken.length < 40) return json({ error: "FOUR_DIGIT_PIN_OR_BIOMETRIC_REQUIRED" }, 400);
 
     // PIN guessing protection for the attendance screen too
     const key = `staff:${staff.id}`;
@@ -392,6 +414,12 @@ Deno.serve(async (req: Request) => {
       // by PIN verification, so normal repeated punches do not lock out staff.
       await clear(admin, key);
     } else {
+      if (biometricRequired && !nativeBiometricVerified) {
+        return json({ error: "BIOMETRIC_REQUIRED_BY_ADMIN" }, 403);
+      }
+      // On Android, NativeBiometric unlocks the staff PIN from device-secure
+      // storage after the OS biometric prompt. The server still verifies the
+      // PIN; web/PWA clients use a cryptographically verified WebAuthn token.
       const { data: pinOk, error: pinError } = await admin.rpc("verify_staff_pin_internal", { p_staff_id: staff.id, p_pin: pin });
       if (pinError) throw pinError;
       if (pinOk !== true) return json({ error: "INVALID_PIN" }, 401);
