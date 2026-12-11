@@ -34,9 +34,6 @@ const sha256Hex = async (value: string) => {
 const requestIP = (req: Request) => req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown";
 const rpID = "erskgaur2008-arch.github.io";
 const expectedOrigin = "https://erskgaur2008-arch.github.io";
-const androidPasskeyOrigins = (Deno.env.get("ANDROID_PASSKEY_ORIGINS") || "")
-  .split(",").map((value) => value.trim()).filter((value) => /^android:apk-key-hash:[A-Za-z0-9_-]{43}$/.test(value));
-const allowedOrigins = [expectedOrigin, ...androidPasskeyOrigins];
 const rpName = "Ashiana Public School Attendance";
 
 Deno.serve(async (req: Request) => {
@@ -45,8 +42,7 @@ Deno.serve(async (req: Request) => {
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!url || !serviceKey || !anonKey) return json({ error: "SERVER_CONFIGURATION_ERROR" }, 500);
+  if (!url || !serviceKey) return json({ error: "SERVER_CONFIGURATION_ERROR" }, 500);
 
   const authHeader = req.headers.get("Authorization") || "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
@@ -58,38 +54,6 @@ Deno.serve(async (req: Request) => {
     const email = authData.user?.email?.trim().toLowerCase();
     if (authError || !email) return json({ error: "AUTHENTICATION_REQUIRED" }, 401);
 
-    const body = await req.json().catch(() => ({}));
-    const action = String(body?.action || "");
-    const now = Date.now();
-
-    // Global biometric policy is administrator-only. The policy table is never
-    // exposed to browser clients; all reads and writes use this service client.
-    if (action === "admin-policy-status" || action === "admin-policy-update") {
-      const userClient = createClient(url, anonKey, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-        auth: { autoRefreshToken: false, persistSession: false },
-      });
-      const { data: authorization, error: authorizationError } = await userClient.rpc("authorize_admin_login");
-      if (authorizationError || authorization?.authorized !== true) return json({ error: "ADMIN_ACCESS_REQUIRED" }, 403);
-
-      if (action === "admin-policy-status") {
-        const { data: policy, error } = await admin.from("staff_biometric_policy")
-          .select("enabled,updated_at,updated_by").eq("school_code", "ashiana").maybeSingle();
-        if (error || !policy) throw error || new Error("Biometric policy is not configured.");
-        return json({ enabled: policy.enabled === true, updated_at: policy.updated_at, updated_by: policy.updated_by || null });
-      }
-
-      if (typeof body?.enabled !== "boolean") return json({ error: "BIOMETRIC_POLICY_BOOLEAN_REQUIRED" }, 400);
-      const { data: saved, error } = await admin.from("staff_biometric_policy").upsert({
-        school_code: "ashiana",
-        enabled: body.enabled,
-        updated_at: new Date(now).toISOString(),
-        updated_by: email,
-      }, { onConflict: "school_code" }).select("enabled,updated_at,updated_by").single();
-      if (error || !saved) throw error || new Error("Biometric policy could not be saved.");
-      return json({ success: true, enabled: saved.enabled === true, updated_at: saved.updated_at, updated_by: saved.updated_by || null });
-    }
-
     const { data: staffRows, error: staffError } = await admin.from("staff")
       .select("id,emp_id,name,email,status,valid_thru")
       .ilike("email", email).eq("status", "ACTIVE").limit(2);
@@ -99,10 +63,9 @@ Deno.serve(async (req: Request) => {
       return json({ error: "ID_CARD_EXPIRED" }, 403);
     }
 
-    const { data: globalPolicy, error: globalPolicyError } = await admin.from("staff_biometric_policy")
-      .select("enabled").eq("school_code", "ashiana").maybeSingle();
-    if (globalPolicyError || !globalPolicy) throw globalPolicyError || new Error("Biometric policy is not configured.");
-    const globalBiometricEnabled = globalPolicy.enabled === true;
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || "");
+    const now = Date.now();
 
     if (action === "status") {
       const { count, error } = await admin.from("staff_webauthn_credentials")
@@ -111,16 +74,12 @@ Deno.serve(async (req: Request) => {
       const { count: total, error: totalError } = await admin.from("staff_webauthn_credentials")
         .select("id", { count: "exact", head: true }).eq("staff_id", String(staff.id));
       if (totalError) throw totalError;
-      return json({ enabled: globalBiometricEnabled && Number(count || 0) > 0, global_enabled: globalBiometricEnabled, credential_count: Number(total || 0) });
+      return json({ enabled: Number(count || 0) > 0, credential_count: Number(total || 0) });
     }
     if (action === "disable") {
       const { error } = await admin.from("staff_webauthn_credentials").update({ enabled: false }).eq("staff_id", String(staff.id));
       if (error) throw error;
       return json({ success: true, enabled: false });
-    }
-
-    if (["registration-options", "registration-verify", "authentication-options", "authentication-verify", "enable-options"].includes(action) && !globalBiometricEnabled) {
-      return json({ error: "BIOMETRIC_DISABLED_BY_ADMIN" }, 403);
     }
 
     if (action === "registration-options") {
@@ -185,7 +144,7 @@ Deno.serve(async (req: Request) => {
       const result = await verifyRegistrationResponse({
         response: credential,
         expectedChallenge: savedChallenge,
-        expectedOrigin: allowedOrigins,
+        expectedOrigin,
         expectedRPID: rpID,
         requireUserVerification: true,
       });
@@ -263,7 +222,7 @@ Deno.serve(async (req: Request) => {
       const result = await verifyAuthenticationResponse({
         response: assertion,
         expectedChallenge: challengeValue,
-        expectedOrigin: allowedOrigins,
+        expectedOrigin,
         expectedRPID: rpID,
         credential: {
           id: stored.credential_id,
