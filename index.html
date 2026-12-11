@@ -2212,22 +2212,36 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
           return match[1] + "-" + (match[2].length === 2 ? match[1].slice(0, 2) + match[2] : match[2]);
         }
 
+        function registerAdminAcademicSession(value) {
+          var session = normalizeAdminAcademicSessionLabel(value);
+          if (!/^\d{4}-\d{4}$/.test(session)) return "";
+          if (ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(session) < 0) ADMIN_ACADEMIC_SESSION_OPTIONS.push(session);
+          var selector = document.getElementById("admin-login-academic-session");
+          if (selector && !Array.prototype.some.call(selector.options, function (option) { return option.value === session; })) {
+            var option = document.createElement("option");
+            option.value = session;
+            option.textContent = session.replace("-", "–");
+            selector.appendChild(option);
+          }
+          return session;
+        }
+
         function getAdminAcademicSession() {
           try {
-            var saved = String(window.localStorage.getItem(ADMIN_ACADEMIC_SESSION_KEY) || "");
-            if (ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(saved) >= 0) return saved;
+            var saved = registerAdminAcademicSession(window.localStorage.getItem(ADMIN_ACADEMIC_SESSION_KEY) || "");
+            if (saved) return saved;
           } catch (_) {}
           try {
-            var temporary = String(window.sessionStorage.getItem(ADMIN_ACADEMIC_SESSION_KEY) || "");
-            if (ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(temporary) >= 0) return temporary;
+            var temporary = registerAdminAcademicSession(window.sessionStorage.getItem(ADMIN_ACADEMIC_SESSION_KEY) || "");
+            if (temporary) return temporary;
           } catch (_) {}
           var selector = document.getElementById("admin-login-academic-session");
-          if (selector && ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(selector.value) >= 0) return selector.value;
+          if (selector) return registerAdminAcademicSession(selector.value) || "2026-2027";
           return "2026-2027";
         }
 
         function setAdminAcademicSession(value) {
-          var session = ADMIN_ACADEMIC_SESSION_OPTIONS.indexOf(String(value)) >= 0 ? String(value) : "2026-2027";
+          var session = registerAdminAcademicSession(value) || "2026-2027";
           var selector = document.getElementById("admin-login-academic-session");
           if (selector && selector.value !== session) selector.value = session;
           try { window.localStorage.setItem(ADMIN_ACADEMIC_SESSION_KEY, session); } catch (_) {}
@@ -2238,8 +2252,9 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
         }
 
         var adminAcademicSessionSelector = document.getElementById("admin-login-academic-session");
-        if (adminAcademicSessionSelector) adminAcademicSessionSelector.value = getAdminAcademicSession();
+        if (adminAcademicSessionSelector) adminAcademicSessionSelector.value = setAdminAcademicSession(getAdminAcademicSession());
         window.__ashianaGetAdminAcademicSession = getAdminAcademicSession;
+        window.__ashianaRegisterAdminAcademicSession = registerAdminAcademicSession;
         window.__ashianaSetAdminAcademicSession = setAdminAcademicSession;
         window.__ashianaNormalizeAcademicSessionLabel = normalizeAdminAcademicSessionLabel;
 
@@ -3957,6 +3972,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
         <button type="button" id="admin-nav-exam-admit-cards" data-admin-page="exam-admit-cards" onclick="window.openAdminMenuPage('exam-admit-cards')" title="Create and print examination admit cards"><i data-lucide="ticket-check"></i><span>Admit Cards</span></button>
         <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
+        <button type="button" id="admin-nav-session-rollover" data-admin-page="session-rollover" onclick="window.openAdminMenuPage('session-rollover')" title="Prepare the next academic session and promote students"><i data-lucide="calendar-sync"></i><span>Academic Year Rollover</span></button>
         <button type="button" id="admin-nav-transfer-certificate" data-admin-page="transfer-certificate" onclick="window.openAdminMenuPage('transfer-certificate')" title="Issue a Transfer Certificate"><i data-lucide="file-check-2"></i><span>Issue Certificate</span></button>
         <button type="button" id="admin-nav-transfer-certificate-archive" data-admin-page="transfer-certificate-archive" onclick="window.openAdminMenuPage('transfer-certificate-archive')" title="View and download issued certificates"><i data-lucide="archive"></i><span>Issued Certificate Archive</span></button>
         <button type="button" id="admin-nav-student-attendance" data-admin-page="student-attendance" onclick="window.openAdminMenuPage('student-attendance')" title="View Students Attendance"><i data-lucide="clipboard-check"></i><span>View Students Attendance</span></button>
@@ -4332,6 +4348,96 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
       </div>
 
       </div> <!-- Close TAB 3: STUDENT MANAGEMENT -->
+
+      <div id="admin-tab-session-rollover" class="hidden space-y-4">
+        <section class="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm sm:p-6">
+          <div class="max-w-3xl">
+            <p class="text-[10px] font-black uppercase tracking-[.16em] text-emerald-700">Academic year setup</p>
+            <h2 class="mt-1 text-lg font-extrabold text-slate-900">Rollover to a New Session</h2>
+            <p class="mt-2 text-xs leading-relaxed text-slate-600">Create the next session, review class promotions, and move the active roster in one transaction. Student identities stay the same; each session keeps its own class, section, and roll-number snapshot.</p>
+          </div>
+
+          <div id="academic-rollover-status" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">Loading academic sessions…</div>
+
+          <div id="academic-rollover-setup" class="mt-4 hidden space-y-4">
+            <section id="academic-rollover-existing-wrap" class="hidden rounded-2xl border border-amber-200 bg-amber-50 p-4">
+              <h3 class="text-sm font-extrabold text-amber-950">Choose the current session</h3>
+              <p class="mt-1 text-xs text-amber-900">These sessions exist in the database but none is marked active. Select the year whose roster is currently in use.</p>
+              <div id="academic-rollover-existing-sessions" class="mt-3 grid gap-2 sm:grid-cols-2"></div>
+            </section>
+
+            <details id="academic-rollover-create-current" class="rounded-2xl border border-slate-200 bg-white p-4">
+              <summary class="cursor-pointer text-sm font-extrabold text-slate-800">Set up a current session</summary>
+              <p class="mt-2 text-xs text-slate-600">Use this if the current session has not been configured in the database. Confirm the school’s actual dates before saving.</p>
+              <form id="academic-rollover-create-form" class="mt-3 grid gap-3 sm:grid-cols-2">
+                <label class="text-[11px] font-bold text-slate-700">Current session label
+                  <input id="academic-rollover-current-label" required maxlength="9" pattern="[0-9]{4}-([0-9]{2}|[0-9]{4})" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs" placeholder="2026-2027">
+                </label>
+                <div class="hidden sm:block"></div>
+                <label class="text-[11px] font-bold text-slate-700">Starts on
+                  <input id="academic-rollover-current-start" type="date" required class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs">
+                </label>
+                <label class="text-[11px] font-bold text-slate-700">Ends on
+                  <input id="academic-rollover-current-end" type="date" required class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs">
+                </label>
+                <button id="academic-rollover-create-button" type="submit" class="sm:col-span-2 rounded-xl bg-emerald-800 px-4 py-3 text-xs font-extrabold text-white hover:bg-emerald-900">Save and activate current session</button>
+              </form>
+            </details>
+          </div>
+
+          <div id="academic-rollover-workflow" class="mt-4 hidden space-y-4">
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+              <strong>Current session:</strong> <span id="academic-rollover-source-label">—</span>
+              <span class="ml-1 text-emerald-800" id="academic-rollover-source-dates"></span>
+              <span class="block mt-1" id="academic-rollover-student-count">Loading current students…</span>
+            </div>
+
+            <section class="rounded-2xl border border-slate-200 p-4">
+              <h3 class="text-sm font-extrabold text-slate-900">New session</h3>
+              <div class="mt-3 grid gap-3 sm:grid-cols-3">
+                <label class="text-[11px] font-bold text-slate-700">Session label
+                  <input id="academic-rollover-target-label" required maxlength="9" pattern="[0-9]{4}-([0-9]{2}|[0-9]{4})" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs" value="2027-2028">
+                </label>
+                <label class="text-[11px] font-bold text-slate-700">Starts on
+                  <input id="academic-rollover-target-start" type="date" required class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs">
+                </label>
+                <label class="text-[11px] font-bold text-slate-700">Ends on
+                  <input id="academic-rollover-target-end" type="date" required class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs">
+                </label>
+              </div>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 p-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Promotion and enrollment review</h3>
+                  <p class="mt-1 text-xs text-slate-600">Choose the new class, section, and outcome for each current class/section. Roll numbers are assigned afresh within each new class and section.</p>
+                </div>
+                <span id="academic-rollover-mapping-count" class="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold text-slate-700"></span>
+              </div>
+              <div class="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full min-w-[680px] text-left text-xs">
+                  <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="p-3">Current class / section</th><th class="p-3">Students</th><th class="p-3">New class</th><th class="p-3">New section</th><th class="p-3">Outcome</th></tr></thead>
+                  <tbody id="academic-rollover-mapping-rows" class="divide-y divide-slate-100"><tr><td colspan="5" class="p-4 text-center text-slate-500">Load the current roster to prepare the mapping.</td></tr></tbody>
+                </table>
+              </div>
+              <label class="mt-4 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950">
+                <input id="academic-rollover-copy-fees" type="checkbox" checked class="mt-0.5">
+                <span><strong>Copy fee structures into the new year.</strong> Amounts and required/optional settings are copied for promoted classes; due dates are cleared for review. Student fee accounts, submissions, receipts, and ledgers remain in the old year.</span>
+              </label>
+              <label class="mt-2 flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-950">
+                <input id="academic-rollover-copy-exams" type="checkbox" checked class="mt-0.5">
+                <span><strong>Copy exam and subject setup as drafts.</strong> Exam dates and marks are not copied. Subject assignments and report-card language settings are mapped to the new classes for review.</span>
+              </label>
+              <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                <button id="academic-rollover-preview-button" type="button" class="rounded-xl border border-emerald-800 px-4 py-3 text-xs font-extrabold text-emerald-900 hover:bg-emerald-50">Preview rollover</button>
+                <button id="academic-rollover-apply-button" type="button" disabled class="rounded-xl bg-emerald-800 px-4 py-3 text-xs font-extrabold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-40">Apply rollover</button>
+              </div>
+              <div id="academic-rollover-preview" class="mt-3 hidden rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-950" aria-live="polite"></div>
+            </section>
+          </div>
+        </section>
+      </div>
 
 <div id="admin-student-attendance-records-modal" class="hidden fixed inset-0 z-[170] bg-slate-950/70 backdrop-blur-sm p-2 sm:p-5 overflow-y-auto" onclick="closeAdminStudentAttendanceRecordsModal(event)">
   <div class="max-w-7xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
@@ -12877,7 +12983,7 @@ window.addEventListener('load',async function(){
     }
 
     function switchAdminTab(tab) {
-      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive'];
+      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive', 'session-rollover'];
       if (!allowedTabs.includes(tab)) return;
       if (tab === "attendance-rules") loadStaffAttendanceRules();
 
@@ -12903,7 +13009,7 @@ window.addEventListener('load',async function(){
       });
 
       // Keep the selected quick-action visibly active.
-      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks","transfer-certificate","transfer-certificate-archive"].forEach(t => {
+      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks","transfer-certificate","transfer-certificate-archive","session-rollover"].forEach(t => {
         const quickBtn = document.getElementById(`admin-nav-${t}`);
         if (quickBtn) {
           quickBtn.style.borderColor = t === tab ? "#0A7E46" : "";
@@ -18590,6 +18696,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 <script src="./event-photo-gallery.js" defer></script>
 <script src="./portal-passkey-lock.js" defer></script>
 <script src="./transport-tracking.js?v=17" defer></script>
+<script src="./academic-session-rollover.js?v=1" defer></script>
 
 <style id="driver-app-only-layout">
 html[data-ashiana-native-role="driver"] #staff-side-drawer [data-role-module],
@@ -19252,6 +19359,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'exam-admit-cards':{title:'Examination Admit Cards',modalId:'admin-exam-admit-card-modal',open:()=>window.openExamAdmitCardGenerator(),close:()=>window.closeExamAdmitCardGenerator()},
     'school-settings':{title:'School Settings',modalId:'admin-school-settings-modal',open:()=>window.openSchoolSettings(),close:()=>window.closeSchoolSettings()},
     'students':{title:'Students',tab:'students'},
+    'session-rollover':{title:'Academic Year Rollover',tab:'session-rollover',onOpen:()=>window.loadAcademicSessionRollover?.()},
     'transfer-certificate':{title:'Issue Certificate',tab:'transfer-certificate'},
     'transfer-certificate-archive':{title:'Issued Certificate Archive',tab:'transfer-certificate-archive'},
     'student-attendance':{title:'View Students Attendance',modalId:'admin-student-attendance-records-modal',open:()=>window.openAdminStudentAttendanceRecordsModal(),close:()=>window.closeAdminStudentAttendanceRecordsModal()},
@@ -19380,6 +19488,7 @@ body.admin-utility-page-open{overflow:hidden!important}
       if(!window.showAdminUtilityPage(page,target))return;
       ensureAdminTabHeader(page,target);
       if(window.lucide)window.lucide.createIcons();
+      config.onOpen?.();
       return;
     }
     config.open?.();
