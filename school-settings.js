@@ -29,7 +29,7 @@ function ensureModal(){
      <div class="min-w-0 flex-1">
       <p class="text-[10px] font-black uppercase tracking-[.16em] text-violet-700">Staff attendance security</p>
       <h3 class="mt-1 text-sm font-extrabold text-slate-900">Biometric Attendance Control</h3>
-      <p class="mt-1 text-xs leading-relaxed text-slate-600">When enabled, all staff must register a fingerprint on Android or a device passkey in supported web browsers. Biometric verification is required to mark attendance. When disabled, staff use their Employee ID and 4-digit PIN.</p>
+      <p class="mt-1 text-xs leading-relaxed text-slate-600">When enabled, all staff must register a secure device passkey on Android or a supported web browser. The device will request fingerprint, face, or screen-lock verification before attendance. When disabled, staff use their Employee ID and 4-digit PIN.</p>
      </div>
      <span id="school-biometric-policy-badge" class="shrink-0 rounded-full bg-slate-200 px-3 py-1 text-[10px] font-extrabold text-slate-700">Loading…</span>
     </div>
@@ -100,7 +100,7 @@ function renderBiometricPolicy(enabled, message){
  button.dataset.enabled=active?'true':'false';
  button.textContent=active?'Disable Biometric Attendance':'Enable Biometric Attendance';
  button.className='rounded-xl px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50 '+(active?'bg-rose-700 hover:bg-rose-800':'bg-violet-800 hover:bg-violet-900');
- detail.textContent=message||(active?'Android staff register a device fingerprint; web staff register a secure passkey before attendance.':'Staff attendance uses Employee ID and 4-digit PIN.');
+ detail.textContent=message||(active?'Staff register a secure device passkey; Android Credential Manager or the browser requests the device biometric.':'Staff attendance uses Employee ID and 4-digit PIN.');
 }
 async function loadBiometricPolicy(){
  const button=$('school-biometric-policy-toggle'),badge=$('school-biometric-policy-badge'),detail=$('school-biometric-policy-status');
