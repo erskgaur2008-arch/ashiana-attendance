@@ -3120,25 +3120,12 @@ body.admin-menu-open{overflow:hidden;touch-action:none}
             return;
           }
           try {
-            var loginClient = await ashianaGetTeacherLoginClient();
-            var policyResult = await loginClient.functions.invoke("verify-attendance", { body: { action: "biometric-policy" } });
-            var globallyEnabled = !policyResult.error && policyResult.data?.enabled === true;
-            if (!globallyEnabled) {
-              if (registerButton) registerButton.style.display = "none";
-              if (biometricButton) biometricButton.style.display = "none";
-              if (disableButton) disableButton.style.display = "none";
-              return;
-            }
             var available = await window.AshianaNative.staffBiometricAvailable();
             if (registerButton) registerButton.style.display = "flex";
             var enrolled = available && await window.AshianaNative.hasStaffBiometricEnrollment();
             if (biometricButton) biometricButton.style.display = enrolled ? "flex" : "none";
             if (disableButton) disableButton.style.display = enrolled ? "block" : "none";
-          } catch (_) {
-            if (registerButton) registerButton.style.display = "none";
-            if (biometricButton) biometricButton.style.display = "none";
-            if (disableButton) disableButton.style.display = "none";
-          }
+          } catch (_) {}
         }
         if (document.readyState === "loading") {
           document.addEventListener("DOMContentLoaded", updateAshianaBiometricLoginButtons, { once: true });
@@ -5469,13 +5456,13 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         <section id="staff-passkey-settings" class="space-y-2.5 p-3 bg-emerald-50/70 rounded-2xl border border-emerald-200">
           <div class="flex items-center gap-1.5 border-b border-emerald-200 pb-1.5">
             <i data-lucide="fingerprint" class="w-3.5 h-3.5 text-emerald-700"></i>
-            <h5 class="text-xs font-bold text-slate-800">PWA Biometric Attendance</h5>
+            <h5 class="text-xs font-bold text-slate-800">Biometric Attendance Passkey</h5>
           </div>
-          <p class="text-[10px] leading-relaxed text-slate-600">Register this device's passkey to verify staff attendance in the web app. Your device may use fingerprint, Face ID, or its screen-lock security. No biometric image is sent to the school.</p>
+          <p class="text-[10px] leading-relaxed text-slate-600">Register a secure device passkey to verify staff attendance in the Android app or a supported web browser. Your device may use fingerprint, face recognition, or screen-lock security. The school stores only the public credential, never biometric images.</p>
           <label class="block text-[10px] font-bold text-slate-600">Confirm current 4-digit staff PIN</label>
           <input id="staff-passkey-current-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="current-password" placeholder="••••" class="w-full text-xs p-2 bg-white border border-emerald-200 rounded-xl font-mono tracking-widest text-center font-bold">
           <button type="button" id="staff-passkey-register-button" onclick="registerStaffPwaPasskey()" class="w-full py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow">
-            <i data-lucide="fingerprint" class="w-4 h-4"></i><span>Register Biometric on This Device</span>
+            <i data-lucide="fingerprint" class="w-4 h-4"></i><span>Register Attendance Passkey</span>
           </button>
           <p id="staff-passkey-status" class="text-[10px] text-slate-600" role="status" aria-live="polite"></p>
         </section>
