@@ -83,7 +83,7 @@ self.addEventListener("fetch", (event) => {
               withTheme = withTheme.replace(/<\/head>/i, '<link rel="stylesheet" href="./dark-mode.css?v=8"></head>');
             }
             if (!hasThemeJs) {
-              withTheme = withTheme.replace(/<\/body>/i, '<script src="./dark-mode.js?v=8" defer></script></body>');
+              withTheme = withTheme.replace(/<\/body>/i, '<script src="./dark-mode.js?v=9" defer></script></body>');
             }
             if (!hasRolePermissions) {
               withTheme = withTheme.replace(/<\/body>/i, '<script src="./role-permissions.js?v=3" defer></script></body>');
