@@ -224,7 +224,7 @@ Deno.serve(async (req: Request) => {
         rpID, userVerification: "required",
         allowCredentials: credentials.map((row: { credential_id: string; transports?: string[] }) => ({
           id: row.credential_id, type: "public-key" as const,
-          transports: row.transports || [],
+          transports: (row.transports || []) as never,
         })),
         challenge: randomChallenge(),
       });
