@@ -310,14 +310,20 @@
     enhance();
     window.addEventListener("scroll", syncBackToTopButton, { passive: true });
     window.addEventListener("resize", syncBackToTopButton, { passive: true });
-    if (window.MutationObserver && document.body) {
+    const dashboardRoot = document.getElementById(ROOT_ID);
+    if (window.MutationObserver && dashboardRoot) {
       let queued = false;
       const observer = new MutationObserver(() => {
         if (queued) return;
         queued = true;
         requestAnimationFrame(() => { queued = false; enhance(); syncBackToTopButton(); });
       });
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+      // Dashboard enhancement only depends on dashboard DOM changes. Watching
+      // document.body made every unrelated page update trigger a full scan.
+      observer.observe(dashboardRoot, {
+        childList: true, subtree: true, characterData: true,
+        attributes: true, attributeFilter: ["class"]
+      });
     }
     window.addEventListener("focus", () => { enhance(); syncBackToTopButton(); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { enhance(); syncBackToTopButton(); } });
