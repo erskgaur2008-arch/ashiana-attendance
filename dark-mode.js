@@ -325,6 +325,15 @@
     if (text !== undefined && text !== null) node.textContent = String(text);
     return node;
   };
+  const withTimeout = (promise, label, timeoutMs = 15000) => {
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error(label + " timed out after " + timeoutMs + "ms")), timeoutMs);
+      })
+    ]).finally(() => window.clearTimeout(timer));
+  };
   const indiaDate = (date) => {
     const parts = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
@@ -620,16 +629,16 @@
     if (refresh) { refresh.disabled = true; refresh.textContent = "Loading…"; }
     try {
       const supa = window.__ashianaMainSupabaseClient || await window.__ashianaGetMainSupabaseClient();
-      const userResult = await supa.auth.getUser();
+      const userResult = await withTimeout(supa.auth.getUser(), "Administrator session check");
       if (userResult.error || !userResult.data?.user) throw new Error("Administrator session is not available.");
       const today = indiaDate();
       const from = shiftDate(today, -29);
-      const results = await Promise.all([
+      const results = await withTimeout(Promise.all([
         supa.from("staff").select("id,emp_id,name,department,status").eq("status", "ACTIVE").order("name").limit(250),
         supa.from("attendance_punches").select("id,staff_id,staff_name,emp_id,attendance_date,type,timestamp,created_at").gte("attendance_date", from).lte("attendance_date", today).order("created_at", { ascending: false }).limit(3000),
         supa.from("leave_requests").select("id,staff_id,staff_name,type,from_date,to_date,status,created_at").order("created_at", { ascending: false }).limit(50),
         supa.from("audit_logs").select("id,timestamp,actor,action,entity").order("timestamp", { ascending: false }).limit(30)
-      ]);
+      ]), "Attendance analytics database queries", 20000);
       const failed = results.find((result) => result.error);
       if (failed) throw failed.error;
       cached = {
@@ -646,7 +655,7 @@
       if (heading) heading.textContent = "Live school records · Updated " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
     } catch (error) {
       const chart = panel.querySelector(".ashiana-phase2-chart");
-      if (chart) chart.textContent = "Attendance analytics could not be loaded. Check the administrator connection and try Refresh.";
+      if (chart) chart.textContent = "Attendance analytics unavailable: " + String(error?.message || "Request failed").slice(0, 160);
       const activity = panel.querySelector(".ashiana-phase2-activity-list");
       if (activity) activity.textContent = "Recent activity is temporarily unavailable.";
       console.warn("[Ashiana Phase 2 dashboard]", error?.message || error);
@@ -693,6 +702,15 @@
     if (cls) node.className = cls;
     if (value !== undefined && value !== null) node.textContent = String(value);
     return node;
+  };
+  const withTimeout = (promise, label, timeoutMs = 15000) => {
+    let timer;
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error(label + " timed out after " + timeoutMs + "ms")), timeoutMs);
+      })
+    ]).finally(() => window.clearTimeout(timer));
   };
   const money = (paise) => new Intl.NumberFormat("en-IN", {
     style: "currency", currency: "INR", maximumFractionDigits: 0
@@ -789,16 +807,18 @@
       const supa = window.__ashianaMainSupabaseClient ||
         (typeof window.__ashianaGetMainSupabaseClient === "function" ? await window.__ashianaGetMainSupabaseClient() : null);
       if (!supa) throw new Error("Authenticated school connection is not available.");
-      const user = await supa.auth.getUser();
+      const user = await withTimeout(supa.auth.getUser(), "Administrator session check");
       if (user.error || !user.data?.user) throw new Error("Administrator session is not available.");
-      const { data, error } = await supa.functions.invoke("fee-management", {
-        body: { action: "admin-dashboard-summary" }
-      });
+      const { data, error } = await withTimeout(
+        supa.functions.invoke("fee-management", { body: { action: "admin-dashboard-summary" } }),
+        "Student and fee summary Edge Function",
+        20000
+      );
       if (error || data?.error) throw error || new Error(data.error);
       render(panel, data);
       lastLoadedAt = Date.now();
     } catch (error) {
-      panel.querySelector(".ashiana-phase3-class-list").textContent = "Student overview is temporarily unavailable.";
+      panel.querySelector(".ashiana-phase3-class-list").textContent = "Student overview unavailable: " + String(error?.message || "Request failed").slice(0, 160);
       panel.querySelector(".ashiana-phase3-fee-kpis").replaceChildren(
         metric("Fee summary", "Unavailable", "amber")
       );
