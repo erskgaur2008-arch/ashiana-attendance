@@ -823,7 +823,7 @@
     const root = document.getElementById(ROOT_ID);
     if (root && window.MutationObserver) {
       new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ["class"] });
-      new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+      // Observe only Admin portal visibility; avoid self-triggering retries on DOM updates.
     }
     window.addEventListener("focus", () => loadData(false));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) loadData(false); });
