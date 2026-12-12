@@ -36,6 +36,12 @@ function ensureModal(){
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Affiliation details<input id="school-settings-affiliation" maxlength="180" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Affiliated to CBSE | Affiliation No. 2630065"><span class="mt-1 block text-[10px] font-normal text-slate-500">Printed on student and staff ID cards.</span></label>
     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Academic session<select id="school-settings-session" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"><option value="">Loading academic sessions…</option></select><span class="mt-1 block text-[10px] font-normal text-slate-500">Uses an existing session configured in the school database.</span></label>
    </div>
+   <section class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+     <div class="min-w-0"><h3 class="text-sm font-extrabold text-slate-900">Staff Biometric Verification</h3><p class="mt-1 text-xs leading-relaxed text-slate-600">Control whether staff can register or use biometric verification for attendance across the school. Staff ID + PIN attendance remains available when this is disabled. Existing biometric registrations are retained.</p><p id="school-biometric-policy-status" class="mt-2 text-xs font-semibold text-slate-600" aria-live="polite">Loading policy…</p></div>
+     <div class="flex shrink-0 items-center gap-2"><button type="button" id="school-biometric-policy-toggle" disabled class="rounded-xl bg-slate-300 px-4 py-3 text-sm font-extrabold text-white">Loading…</button></div>
+    </div>
+   </section>
    <p id="school-settings-status" class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600" aria-live="polite">Changes are saved centrally and shared across supported app screens.</p>
    <div class="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end"><button type="button" id="school-settings-cancel" class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">Cancel</button><button id="school-settings-save" type="submit" class="rounded-xl bg-emerald-800 px-6 py-3 text-sm font-extrabold text-white">Save School Settings</button></div>
   </form>
@@ -46,6 +52,7 @@ function ensureModal(){
  $('school-settings-remove-logo').onclick=()=>{profile.logo_path=null;logoUrl='';$('school-settings-logo-preview').src='./logo%202.png';};
  $('school-settings-logo').addEventListener('change',previewSelectedLogo);
  $('school-settings-form').addEventListener('submit',save);
+ $('school-biometric-policy-toggle').addEventListener('click',toggleSchoolBiometricPolicy);
  wrap.addEventListener('click',e=>{if(e.target===wrap)window.closeSchoolSettings();});
 }
 function publicLogoUrl(c,row){
@@ -142,6 +149,54 @@ async function load(){
   fill();applyEverywhere();status('Saved school profile loaded.');
  }catch(e){status(e.message||'Could not load school settings.',true);}
  finally{loading=false;}
+}
+async function biometricPolicyRequest(action,extra={}){
+ const c=await client();
+ const result=await c.functions.invoke('staff-passkeys',{body:{role:'admin',action,...extra}});
+ if(result.error){
+  let message=result.data?.error||result.error.message||'Biometric policy request failed.';
+  try{const payload=await result.error.context?.clone?.().json();message=payload?.error||payload?.message||message;}catch(_){}
+  throw new Error(message);
+ }
+ if(result.data?.error)throw new Error(result.data.error);
+ return result.data||{};
+}
+async function loadSchoolBiometricPolicy(){
+ const button=$('school-biometric-policy-toggle'),label=$('school-biometric-policy-status');
+ if(!button||!label)return;
+ button.disabled=true;button.textContent='Loading…';label.textContent='Checking school-wide policy…';
+ try{
+  const policy=await biometricPolicyRequest('policy-status');
+  const enabled=policy.enabled===true;
+  button.dataset.enabled=enabled?'true':'false';
+  button.textContent=enabled?'Disable Biometric':'Enable Biometric';
+  button.className='rounded-xl px-4 py-3 text-sm font-extrabold text-white '+(enabled?'bg-rose-700':'bg-emerald-700');
+  label.textContent=enabled?'Enabled school-wide · Staff biometric verification is allowed.':'Disabled school-wide · Staff must use Staff ID + PIN.';
+  button.disabled=false;
+ }catch(error){
+  button.dataset.enabled='unknown';button.textContent='Unavailable';button.className='rounded-xl bg-slate-400 px-4 py-3 text-sm font-extrabold text-white';
+  label.textContent='Could not load policy: '+(error.message||'Unknown error')+'. Biometric verification is protected by server-side policy checks.';
+ }
+}
+async function toggleSchoolBiometricPolicy(){
+ const button=$('school-biometric-policy-toggle');
+ if(!button||button.disabled||!isAdmin())return;
+ const current=button.dataset.enabled;
+ if(current!=='true'&&current!=='false')return;
+ const next=current!=='true';
+ const message=next
+  ?'Enable biometric verification for staff across the school?'
+  :'Disable biometric verification for staff across the school? Staff ID + PIN will remain available. Existing biometric registrations will be retained.';
+ if(!window.confirm(message))return;
+ button.disabled=true;button.textContent='Saving…';
+ try{
+  await biometricPolicyRequest('policy-update',{enabled:next});
+  notify(next?'Staff biometric verification enabled school-wide.':'Staff biometric verification disabled school-wide.','success');
+  await loadSchoolBiometricPolicy();
+ }catch(error){
+  notify(error.message||'Could not update biometric policy.','error');
+  await loadSchoolBiometricPolicy();
+ }
 }
 async function previewSelectedLogo(){
  const f=$('school-settings-logo').files?.[0];if(!f)return;
@@ -262,7 +317,7 @@ window.openSchoolSettings=async function(){
  if(!isAdmin()&&!window.AshianaRolePermissions?.canOpenAdminPage?.('school-settings')){notify('Administrator access is required.','error');return;}
  ensureModal();const modal=$('admin-school-settings-modal');modal.classList.remove('hidden');
  if(window.showAdminUtilityPage)window.showAdminUtilityPage('school-settings',modal);
- await load();
+ await Promise.all([load(),loadSchoolBiometricPolicy()]);
 };
 window.closeSchoolSettings=function(){
  const modal=$('admin-school-settings-modal');if(!modal)return;
