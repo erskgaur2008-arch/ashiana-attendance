@@ -54,6 +54,33 @@ Deno.serve(async (req: Request) => {
     const email = authData.user?.email?.trim().toLowerCase();
     if (authError || !email) return json({ error: "AUTHENTICATION_REQUIRED" }, 401);
 
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || "");
+    const now = Date.now();
+
+    // School-wide policy management is available only to an active Admin account.
+    if (action === "policy-status" || action === "policy-update") {
+      const { data: adminRows, error: adminLookupError } = await admin.from("admin_users")
+        .select("email,role").eq("active", true).limit(500);
+      const matches = (adminRows || []).filter((row: { email: string; role?: string }) =>
+        String(row.email || "").trim().toLowerCase() === email &&
+        ["ADMIN", "SUPER_ADMIN"].includes(String(row.role || "").toUpperCase())
+      );
+      if (adminLookupError || matches.length !== 1) return json({ error: "ADMIN_REQUIRED" }, 403);
+      if (action === "policy-status") {
+        const { data: policy, error } = await admin.from("staff_biometric_policy")
+          .select("enabled,updated_at,updated_by").eq("policy_id", 1).maybeSingle();
+        if (error || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
+        return json({ enabled: policy.enabled === true, updated_at: policy.updated_at, updated_by: policy.updated_by || null });
+      }
+      if (typeof body?.enabled !== "boolean") return json({ error: "INVALID_POLICY_VALUE" }, 400);
+      const { data: saved, error } = await admin.from("staff_biometric_policy").upsert({
+        policy_id: 1, enabled: body.enabled, updated_at: new Date().toISOString(), updated_by: email
+      }, { onConflict: "policy_id" }).select("enabled,updated_at,updated_by").single();
+      if (error || !saved) throw error || new Error("Policy update failed");
+      return json({ success: true, enabled: saved.enabled === true, updated_at: saved.updated_at });
+    }
+
     const { data: staffRows, error: staffError } = await admin.from("staff")
       .select("id,emp_id,name,email,status,valid_thru")
       .ilike("email", email).eq("status", "ACTIVE").limit(2);
@@ -63,9 +90,13 @@ Deno.serve(async (req: Request) => {
       return json({ error: "ID_CARD_EXPIRED" }, 403);
     }
 
-    const body = await req.json().catch(() => ({}));
-    const action = String(body?.action || "");
-    const now = Date.now();
+    const policyActions = ["registration-options", "registration-verify", "authentication-options", "authentication-verify", "enable-options"];
+    if (policyActions.includes(action)) {
+      const { data: policy, error } = await admin.from("staff_biometric_policy")
+        .select("enabled").eq("policy_id", 1).maybeSingle();
+      if (error || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
+      if (policy.enabled !== true) return json({ error: "SCHOOL_BIOMETRIC_DISABLED" }, 403);
+    }
 
     if (action === "status") {
       const { count, error } = await admin.from("staff_webauthn_credentials")
