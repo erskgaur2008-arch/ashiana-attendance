@@ -513,7 +513,18 @@ Deno.serve(async (req: Request) => {
       punch,
     });
   } catch (error) {
-    console.error("verify-attendance error:", error instanceof Error ? error.message : String(error));
+    // Supabase/PostgREST errors are often plain objects, not Error instances.
+    // Serialize a safe diagnostic shape so logs do not collapse to "[object Object]".
+    const diagnostic = error && typeof error === "object"
+      ? {
+          name: "name" in error ? String((error as Record<string, unknown>).name ?? "Error") : "UnknownError",
+          message: "message" in error ? String((error as Record<string, unknown>).message ?? "") : "",
+          code: "code" in error ? String((error as Record<string, unknown>).code ?? "") : "",
+          details: "details" in error ? String((error as Record<string, unknown>).details ?? "") : "",
+          hint: "hint" in error ? String((error as Record<string, unknown>).hint ?? "") : "",
+        }
+      : { message: String(error) };
+    console.error("verify-attendance error:", JSON.stringify(diagnostic));
     return json({ error: "SERVER_ERROR" }, 500);
   }
 });
