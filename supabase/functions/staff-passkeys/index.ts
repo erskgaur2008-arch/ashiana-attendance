@@ -68,14 +68,14 @@ Deno.serve(async (req: Request) => {
       if (adminLookupError || matches.length !== 1) return json({ error: "ADMIN_REQUIRED" }, 403);
       if (action === "policy-status") {
         const { data: policy, error } = await admin.from("staff_biometric_policy")
-          .select("enabled,updated_at,updated_by").eq("policy_id", 1).maybeSingle();
+          .select("enabled,updated_at,updated_by").eq("school_code", "ashiana").maybeSingle();
         if (error || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
         return json({ enabled: policy.enabled === true, updated_at: policy.updated_at, updated_by: policy.updated_by || null });
       }
       if (typeof body?.enabled !== "boolean") return json({ error: "INVALID_POLICY_VALUE" }, 400);
       const { data: saved, error } = await admin.from("staff_biometric_policy").upsert({
-        policy_id: 1, enabled: body.enabled, updated_at: new Date().toISOString(), updated_by: email
-      }, { onConflict: "policy_id" }).select("enabled,updated_at,updated_by").single();
+        school_code: "ashiana", enabled: body.enabled, updated_at: new Date().toISOString(), updated_by: email
+      }, { onConflict: "school_code" }).select("enabled,updated_at,updated_by").single();
       if (error || !saved) throw error || new Error("Policy update failed");
       return json({ success: true, enabled: saved.enabled === true, updated_at: saved.updated_at });
     }
@@ -92,14 +92,14 @@ Deno.serve(async (req: Request) => {
     const policyActions = ["registration-options", "registration-verify", "authentication-options", "authentication-verify", "enable-options"];
     if (policyActions.includes(action)) {
       const { data: policy, error } = await admin.from("staff_biometric_policy")
-        .select("enabled").eq("policy_id", 1).maybeSingle();
+        .select("enabled").eq("school_code", "ashiana").maybeSingle();
       if (error || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
       if (policy.enabled !== true) return json({ error: "SCHOOL_BIOMETRIC_DISABLED" }, 403);
     }
 
     if (action === "status") {
       const { data: policy, error: policyError } = await admin.from("staff_biometric_policy")
-        .select("enabled").eq("policy_id", 1).maybeSingle();
+        .select("enabled").eq("school_code", "ashiana").maybeSingle();
       if (policyError || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
       const { count, error } = await admin.from("staff_webauthn_credentials")
         .select("id", { count: "exact", head: true }).eq("staff_id", String(staff.id)).eq("enabled", true);
