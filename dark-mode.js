@@ -800,7 +800,7 @@
   };
   const loadData = async (force) => {
     const root = document.getElementById(ROOT_ID);
-    if (!root || root.classList.contains("hidden") || loading) return;
+    if (!root || root.classList.contains("hidden") || document.visibilityState === "hidden" || loading) return;
     const panel = ensurePanel(root);
     if (!force && Date.now() - lastLoadedAt < 60000) return;
     loading = true;
@@ -840,7 +840,10 @@
     });
   };
   const start = () => {
-    schedule();
+    // Phase 2 already performs several Admin queries at startup. Stagger the
+    // fee summary request so both dashboard modules do not hit the backend
+    // at the same instant after login or a Supabase restart.
+    window.setTimeout(schedule, 8000);
     const root = document.getElementById(ROOT_ID);
     if (root && window.MutationObserver) {
       new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ["class"] });
@@ -848,7 +851,7 @@
     }
     window.addEventListener("focus", () => loadData(false));
     document.addEventListener("visibilitychange", () => { if (!document.hidden) loadData(false); });
-    window.setInterval(() => loadData(false), 60000);
+    window.setInterval(() => loadData(false), 90000);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
