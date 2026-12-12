@@ -126,21 +126,36 @@
     document.body.appendChild(button);
     placeToggle();
     const studentPortal = document.getElementById("student-portal-view");
-    if (studentPortal && window.MutationObserver) {
-      new MutationObserver(placeToggle).observe(studentPortal, { attributes: true, attributeFilter: ["class"] });
-    }
     const adminPortal = document.getElementById("admin-portal-view");
-    if (adminPortal && window.MutationObserver) {
-      new MutationObserver(placeToggle).observe(adminPortal, { attributes: true, attributeFilter: ["class"] });
-    }
     if (window.MutationObserver) {
-      new MutationObserver(placeToggle).observe(document.body, { childList: true, subtree: true });
+      // Coalesce DOM notifications and watch only the portal areas that can
+      // affect control placement. A document-wide subtree observer caused
+      // unrelated dashboard updates to repeatedly scan and reposition controls.
+      let placementQueued = false;
+      const schedulePlacement = () => {
+        if (placementQueued) return;
+        placementQueued = true;
+        window.requestAnimationFrame(() => {
+          placementQueued = false;
+          placeToggle();
+        });
+      };
+      if (studentPortal) {
+        new MutationObserver(schedulePlacement).observe(studentPortal, {
+          attributes: true, attributeFilter: ["class"], childList: true, subtree: true
+        });
+      }
+      if (adminPortal) {
+        new MutationObserver(schedulePlacement).observe(adminPortal, {
+          attributes: true, attributeFilter: ["class"], childList: true, subtree: true
+        });
+      }
       const staffModal = document.getElementById("parent-school-messages-modal");
       const staffThreadHead = document.getElementById("parent-school-message-thread-head");
-      if (staffModal) new MutationObserver(placeToggle).observe(staffModal, { attributes: true, attributeFilter: ["class"] });
-      if (staffThreadHead) new MutationObserver(placeToggle).observe(staffThreadHead, { attributes: true, attributeFilter: ["class"] });
+      if (staffModal) new MutationObserver(schedulePlacement).observe(staffModal, { attributes: true, attributeFilter: ["class"] });
+      if (staffThreadHead) new MutationObserver(schedulePlacement).observe(staffThreadHead, { attributes: true, attributeFilter: ["class"] });
       const studentPanel = document.getElementById("student-dashboard-panel");
-      if (studentPanel) new MutationObserver(placeToggle).observe(studentPanel, { attributes: true, attributeFilter: ["class"] });
+      if (studentPanel) new MutationObserver(schedulePlacement).observe(studentPanel, { attributes: true, attributeFilter: ["class"] });
     }
     setTheme(root.getAttribute("data-ashiana-theme") || "light");
   };
@@ -289,14 +304,20 @@
     enhance();
     window.addEventListener("scroll", syncBackToTopButton, { passive: true });
     window.addEventListener("resize", syncBackToTopButton, { passive: true });
-    if (window.MutationObserver && document.body) {
+    const dashboardRoot = document.getElementById(ROOT_ID);
+    if (window.MutationObserver && dashboardRoot) {
       let queued = false;
       const observer = new MutationObserver(() => {
         if (queued) return;
         queued = true;
         requestAnimationFrame(() => { queued = false; enhance(); syncBackToTopButton(); });
       });
-      observer.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+      // Dashboard enhancement only depends on dashboard DOM changes. Watching
+      // document.body made every unrelated page update trigger a full scan.
+      observer.observe(dashboardRoot, {
+        childList: true, subtree: true, characterData: true,
+        attributes: true, attributeFilter: ["class"]
+      });
     }
     window.addEventListener("focus", () => { enhance(); syncBackToTopButton(); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) { enhance(); syncBackToTopButton(); } });
