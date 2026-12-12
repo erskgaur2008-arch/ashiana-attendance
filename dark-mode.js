@@ -629,7 +629,7 @@
   };
   const loadData = async (force) => {
     const root = getDashboard();
-    if (!root || root.classList.contains("hidden") || loading) return;
+    if (!root || root.classList.contains("hidden") || document.visibilityState === "hidden" || loading) return;
     const panel = ensurePanel(root);
     if (!force && Date.now() - lastLoadedAt < 60000 && cached.staff.length) return;
     if (typeof window.__ashianaGetMainSupabaseClient !== "function" && !window.__ashianaMainSupabaseClient) {
