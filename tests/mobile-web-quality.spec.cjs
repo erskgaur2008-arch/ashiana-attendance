@@ -52,7 +52,7 @@ const fs = require('node:fs');
         failures.push('Service worker: app shell does not pre-cache the versioned passkey script');
       }
       const cacheVersion = Number(serviceWorker.match(/CACHE_NAME\s*=\s*["']ashiana-attendance-v(\d+)["']/)?.[1]);
-      if (!Number.isFinite(cacheVersion) || cacheVersion <= 105) {
+      if (!Number.isFinite(cacheVersion) || cacheVersion <= 106) {
         failures.push('Service worker: app shell cache was not invalidated for the passkey fix');
       }
 
@@ -99,6 +99,36 @@ const fs = require('node:fs');
   if (runtimeErrors.some(message => message.includes('Assignment to constant variable'))) {
     failures.push('Admin dashboard: click interaction caused a runtime exception');
   }
+
+  const nativeProbe = await context.newPage();
+  await nativeProbe.addInitScript(() => {
+    window.AshianaNative = { isAndroid: () => true };
+    window.__documentClickListeners = 0;
+    const addEventListener = Document.prototype.addEventListener;
+    Document.prototype.addEventListener = function(type, ...args) {
+      if (this === document && type === 'click') window.__documentClickListeners += 1;
+      return addEventListener.call(this, type, ...args);
+    };
+  });
+  await nativeProbe.goto('http://127.0.0.1:4173/?login=student', { waitUntil: 'domcontentloaded' });
+  await nativeProbe.waitForTimeout(100);
+  const initialClickListeners = await nativeProbe.evaluate(() => window.__documentClickListeners);
+  await nativeProbe.evaluate(async () => {
+    for (let i = 0; i < 12; i += 1) {
+      const probe = document.createElement('span');
+      document.body.appendChild(probe);
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      probe.remove();
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'synthetic-auth-state' }));
+    }
+  });
+  const updatedClickListeners = await nativeProbe.evaluate(() => window.__documentClickListeners);
+  if (updatedClickListeners !== initialClickListeners) {
+    failures.push('Native login: DOM updates added duplicate document click handlers (' +
+      initialClickListeners + ' → ' + updatedClickListeners + ')');
+  }
+  await nativeProbe.close();
 
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
   for (const href of ['mailto:ashianapublicschool@gmail.com', 'tel:+919872500460']) {

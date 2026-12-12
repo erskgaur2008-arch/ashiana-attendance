@@ -411,6 +411,7 @@
 
   let studentFingerprintControlsInstallInFlight = false;
   let studentFingerprintMenuRefreshInFlight = false;
+  const studentFingerprintOutsideClickBound = new WeakSet();
 
   async function installStudentFingerprintLoginControls() {
     if (studentFingerprintControlsInstallInFlight || !isNative()) return;
@@ -608,13 +609,16 @@
       menu.style.setProperty("display", "block", "important");
       trigger.setAttribute("aria-expanded", "true");
     };
-    document.addEventListener("click", event => {
-      if (!form.contains(event.target)) {
-        menu.hidden = true;
-        menu.style.setProperty("display", "none", "important");
-        trigger.setAttribute("aria-expanded", "false");
-      }
-    });
+    if (!studentFingerprintOutsideClickBound.has(form)) {
+      document.addEventListener("click", event => {
+        if (!form.contains(event.target)) {
+          menu.hidden = true;
+          menu.style.setProperty("display", "none", "important");
+          trigger.setAttribute("aria-expanded", "false");
+        }
+      });
+      studentFingerprintOutsideClickBound.add(form);
+    }
   }
 
   function installStudentLoginButton() {
@@ -706,6 +710,5 @@
     offerPasskeySetup(current.role);
   }
   document.addEventListener("DOMContentLoaded", watch);
-  new MutationObserver(watch).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener("storage", watch);
 })();
