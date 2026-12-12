@@ -133,7 +133,6 @@ const fs = require('node:fs');
   }
   await nativeProbe.close();
 
-  await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
   for (const href of ['mailto:ashianapublicschool@gmail.com', 'tel:+919872500460']) {
     if (!(await page.locator('a[href="' + href + '"]').count())) failures.push('Login page: missing contact link ' + href);
   }
