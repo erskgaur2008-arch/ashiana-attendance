@@ -5,7 +5,7 @@ const BUCKET='school-profile-assets';
 const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',website_url:'',tagline:'',affiliation_details:'',logo_path:null,academic_session_id:null};
 let profile={...DEFAULTS},sessions=[],logoUrl='',loading=false,saving=false,profileRefreshPromise=null,profileChannel=null,lastProfileRefresh=0,profileSyncStarted=false;
 const PROFILE_CACHE_KEY='ashiana_school_profile_cache_v1';
-const PROFILE_REFRESH_INTERVAL_MS=60000;
+const PROFILE_REFRESH_INTERVAL_MS=300000;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 async function client(){if(window.__ashianaGetMainSupabaseClient)return window.__ashianaGetMainSupabaseClient();throw new Error('School settings database connection is not available.');}
