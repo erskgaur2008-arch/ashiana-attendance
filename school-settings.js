@@ -5,7 +5,7 @@ const BUCKET='school-profile-assets';
 const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',website_url:'',tagline:'',affiliation_details:'',logo_path:null,academic_session_id:null};
 let profile={...DEFAULTS},sessions=[],logoUrl='',loading=false,saving=false,profileRefreshPromise=null,profileChannel=null,lastProfileRefresh=0,profileSyncStarted=false;
 const PROFILE_CACHE_KEY='ashiana_school_profile_cache_v1';
-const PROFILE_REFRESH_INTERVAL_MS=60000;
+const PROFILE_REFRESH_INTERVAL_MS=300000;
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 async function client(){if(window.__ashianaGetMainSupabaseClient)return window.__ashianaGetMainSupabaseClient();throw new Error('School settings database connection is not available.');}
@@ -278,11 +278,27 @@ async function boot(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 if(typeof MutationObserver!=='undefined'){
+ // Batch school-branding updates to one animation frame. Large dashboard
+ // renders can insert hundreds of nodes at once; processing every record
+ // synchronously repeatedly walks newly-created subtrees.
+ const pendingIdentityNodes=new Set();
+ let identityUpdateQueued=false;
+ const flushIdentityUpdates=()=>{
+  identityUpdateQueued=false;
+  const nodes=Array.from(pendingIdentityNodes);pendingIdentityNodes.clear();
+  nodes.forEach(node=>{if(node&&node.isConnected)updateTextIdentity(node);});
+ };
+ const scheduleIdentityUpdates=()=>{
+  if(identityUpdateQueued)return;
+  identityUpdateQueued=true;
+  requestAnimationFrame(flushIdentityUpdates);
+ };
  const observer=new MutationObserver(records=>{
   for(const record of records){
-   if(record.type==='characterData')updateTextIdentity(record.target);
-   for(const node of record.addedNodes||[])if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)updateTextIdentity(node);
+   if(record.type==='characterData')pendingIdentityNodes.add(record.target);
+   for(const node of record.addedNodes||[])if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)pendingIdentityNodes.add(node);
   }
+  if(pendingIdentityNodes.size)scheduleIdentityUpdates();
  });
  observer.observe(document.documentElement,{childList:true,characterData:true,subtree:true});
 }

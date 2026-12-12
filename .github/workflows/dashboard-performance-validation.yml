@@ -6,6 +6,10 @@ on:
     paths:
       - 'dark-mode.js'
       - 'event-photo-gallery.js'
+      - 'portal-passkey-lock.js'
+      - 'school-settings.js'
+      - 'index.html'
+      - 'sw.js'
       - '.github/workflows/dashboard-performance-validation.yml'
   workflow_dispatch:
 
@@ -25,6 +29,8 @@ jobs:
         run: |
           node --check dark-mode.js
           node --check event-photo-gallery.js
+          node --check portal-passkey-lock.js
+          node --check school-settings.js
       - name: Prevent document-wide mutation observers
         run: |
           node <<'NODE'
@@ -48,5 +54,22 @@ jobs:
           if (!gallery.includes('requestAnimationFrame(run)')) {
             throw new Error('Event gallery installers must be animation-frame coalesced');
           }
-          console.log('Dashboard observer scope checks passed.');
+          const passkeys = fs.readFileSync('portal-passkey-lock.js', 'utf8');
+          if (!passkeys.includes('observe(authRoot') || passkeys.includes('observe(document.documentElement')) {
+            throw new Error('Passkey observer must be scoped to the authentication gateway');
+          }
+          if (!passkeys.includes('watchTimer') || !passkeys.includes('scheduleWatch')) {
+            throw new Error('Passkey DOM checks must be debounced');
+          }
+          const schoolSettings = fs.readFileSync('school-settings.js', 'utf8');
+          if (!schoolSettings.includes('pendingIdentityNodes') || !schoolSettings.includes('requestAnimationFrame(flushIdentityUpdates)')) {
+            throw new Error('School identity DOM updates must be batched');
+          }
+          if (!schoolSettings.includes('PROFILE_REFRESH_INTERVAL_MS=300000')) {
+            throw new Error('School profile fallback polling must be reduced to five minutes');
+          }
+          if (!darkMode.includes('document.visibilityState === "hidden"') || !darkMode.includes('window.setTimeout(schedule, 8000)')) {
+            throw new Error('Admin dashboard requests must pause in background and be staggered');
+          }
+          console.log('Dashboard observer and refresh checks passed.');
           NODE
