@@ -101,6 +101,20 @@ function installAdminDashboardCard(){
  if(window.lucide)window.lucide.createIcons();
 }
 
-function boot(){installStudent();installAdmin();installAdminDashboardCard();const observer=new MutationObserver(()=>{installStudent();installAdmin();installAdminDashboardCard();});observer.observe(document.body,{childList:true,subtree:true});}
+function boot(){
+ let queued=false;
+ const run=()=>{queued=false;installStudent();installAdmin();installAdminDashboardCard();};
+ const schedule=()=>{if(queued)return;queued=true;window.requestAnimationFrame(run);};
+ run();
+ if(!window.MutationObserver)return;
+ const observer=new MutationObserver(schedule);
+ // Watch only the portal roots that host this feature. A document-wide
+ // subtree observer reran all installers for every unrelated page mutation.
+ observer.observe(document.body,{childList:true});
+ ["admin-portal-view","student-portal-view"].forEach(id=>{
+  const root=$(id);
+  if(root)observer.observe(root,{childList:true,subtree:true});
+ });
+}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
 })();
