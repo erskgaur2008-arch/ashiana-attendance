@@ -6,7 +6,6 @@ on:
     paths:
       - 'index.html'
       - 'school-settings.js'
-      - 'school-visiting-card.js'
       - 'sw.js'
       - 'docs/SCHOOL-SETTINGS.md'
       - 'supabase/migrations/*school_global_profile_settings.sql'
@@ -27,7 +26,6 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check school-settings.js
-          node --check school-visiting-card.js
           node --check sw.js
       - name: Check integration and security expectations
         run: |
@@ -40,8 +38,6 @@ jobs:
           const websiteMigration = fs.readFileSync('supabase/migrations/20261211130000_school_profile_website_url.sql', 'utf8');
           const checks = [
             [html.includes('admin-nav-school-settings'), 'Admin menu item missing'],
-            [html.includes('admin-school-visiting-card-button') && html.includes('openSchoolVisitingCard()'), 'Admin dashboard visiting-card logo button missing'],
-            [html.includes('school-visiting-card.js?v=1') && fs.readFileSync('sw.js','utf8').includes('./school-visiting-card.js?v=1'), 'Visiting-card generator is not loaded and cached'],
             [html.includes("'school-settings':{title:'School Settings'"), 'Admin page registry missing'],
             [/<script\s+src=["']\.\/school-settings\.js(?:\?v=[^"']*)?["'][^>]*><\/script>/.test(html), 'School settings module not loaded'],
             [html.includes('data-school-setting="logo"') && html.includes('data-school-setting="name"'), 'Shared logo/name hooks missing'],
@@ -59,7 +55,7 @@ jobs:
             [js.includes("addEventListener('storage'"), 'Cross-tab school profile synchronization missing'],
             [js.includes("publicLogoUrl(c,r.data)"), 'Logo URL cache-busting is missing on server refresh'],
             [html.includes("schoolIdentity.logo_url || \"logo 2.png\"") && html.includes("schoolIdentity.school_name || \"School\""), 'Daily QR preview does not use canonical school branding'],
-            [fs.readFileSync('sw.js','utf8').includes('ashiana-attendance-v102') && fs.readFileSync('sw.js','utf8').includes('./school-settings.js?v=3'), 'Service worker cache/version not refreshed for school settings'],
+            [fs.readFileSync('sw.js','utf8').includes('ashiana-attendance-v103') && fs.readFileSync('sw.js','utf8').includes('./school-settings.js?v=3'), 'Service worker cache/version not refreshed for school settings'],
             [fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('cp school-settings.js mobile/www/') && fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('test -s mobile/www/school-settings.js'), 'Android APK build does not package/verify School Settings module'],
             [js.includes("characterData:true") && js.includes("childList:true"), 'Dynamic text updates are not observed'],
             [js.includes("replaceInsensitive") && js.includes("ASHIANA PUBLIC SCHOOL"), 'Case-insensitive legacy school-name replacement missing'],
