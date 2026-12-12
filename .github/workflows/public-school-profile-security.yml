@@ -1,0 +1,53 @@
+name: Public School Profile Security
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'school-settings.js'
+      - 'supabase/migrations/*restrict_public_school_profile.sql'
+      - '.github/workflows/public-school-profile-security.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate SQL and frontend use of restricted public profile
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          migrations = list(Path("supabase/migrations").glob("*restrict_public_school_profile.sql"))
+          if len(migrations) != 1:
+              raise SystemExit(f"Expected one profile security migration, found {len(migrations)}")
+          sql = migrations[0].read_text(encoding="utf-8")
+          parse_sql(sql)
+          js = Path("school-settings.js").read_text(encoding="utf-8")
+          required_sql = [
+              "CREATE OR REPLACE VIEW public.school_public_profile",
+              "REVOKE ALL ON TABLE public.school_profile_settings FROM anon",
+              "REVOKE ALL (",
+              "staff_geofence_latitude",
+              "staff_geofence_longitude",
+              "staff_geofence_radius_m",
+              "updated_by",
+              "GRANT SELECT ON public.school_public_profile TO anon, authenticated",
+              "DROP POLICY IF EXISTS school_profile_settings_public_select",
+          ]
+          missing = [item for item in required_sql if item.lower() not in sql.lower()]
+          if missing:
+              raise SystemExit("Missing SQL protections: " + ", ".join(missing))
+          if "from('school_public_profile').select('*')" not in js:
+              raise SystemExit("Public profile loader does not use the restricted view")
+          if "from('school_profile_settings').select('*')" not in js:
+              raise SystemExit("Administrator settings loader no longer reads full settings")
+          if "staff_geofence_latitude" in js[js.find("function persistProfileCache"):js.find("function applyCachedProfile")]:
+              raise SystemExit("Public local profile cache must not persist geofence configuration")
+          print("Restricted public profile SQL and frontend access paths validated.")
+          PY
