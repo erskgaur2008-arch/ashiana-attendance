@@ -1,0 +1,47 @@
+name: Staff Self-Update Sensitive Columns Security
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261212190000_staff_self_update_sensitive_column_guard.sql"
+      - ".github/workflows/staff-self-update-sensitive-columns-security.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Validate migration syntax and security guards
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          path = Path("supabase/migrations/20261212190000_staff_self_update_sensitive_column_guard.sql")
+          sql = path.read_text(encoding="utf-8")
+          parse_sql(sql)
+
+          required = [
+              "private.guard_staff_self_update_sensitive_columns",
+              "auth.uid() is not null and not private.is_admin()",
+              "new.role is distinct from old.role",
+              "new.status is distinct from old.status",
+              "new.pin_hash is distinct from old.pin_hash",
+              "new.emp_id is distinct from old.emp_id",
+              "new.email is distinct from old.email",
+              "new.valid_thru is distinct from old.valid_thru",
+              "before update on public.staff",
+              "execute function private.guard_staff_self_update_sensitive_columns()",
+              "revoke all on function private.guard_staff_self_update_sensitive_columns() from public, anon, authenticated",
+          ]
+          missing = [item for item in required if item.lower() not in sql.lower()]
+          if missing:
+              raise SystemExit("Missing required security assertions: " + ", ".join(missing))
+
+          print("Staff self-update migration SQL syntax and guard assertions passed.")
+          PY
