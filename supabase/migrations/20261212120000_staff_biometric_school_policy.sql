@@ -1,18 +1,23 @@
--- School-wide control for staff WebAuthn biometric attendance.
--- Default TRUE preserves the existing staff passkey behavior until an Admin changes it.
+-- Align with the existing Ashiana school-wide policy table.
+-- The production table uses school_code as its singleton key; this migration
+-- remains safe when that table was provisioned before this repository migration.
 create table if not exists public.staff_biometric_policy (
-  policy_id smallint primary key default 1 check (policy_id = 1),
+  school_code text primary key default 'ashiana' check (school_code = 'ashiana'),
   enabled boolean not null default true,
   updated_at timestamptz not null default now(),
   updated_by text
 );
-insert into public.staff_biometric_policy (policy_id, enabled)
-values (1, true)
-on conflict (policy_id) do nothing;
-
+alter table public.staff_biometric_policy
+  add column if not exists updated_at timestamptz not null default now(),
+  add column if not exists updated_by text;
 alter table public.staff_biometric_policy enable row level security;
 revoke all on public.staff_biometric_policy from public, anon, authenticated;
 grant all on public.staff_biometric_policy to service_role;
 
+-- Preserve existing behavior if no policy row exists yet.
+insert into public.staff_biometric_policy (school_code, enabled)
+values ('ashiana', true)
+on conflict (school_code) do nothing;
+
 comment on table public.staff_biometric_policy is
-  'Singleton school-wide staff biometric attendance policy. Read/write only through authorized service-role Edge Functions.';
+  'Administrator-controlled school-wide policy requiring staff biometric proof for attendance when enabled. Read/write only through trusted Edge Functions.';
