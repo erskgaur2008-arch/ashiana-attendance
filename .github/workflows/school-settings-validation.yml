@@ -37,7 +37,7 @@ jobs:
           const publicRead = fs.readFileSync('supabase/migrations/20261210190702_school_profile_public_read_for_branding.sql', 'utf8');
           const websiteMigration = fs.readFileSync('supabase/migrations/20261211130000_school_profile_website_url.sql', 'utf8');
           const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-          const darkModeScriptRefs = [...serviceWorker.matchAll(/dark-mode\\.js\\?v=(\\d+)/g)].map((match) => match[1]);
+          const darkModeScriptRefs = [...serviceWorker.matchAll(/dark-mode\.js\?v=(\d+)/g)].map((match) => match[1]);
           const checks = [
             [html.includes('admin-nav-school-settings'), 'Admin menu item missing'],
             [html.includes("'school-settings':{title:'School Settings'"), 'Admin page registry missing'],
