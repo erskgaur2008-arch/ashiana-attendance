@@ -101,11 +101,13 @@ Deno.serve(async(req:Request)=>{
     const title=stage.title;
     const duePhrase=row.reminder_stage==="OVERDUE_7D"?"was due on "+row.due_date:"is due "+(row.reminder_stage==="PRE_DUE_3D"?"on "+row.due_date:"today");
     const message=row.fee_name+" "+duePhrase+". Outstanding balance: "+rupees(row.amount_due_paise)+". Please open Ashiana Attendance to pay.";
-    const {error:attemptError}=await service.from("fee_reminder_attempts").insert({
+    const {data:attempt,error:attemptError}=await service.from("fee_reminder_attempts").upsert({
       fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"IN_APP",
       reminder_stage:row.reminder_stage,due_date:row.due_date,outcome:"QUEUED",
-    });
-    if(attemptError) { if(attemptError.code==="23505"){stats.duplicates++;continue;} console.error("Reminder attempt insert failed",attemptError.message); continue; }
+    },{onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date",ignoreDuplicates:true})
+      .select("id").maybeSingle();
+    if(attemptError) { console.error("Reminder attempt insert failed",attemptError.message); continue; }
+    if(!attempt) { stats.duplicates++; continue; }
     const {error:inAppError}=await service.from("fee_student_reminders").insert({
       school_code:"ashiana",student_id:row.student_id,fee_account_id:row.fee_account_id,
       installment_id:row.installment_id,reminder_stage:row.reminder_stage,title,message,
