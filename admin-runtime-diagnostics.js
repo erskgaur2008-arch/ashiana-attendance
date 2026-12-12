@@ -37,17 +37,19 @@
     return !!(el && !el.classList.contains("hidden") && getComputedStyle(el).display !== "none");
   }
   function snapshot() {
-    var loading = [];
-    document.querySelectorAll("body *").forEach(function (el) {
-      if (loading.length < 30 && el.children.length === 0 && /^loading(?:\.\.\.|…)?$/i.test((el.textContent || "").trim())) loading.push(targetName(el.parentElement || el));
-    });
+    // Keep this report strictly bounded: never walk the entire dashboard DOM.
+    // The app has a very large, dynamically generated page and a full-tree scan
+    // here can block taps on slower mobile browsers.
+    var busy = document.querySelectorAll('[aria-busy="true"], [data-loading="true"]');
+    var busyTargets = [];
+    for (var i = 0; i < Math.min(busy.length, 12); i++) busyTargets.push(targetName(busy[i]));
     return {
       startedAt:startedAt, capturedAt:new Date().toISOString(), page:location.pathname,
       readyState:document.readyState, adminVisible:adminVisible(),
       bodyClasses:short(document.body.className,300),
       serviceWorker:navigator.serviceWorker && navigator.serviceWorker.controller ? "controlled" : "not controlled",
-      scripts:Array.prototype.slice.call(document.scripts).map(function(s){return s.src ? s.src.split("?")[0].split("/").pop() : (s.id ? "inline#" + s.id : "inline script");}),
-      loadingLabels:loading, errors:errors.slice(), resourceFailures:failures.slice(), recentClicks:clicks.slice(-15)
+      scripts:Array.prototype.slice.call(document.scripts, 0, 100).map(function(s){return s.src ? s.src.split("?")[0].split("/").pop() : (s.id ? "inline#" + s.id : "inline script");}),
+      busyTargets:busyTargets, errors:errors.slice(), resourceFailures:failures.slice(), recentClicks:clicks.slice(-15)
     };
   }
   function render() {
