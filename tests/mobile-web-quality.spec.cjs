@@ -43,6 +43,19 @@ const fs = require('node:fs');
       failures.push(url + ': horizontal overflow ' + JSON.stringify(dimensions));
     }
     if (url === '/') {
+      const passkeyScript = await page.locator('script[src^="./portal-passkey-lock.js"]').getAttribute('src');
+      if (!passkeyScript || !/[?&]v=\d+/.test(passkeyScript)) {
+        failures.push('Login page: passkey script is missing a cache-busting version');
+      }
+      const serviceWorker = fs.readFileSync(path.join(process.cwd(), 'sw.js'), 'utf8');
+      if (passkeyScript && !serviceWorker.includes(passkeyScript)) {
+        failures.push('Service worker: app shell does not pre-cache the versioned passkey script');
+      }
+      const cacheVersion = Number(serviceWorker.match(/CACHE_NAME\s*=\s*["']ashiana-attendance-v(\d+)["']/)?.[1]);
+      if (!Number.isFinite(cacheVersion) || cacheVersion <= 105) {
+        failures.push('Service worker: app shell cache was not invalidated for the passkey fix');
+      }
+
       await page.evaluate(() => {
         const probe = document.createElement('span');
         document.body.appendChild(probe);
