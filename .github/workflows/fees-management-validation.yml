@@ -12,6 +12,8 @@ on:
       - 'supabase/migrations/20261023000*_fees_management_*.sql'
       - 'supabase/migrations/20261023170000_fee_installment_payment_selection.sql'
       - 'supabase/migrations/20261023190000_student_pending_fee_reminders.sql'
+      - 'supabase/migrations/20261213090000_restrict_fee_payment_submission_rpc_anon.sql'
+      - 'supabase/tests/fee_payment_rpc_acl.sql'
       - 'supabase/functions/fee-reminders/**'
       - 'supabase/tests/fees_management_security.sql'
       - 'supabase/tests/fees_management_synthetic_bootstrap.sql'
@@ -65,6 +67,7 @@ jobs:
           reminder_migration = Path("supabase/migrations/20261023190000_student_pending_fee_reminders.sql")
           teacher_mutation_migration = Path("supabase/migrations/20261026090000_harden_class_teacher_student_mutations.sql")
           login_content_migration = Path("supabase/migrations/20261026120000_harden_public_login_content_search_path.sql")
+          fee_rpc_acl_migration = Path("supabase/migrations/20261213090000_restrict_fee_payment_submission_rpc_anon.sql")
           if installment_migration.exists():
               paths.append(installment_migration)
           if reminder_migration.exists():
@@ -73,6 +76,8 @@ jobs:
               paths.append(teacher_mutation_migration)
           if login_content_migration.exists():
               paths.append(login_content_migration)
+          if fee_rpc_acl_migration.exists():
+              paths.append(fee_rpc_acl_migration)
           paths = sorted(set(paths))
           if len(paths) < 6:
               raise SystemExit(f"Expected fee foundation plus installment migration, found {len(paths)}")
@@ -92,6 +97,8 @@ jobs:
           test -s supabase/migrations/20261023000500_fees_management_discount_pending_balance.sql
           test -s supabase/migrations/20261023170000_fee_installment_payment_selection.sql
           test -s supabase/migrations/20261023190000_student_pending_fee_reminders.sql
+          test -s supabase/migrations/20261213090000_restrict_fee_payment_submission_rpc_anon.sql
+          test -s supabase/tests/fee_payment_rpc_acl.sql
           test -s supabase/functions/fee-reminders/index.ts
           grep -q 'fee_student_reminders_by_session' supabase/functions/fee-management/index.ts
           grep -q 'student-reminders' index.html
@@ -162,12 +169,14 @@ jobs:
       - name: Apply all fee migrations to isolated database
         run: |
           set -euo pipefail
-          for migration in supabase/migrations/20261023000*_fees_management_*.sql supabase/migrations/20261023170000_fee_installment_payment_selection.sql supabase/migrations/20261023190000_student_pending_fee_reminders.sql; do
+          for migration in supabase/migrations/20261023000*_fees_management_*.sql supabase/migrations/20261023170000_fee_installment_payment_selection.sql supabase/migrations/20261023190000_student_pending_fee_reminders.sql supabase/migrations/20261213090000_restrict_fee_payment_submission_rpc_anon.sql; do
             echo "Applying $migration"
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done
       - name: Run fee security assertions
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fees_management_security.sql
+      - name: Assert payment submission RPC is service-role only
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fee_payment_rpc_acl.sql
       - name: Run synthetic payment approval and receipt smoke test
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fees_management_rpc_smoke.sql
   teacher-mutation-validation:
