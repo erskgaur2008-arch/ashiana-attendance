@@ -22,6 +22,7 @@ create table public.student_biometric_credentials (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.student_roster(id) on delete cascade,
   device_secret_hash text not null unique,
+  created_at timestamptz not null default now(),
   revoked_at timestamptz,
   last_used_at timestamptz
 );
