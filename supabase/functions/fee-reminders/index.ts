@@ -101,25 +101,33 @@ Deno.serve(async(req:Request)=>{
     const title=stage.title;
     const duePhrase=row.reminder_stage==="OVERDUE_7D"?"was due on "+row.due_date:"is due "+(row.reminder_stage==="PRE_DUE_3D"?"on "+row.due_date:"today");
     const message=row.fee_name+" "+duePhrase+". Outstanding balance: "+rupees(row.amount_due_paise)+". Please open Ashiana Attendance to pay.";
-    const {data:attempt,error:attemptError}=await service.from("fee_reminder_attempts").upsert({
+    const {data:inAppAttempt,error:inAppAttemptError}=await service.from("fee_reminder_attempts").upsert({
       fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"IN_APP",
       reminder_stage:row.reminder_stage,due_date:row.due_date,outcome:"QUEUED",
     },{onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date",ignoreDuplicates:true})
       .select("id").maybeSingle();
-    if(attemptError) { console.error("Reminder attempt insert failed",attemptError.message); continue; }
-    if(!attempt) { stats.duplicates++; continue; }
-    const {error:inAppError}=await service.from("fee_student_reminders").insert({
-      school_code:"ashiana",student_id:row.student_id,fee_account_id:row.fee_account_id,
-      installment_id:row.installment_id,reminder_stage:row.reminder_stage,title,message,
-      amount_due_paise:row.amount_due_paise,due_date:row.due_date,
-    });
-    if(inAppError) {
-      await service.from("fee_reminder_attempts").update({outcome:"FAILED",reason:"IN_APP_SAVE_FAILED"}).eq("fee_account_id",row.fee_account_id).eq("installment_id",row.installment_id).eq("reminder_kind","IN_APP").eq("reminder_stage",row.reminder_stage);
-      console.error("In-app reminder save failed",inAppError.message); continue;
+    if(inAppAttemptError) {
+      console.error("In-app reminder attempt reservation failed",inAppAttemptError.message);
+      continue;
     }
-    stats.inAppCreated++;
-    await service.from("fee_reminder_attempts").update({outcome:"SENT",sent_at:new Date().toISOString()})
-      .eq("fee_account_id",row.fee_account_id).eq("installment_id",row.installment_id).eq("reminder_kind","IN_APP").eq("reminder_stage",row.reminder_stage);
+    // An existing in-app reminder must not suppress a still-pending push attempt.
+    if(inAppAttempt) {
+      const {error:inAppError}=await service.from("fee_student_reminders").insert({
+        school_code:"ashiana",student_id:row.student_id,fee_account_id:row.fee_account_id,
+        installment_id:row.installment_id,reminder_stage:row.reminder_stage,title,message,
+        amount_due_paise:row.amount_due_paise,due_date:row.due_date,
+      });
+      if(inAppError) {
+        await service.from("fee_reminder_attempts").update({outcome:"FAILED",reason:"IN_APP_SAVE_FAILED"}).eq("id",inAppAttempt.id);
+        console.error("In-app reminder save failed",inAppError.message);
+      } else {
+        stats.inAppCreated++;
+        await service.from("fee_reminder_attempts").update({outcome:"SENT",sent_at:new Date().toISOString()})
+          .eq("id",inAppAttempt.id);
+      }
+    } else {
+      stats.duplicates++;
+    }
     const normalizeEnroll=(value:string|undefined|null)=>String(value||"").trim().toUpperCase();
     const matching=subscriptions.filter(s=>normalizeEnroll(s.enroll_no)===normalizeEnroll(row.enroll_no));
     if (!matching.length) {
@@ -130,10 +138,22 @@ Deno.serve(async(req:Request)=>{
         candidateEnrollmentPresent: Boolean(normalizeEnroll(row.enroll_no)),
       });
     }
+    // Reserve the unique PUSH attempt before contacting providers. This makes retries
+    // idempotent and prevents concurrent scheduled runs from sending duplicate pushes.
+    const {data:pushAttempt,error:pushAttemptError}=await service.from("fee_reminder_attempts").upsert({
+      fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"PUSH",
+      reminder_stage:row.reminder_stage,due_date:row.due_date,outcome:"QUEUED",
+    },{onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date",ignoreDuplicates:true})
+      .select("id").maybeSingle();
+    if(pushAttemptError) {
+      console.error("Push reminder attempt reservation failed",pushAttemptError.message);
+      continue;
+    }
+    if(!pushAttempt) { stats.duplicates++; continue; }
     if(!matching.length) {
       stats.pushSuppressed++;
-      await service.from("fee_reminder_attempts").insert({fee_account_id:row.fee_account_id,installment_id:row.installment_id,
-        reminder_kind:"PUSH",reminder_stage:row.reminder_stage,due_date:row.due_date,outcome:"SUPPRESSED",reason:"NO_REGISTERED_DEVICE"});
+      await service.from("fee_reminder_attempts").update({outcome:"SUPPRESSED",reason:"NO_REGISTERED_DEVICE"})
+        .eq("id",pushAttempt.id);
       continue;
     }
     let webSent=0,androidSent=0,failed=0;
@@ -204,9 +224,11 @@ Deno.serve(async(req:Request)=>{
       failed,
       matchedSubscriptions: matching.length,
     });
-    await service.from("fee_reminder_attempts").insert({fee_account_id:row.fee_account_id,installment_id:row.installment_id,
-      reminder_kind:"PUSH",reminder_stage:row.reminder_stage,due_date:row.due_date,
-      outcome:sent>0?"SENT":"FAILED",reason:sent>0?null:"NO_DELIVERY_SUCCEEDED",sent_at:sent>0?new Date().toISOString():null});
+    await service.from("fee_reminder_attempts").update({
+      outcome:sent>0?"SENT":"FAILED",
+      reason:sent>0?null:"NO_DELIVERY_SUCCEEDED",
+      sent_at:sent>0?new Date().toISOString():null,
+    }).eq("id",pushAttempt.id);
   }
   return json({success:true,...stats});
 });
