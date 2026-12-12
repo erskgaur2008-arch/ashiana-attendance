@@ -36,6 +36,8 @@ jobs:
           const migration = fs.readFileSync('supabase/migrations/20261210190635_school_global_profile_settings.sql', 'utf8');
           const publicRead = fs.readFileSync('supabase/migrations/20261210190702_school_profile_public_read_for_branding.sql', 'utf8');
           const websiteMigration = fs.readFileSync('supabase/migrations/20261211130000_school_profile_website_url.sql', 'utf8');
+          const serviceWorker = fs.readFileSync('sw.js', 'utf8');
+          const darkModeScriptRefs = [...serviceWorker.matchAll(/dark-mode\\.js\\?v=(\\d+)/g)].map((match) => match[1]);
           const checks = [
             [html.includes('admin-nav-school-settings'), 'Admin menu item missing'],
             [html.includes("'school-settings':{title:'School Settings'"), 'Admin page registry missing'],
@@ -56,6 +58,7 @@ jobs:
             [js.includes("publicLogoUrl(c,r.data)"), 'Logo URL cache-busting is missing on server refresh'],
             [html.includes("schoolIdentity.logo_url || \"logo 2.png\"") && html.includes("schoolIdentity.school_name || \"School\""), 'Daily QR preview does not use canonical school branding'],
             [fs.readFileSync('sw.js','utf8').includes('ashiana-attendance-v105') && fs.readFileSync('sw.js','utf8').includes('./school-settings.js?v=3'), 'Service worker cache/version not refreshed for school settings'],
+            [darkModeScriptRefs.length >= 2 && darkModeScriptRefs.every((version) => version === '8') && serviceWorker.includes('./dark-mode.js?v=8') && serviceWorker.includes('dark-mode.js?v=8'), 'Service worker dark-mode.js references must consistently use v8'],
             [fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('cp school-settings.js mobile/www/') && fs.readFileSync('.github/workflows/android-apk.yml','utf8').includes('test -s mobile/www/school-settings.js'), 'Android APK build does not package/verify School Settings module'],
             [js.includes("characterData:true") && js.includes("childList:true"), 'Dynamic text updates are not observed'],
             [js.includes("replaceInsensitive") && js.includes("ASHIANA PUBLIC SCHOOL"), 'Case-insensitive legacy school-name replacement missing'],
