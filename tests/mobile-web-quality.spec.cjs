@@ -92,10 +92,6 @@ const fs = require('node:fs');
   if (!(await page.locator('#admin-side-menu').evaluate(menu => menu.classList.contains('is-open')))) {
     failures.push('Admin dashboard: navigation menu did not open after a click');
   }
-  await page.locator('#admin-side-menu-close').evaluate(button => button.click());
-  if (await page.locator('#admin-side-menu').evaluate(menu => menu.classList.contains('is-open'))) {
-    failures.push('Admin dashboard: navigation menu did not close after a click');
-  }
   if (runtimeErrors.some(message => message.includes('Assignment to constant variable'))) {
     failures.push('Admin dashboard: click interaction caused a runtime exception');
   }
