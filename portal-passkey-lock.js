@@ -705,7 +705,22 @@
     }
     offerPasskeySetup(current.role);
   }
-  document.addEventListener("DOMContentLoaded", watch);
-  new MutationObserver(watch).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener("storage", watch);
+
+  // Login/passkey controls only depend on the authentication gateway. Watching
+  // the entire document caused every dashboard render to re-run passkey setup.
+  let watchTimer = 0;
+  const scheduleWatch = () => {
+    if (watchTimer) return;
+    watchTimer = window.setTimeout(() => {
+      watchTimer = 0;
+      watch();
+    }, 120);
+  };
+  const authRoot = document.getElementById("auth-gateway-view") || document.body;
+  if (authRoot && window.MutationObserver) {
+    new MutationObserver(scheduleWatch).observe(authRoot, { childList: true, subtree: true });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scheduleWatch, { once: true });
+  else scheduleWatch();
+  window.addEventListener("storage", scheduleWatch);
 })();
