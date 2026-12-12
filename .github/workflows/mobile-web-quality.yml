@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'portal-passkey-lock.js'
       - 'transport-tracking.js'
       - 'sw.js'
       - 'help-support.html'

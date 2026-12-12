@@ -7,6 +7,8 @@ const fs = require('node:fs');
   const context = await browser.newContext({ ...devices['Pixel 7'] });
   const page = await context.newPage();
   const failures = [];
+  const runtimeErrors = [];
+  page.on('pageerror', error => runtimeErrors.push(error.message));
   const pages = [
     ['/', 'Ashiana Public School'],
     ['/help-support.html', 'Help & Support'],
@@ -40,6 +42,17 @@ const fs = require('node:fs');
     if (dimensions.page > dimensions.viewport + 1 || dimensions.body > dimensions.viewport + 1) {
       failures.push(url + ': horizontal overflow ' + JSON.stringify(dimensions));
     }
+    if (url === '/') {
+      await page.evaluate(() => {
+        const probe = document.createElement('span');
+        document.body.appendChild(probe);
+        probe.remove();
+      });
+      await page.waitForTimeout(0);
+      if (runtimeErrors.some(message => message.includes('Assignment to constant variable'))) {
+        failures.push('Login page: document mutation caused a runtime exception');
+      }
+    }
   }
 
   await page.goto('http://127.0.0.1:4173/help-support.html', { waitUntil: 'domcontentloaded' });
@@ -60,6 +73,20 @@ const fs = require('node:fs');
     if (!(await page.title()).includes(expected)) failures.push('Role route ' + role + ': incorrect page title');
   }
 
+  await page.goto('http://127.0.0.1:4173/?login=admin', { waitUntil: 'domcontentloaded' });
+  await page.locator('#admin-portal-view').evaluate(root => root.classList.remove('hidden'));
+  await page.locator('#admin-menu-open').click();
+  if (!(await page.locator('#admin-side-menu').evaluate(menu => menu.classList.contains('is-open')))) {
+    failures.push('Admin dashboard: navigation menu did not open after a click');
+  }
+  await page.locator('#admin-side-menu-close').click();
+  if (await page.locator('#admin-side-menu').evaluate(menu => menu.classList.contains('is-open'))) {
+    failures.push('Admin dashboard: navigation menu did not close after a click');
+  }
+  if (runtimeErrors.some(message => message.includes('Assignment to constant variable'))) {
+    failures.push('Admin dashboard: click interaction caused a runtime exception');
+  }
+
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
   for (const href of ['mailto:ashianapublicschool@gmail.com', 'tel:+919872500460']) {
     if (!(await page.locator('a[href="' + href + '"]').count())) failures.push('Login page: missing contact link ' + href);
@@ -70,5 +97,5 @@ const fs = require('node:fs');
     console.error(failures.join('\n'));
     process.exit(1);
   }
-  console.log('Mobile viewport, SEO metadata, favicon, Help menu and contact-link smoke tests passed.');
+  console.log('Mobile viewport, dashboard interactions, runtime errors, SEO metadata, Help menu and contact-link smoke tests passed.');
 })().catch(error => { console.error(error); process.exit(1); });
