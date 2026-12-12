@@ -1,0 +1,40 @@
+name: School Public Profile Invoker Security
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*school_public_profile_invoker.sql'
+      - '.github/workflows/school-public-profile-invoker-security.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate invoker view and column-level grants
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          paths = list(Path("supabase/migrations").glob("*school_public_profile_invoker.sql"))
+          if len(paths) != 1:
+              raise SystemExit(f"Expected one invoker-view migration, found {len(paths)}")
+          sql = paths[0].read_text(encoding="utf-8")
+          parse_sql(sql)
+          required = [
+              "security_invoker = true", "security_barrier = true",
+              "GRANT SELECT (",
+              "school_profile_public_branding_select", "TO anon, authenticated"
+          ]
+          missing = [item for item in required if item.lower() not in sql.lower()]
+          if missing:
+              raise SystemExit("Missing invoker-view protections: " + ", ".join(missing))
+          forbidden = ["staff_geofence_latitude, staff_geofence_longitude"]
+          if any(item in sql for item in forbidden):
+              raise SystemExit("Geofence coordinates must not be granted to public roles")
+          print("Invoker view, restricted column grants and row policy validated.")
+          PY
