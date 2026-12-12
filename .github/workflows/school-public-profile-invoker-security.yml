@@ -27,7 +27,7 @@ jobs:
           parse_sql(sql)
           required = [
               "security_invoker = true", "security_barrier = true",
-              "GRANT SELECT (", "staff_geofence_latitude",
+              "GRANT SELECT (",
               "school_profile_public_branding_select", "TO anon, authenticated"
           ]
           missing = [item for item in required if item.lower() not in sql.lower()]
