@@ -668,7 +668,8 @@
     const root = getDashboard();
     if (root && window.MutationObserver) {
       new MutationObserver(schedule).observe(root, { attributes: true, attributeFilter: ["class"] });
-      new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+      // Do not observe all body subtree mutations: rendering loading/error states
+      // mutates this tree and can trigger an immediate retry loop on failures.
     }
     schedule();
     window.addEventListener("focus", () => loadData(false));
