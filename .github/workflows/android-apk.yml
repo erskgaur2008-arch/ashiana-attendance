@@ -12,6 +12,7 @@ on:
       - "event-photo-gallery.js"
       - "transport-tracking.js"
       - "school-settings.js"
+      - "portal-passkey-lock.js"
       - "exam-admit-cards.js"
       - "classes-subjects.js"
       - "academic-session-rollover.js"
