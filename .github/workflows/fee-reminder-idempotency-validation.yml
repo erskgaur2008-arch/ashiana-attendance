@@ -20,16 +20,21 @@ jobs:
           from pathlib import Path
           source = Path("supabase/functions/fee-reminders/index.ts").read_text(encoding="utf-8")
           required = [
-              '.upsert({',
+              'const {data:inAppAttempt,error:inAppAttemptError}',
+              'const {data:pushAttempt,error:pushAttemptError}',
               'onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date"',
               'ignoreDuplicates:true',
               '.select("id").maybeSingle()',
-              'if(!attempt) { stats.duplicates++; continue; }',
+              'if(!pushAttempt) { stats.duplicates++; continue; }',
+              '.eq("id",pushAttempt.id)',
+              'An existing in-app reminder must not suppress a still-pending push attempt.',
           ]
           missing = [item for item in required if item not in source]
           if missing:
-              raise SystemExit("Missing idempotency protections: " + ", ".join(missing))
-          if 'if(attemptError) { if(attemptError.code==="23505")' in source:
-              raise SystemExit("Expected unique conflicts must not be generated as SQL errors")
-          print("Fee reminder unique conflicts are handled through conflict-safe upsert.")
+              raise SystemExit("Missing reminder idempotency protections: " + ", ".join(missing))
+          if source.count('ignoreDuplicates:true') < 2:
+              raise SystemExit("Both IN_APP and PUSH reservations must be conflict-safe")
+          if '.from("fee_reminder_attempts").insert(' in source:
+              raise SystemExit("Reminder attempt rows must be reserved before delivery, not inserted afterward")
+          print("IN_APP and PUSH reservations are conflict-safe; existing IN_APP rows do not skip pending PUSH delivery.")
           PY
