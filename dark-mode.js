@@ -126,13 +126,7 @@
     document.body.appendChild(button);
     placeToggle();
     const studentPortal = document.getElementById("student-portal-view");
-    if (studentPortal && window.MutationObserver) {
-      new MutationObserver(placeToggle).observe(studentPortal, { attributes: true, attributeFilter: ["class"] });
-    }
     const adminPortal = document.getElementById("admin-portal-view");
-    if (adminPortal && window.MutationObserver) {
-      new MutationObserver(placeToggle).observe(adminPortal, { attributes: true, attributeFilter: ["class"] });
-    }
     if (window.MutationObserver) {
       // Coalesce DOM notifications and watch only the portal areas that can
       // affect control placement. A document-wide subtree observer caused
