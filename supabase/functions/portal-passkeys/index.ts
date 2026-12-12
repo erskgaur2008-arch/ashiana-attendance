@@ -22,7 +22,9 @@ for (const origin of androidOrigins) {
     console.error("Ignoring malformed ANDROID_PASSKEY_ORIGINS entry.");
   }
 }
-const EXPECTED_ORIGINS = [...new Set([WEB_ORIGIN, ...validAndroidOrigins])];
+const VERIFIED_ANDROID_ORIGIN = "android:apk-key-hash:wJFrlTXA3BdeypsjJvUb7nGgWTAJUgWEGUAX3Wy9aak";
+const NEW_SIGNING_ANDROID_ORIGIN = "android:apk-key-hash:aCfxTye2_sTz9uBWaR1ZwTHcy5j7Svdlg2r79nkyYUE";
+const EXPECTED_ORIGINS = [...new Set([WEB_ORIGIN, VERIFIED_ANDROID_ORIGIN, NEW_SIGNING_ANDROID_ORIGIN, ...validAndroidOrigins])];
 
 const b64 = (value: Uint8Array) => {
   let raw = "";
