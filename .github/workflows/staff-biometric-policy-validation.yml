@@ -49,7 +49,9 @@ jobs:
           const ui = fs.readFileSync('school-settings.js', 'utf8');
           const passkeys = fs.readFileSync('supabase/functions/staff-passkeys/index.ts', 'utf8');
           const attendance = fs.readFileSync('supabase/functions/verify-attendance/index.ts', 'utf8');
-          const migration = fs.readFileSync([...fs.readdirSync('supabase/migrations')].filter(x => x.endsWith('staff_biometric_school_policy.sql').map(x => 'supabase/migrations/' + x)[0], 'utf8');
+          const migrationPath = fs.readdirSync('supabase/migrations').find(x => x.endsWith('staff_biometric_school_policy.sql'));
+          if (!migrationPath) throw new Error('Biometric policy migration file is missing');
+          const migration = fs.readFileSync('supabase/migrations/' + migrationPath, 'utf8');
           const checks = [
             [ui.includes('policy-status') && ui.includes('policy-update'), 'Admin policy controls are missing'],
             [ui.includes('currentAuthUser?.type===\'ADMIN\''), 'School settings Admin guard is missing'],
