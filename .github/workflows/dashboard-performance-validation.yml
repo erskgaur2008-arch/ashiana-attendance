@@ -1,0 +1,52 @@
+name: Dashboard Performance Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'dark-mode.js'
+      - 'event-photo-gallery.js'
+      - '.github/workflows/dashboard-performance-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check dashboard script syntax
+        run: |
+          node --check dark-mode.js
+          node --check event-photo-gallery.js
+      - name: Prevent document-wide mutation observers
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const files = ['dark-mode.js', 'event-photo-gallery.js'];
+          for (const file of files) {
+            const source = fs.readFileSync(file, 'utf8');
+            const documentWideObserver = /observe\s*\(\s*document\.(?:body|documentElement)\s*,\s*\{[^}]*subtree\s*:\s*true/s;
+            if (documentWideObserver.test(source)) {
+              throw new Error(file + ' contains a document-wide subtree MutationObserver');
+            }
+          }
+          const darkMode = fs.readFileSync('dark-mode.js', 'utf8');
+          if (!darkMode.includes('observe(dashboardRoot')) {
+            throw new Error('Dashboard enhancement must observe only the Admin dashboard root');
+          }
+          if (!darkMode.includes('schedulePlacement') || !darkMode.includes('placementQueued')) {
+            throw new Error('Theme control placement must be coalesced with requestAnimationFrame');
+          }
+          const gallery = fs.readFileSync('event-photo-gallery.js', 'utf8');
+          if (!gallery.includes('requestAnimationFrame(run)')) {
+            throw new Error('Event gallery installers must be animation-frame coalesced');
+          }
+          console.log('Dashboard observer scope checks passed.');
+          NODE
