@@ -62,9 +62,8 @@ Deno.serve(async (req: Request) => {
     if (action === "policy-status" || action === "policy-update") {
       const { data: adminRows, error: adminLookupError } = await admin.from("admin_users")
         .select("email,role").eq("active", true).limit(500);
-      const matches = (adminRows || []).filter((row: { email: string; role?: string }) =>
-        String(row.email || "").trim().toLowerCase() === email &&
-        ["ADMIN", "SUPER_ADMIN"].includes(String(row.role || "").toUpperCase())
+      const matches = (adminRows || []).filter((row: { email: string }) =>
+        String(row.email || "").trim().toLowerCase() === email
       );
       if (adminLookupError || matches.length !== 1) return json({ error: "ADMIN_REQUIRED" }, 403);
       if (action === "policy-status") {
