@@ -100,9 +100,10 @@ const fs = require('node:fs');
     failures.push('Admin dashboard: click interaction caused a runtime exception');
   }
 
-  await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+  // Official school contact links are published on Help & Support, not the login page.
+  await page.goto('http://127.0.0.1:4173/help-support.html', { waitUntil: 'domcontentloaded' });
   for (const href of ['mailto:ashianapublicschool@gmail.com', 'tel:+919872500460']) {
-    if (!(await page.locator('a[href="' + href + '"]').count())) failures.push('Login page: missing contact link ' + href);
+    if (!(await page.locator('a[href="' + href + '"]').count())) failures.push('Help & Support page: missing contact link ' + href);
   }
 
   await browser.close();
