@@ -1,0 +1,63 @@
+name: Staff Geofence Admin Controls Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'school-settings.js'
+      - 'supabase/functions/verify-attendance/**'
+      - 'supabase/migrations/*staff_geofence_admin_controls.sql'
+      - '.github/workflows/staff-geofence-admin-controls-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Admin UI JavaScript syntax
+        run: node --check school-settings.js
+      - name: Type-check attendance Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/verify-attendance/index.ts
+      - name: Validate migration SQL syntax
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          path = next(Path("supabase/migrations").glob("*staff_geofence_admin_controls.sql"))
+          parse_sql(path.read_text(encoding="utf-8"))
+          print(f"Staff geofence migration SQL syntax OK: {path}")
+          PY
+      - name: Verify geofence enforcement and admin controls
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const ui = fs.readFileSync('school-settings.js', 'utf8');
+          const edge = fs.readFileSync('supabase/functions/verify-attendance/index.ts', 'utf8');
+          const migrationPath = fs.readdirSync('supabase/migrations').find(x => x.endsWith('staff_geofence_admin_controls.sql'));
+          if (!migrationPath) throw new Error('Geofence migration is missing');
+          const migration = fs.readFileSync('supabase/migrations/' + migrationPath, 'utf8');
+          const checks = [
+            [ui.includes('school-geofence-enabled') && ui.includes('school-geofence-radius'), 'Admin geofence controls are missing'],
+            [ui.includes('staff_geofence_latitude') && ui.includes('staff_geofence_longitude'), 'School coordinate fields are not saved'],
+            [ui.includes('currentAuthUser?.type===\'ADMIN\''), 'Admin access guard is missing'],
+            [edge.includes('school_profile_settings') && edge.includes('staff_geofence_radius_m'), 'Server does not load persisted geofence settings'],
+            [edge.includes('GEOFENCE_CONFIGURATION_UNAVAILABLE'), 'Server does not fail closed when geofence settings are unavailable'],
+            [edge.includes('verify_staff_pin_internal') && edge.includes('passkey_verification_token'), 'PIN and biometric attendance paths are not both retained'],
+            [migration.includes('enable row level security') && migration.includes('staff_geofence_audit'), 'Audit table/RLS is missing'],
+            [migration.includes('25 and 1000'), 'Radius database constraint is missing']
+          ];
+          for (const [ok, message] of checks) if (!ok) throw new Error(message);
+          console.log('Staff geofence admin control checks passed.');
+          NODE

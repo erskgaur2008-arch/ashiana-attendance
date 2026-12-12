@@ -427,16 +427,50 @@ Deno.serve(async (req: Request) => {
     if (locationAge < -15000 || locationAge > 120000) {
       return json({ error: "GEOFENCE_LOCATION_STALE", message: "Location is out of date. Refresh your location and try again." }, 403);
     }
-    const toRad = (value: number) => value * Math.PI / 180;
-    const schoolLat = 30.7044541;
-    const schoolLon = 76.7675926;
-    const dLat = toRad(lat - schoolLat);
-    const dLon = toRad(lon - schoolLon);
-    const h = Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(schoolLat)) * Math.cos(toRad(lat)) * Math.sin(dLon / 2) ** 2;
-    const distanceMeters = 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-    if (distanceMeters > 50) {
-      return json({ error: "GEOFENCE_OUTSIDE", message: "You are outside the 50-metre school attendance zone. Attendance has not been marked.", distance_m: Math.round(distanceMeters), radius_m: 50, accuracy_m: Math.round(accuracy) }, 403);
+    // Read the current school geofence from the database on every punch.
+    // Never accept campus coordinates/radius from the client request.
+    const { data: geofence, error: geofenceError } = await admin.from("school_profile_settings")
+      .select("staff_geofence_enabled,staff_geofence_latitude,staff_geofence_longitude,staff_geofence_radius_m")
+      .eq("school_code", "ashiana").maybeSingle();
+    if (geofenceError || !geofence) {
+      console.error("Staff geofence settings unavailable:", geofenceError?.message || "missing school profile settings");
+      return json({ error: "GEOFENCE_CONFIGURATION_UNAVAILABLE", message: "School attendance location settings are unavailable. Contact an administrator." }, 503);
+    }
+    if (geofence.staff_geofence_enabled !== false) {
+      const schoolLat = Number(geofence.staff_geofence_latitude);
+      const schoolLon = Number(geofence.staff_geofence_longitude);
+      const radiusMeters = Number(geofence.staff_geofence_radius_m);
+      if (!Number.isFinite(schoolLat) || schoolLat < -90 || schoolLat > 90 ||
+          !Number.isFinite(schoolLon) || schoolLon < -180 || schoolLon > 180 ||
+          !Number.isInteger(radiusMeters) || radiusMeters < 25 || radiusMeters > 1000) {
+        console.error("Staff geofence settings contain invalid coordinates or radius.");
+        return json({ error: "GEOFENCE_CONFIGURATION_INVALID" }, 503);
+      }
+      const location = body?.location;
+      const lat = Number(location?.latitude);
+      const lon = Number(location?.longitude);
+      const accuracy = Number(location?.accuracy_m);
+      const capturedAt = Number(location?.timestamp);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180 ||
+          !Number.isFinite(accuracy) || !Number.isFinite(capturedAt)) {
+        return json({ error: "GEOFENCE_LOCATION_REQUIRED", message: "Precise location is required to mark staff attendance. Enable location and try again." }, 403);
+      }
+      if (accuracy <= 0 || accuracy > 25) {
+        return json({ error: "GEOFENCE_ACCURACY_TOO_LOW", message: "GPS accuracy must be 25 metres or better. Move outdoors, enable precise location, and try again." }, 403);
+      }
+      const locationAge = Date.now() - capturedAt;
+      if (locationAge < -15000 || locationAge > 120000) {
+        return json({ error: "GEOFENCE_LOCATION_STALE", message: "Location is out of date. Refresh your location and try again." }, 403);
+      }
+      const toRad = (value: number) => value * Math.PI / 180;
+      const dLat = toRad(lat - schoolLat);
+      const dLon = toRad(lon - schoolLon);
+      const h = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(schoolLat)) * Math.cos(toRad(lat)) * Math.sin(dLon / 2) ** 2;
+      const distanceMeters = 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+      if (distanceMeters > radiusMeters) {
+        return json({ error: "GEOFENCE_OUTSIDE", message: `You are outside the ${radiusMeters}-metre school attendance zone. Attendance has not been marked.`, distance_m: Math.round(distanceMeters), radius_m: radiusMeters, accuracy_m: Math.round(accuracy) }, 403);
+      }
     }
 
     const now = new Date();

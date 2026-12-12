@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const BUCKET='school-profile-assets';
-const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',website_url:'',tagline:'',affiliation_details:'',logo_path:null,academic_session_id:null};
+const DEFAULTS={school_name:'Ashiana Public School',school_address:'Sector 46-A, Chandigarh',phone_number:'',email_address:'',website_url:'',tagline:'',affiliation_details:'',logo_path:null,academic_session_id:null,staff_geofence_enabled:true,staff_geofence_latitude:30.7044541,staff_geofence_longitude:76.7675926,staff_geofence_radius_m:50};
 let profile={...DEFAULTS},sessions=[],logoUrl='',loading=false,saving=false,profileRefreshPromise=null,profileChannel=null,lastProfileRefresh=0,profileSyncStarted=false;
 const PROFILE_CACHE_KEY='ashiana_school_profile_cache_v1';
 const PROFILE_REFRESH_INTERVAL_MS=300000;
@@ -42,6 +42,17 @@ function ensureModal(){
      <div class="flex shrink-0 items-center gap-2"><button type="button" id="school-biometric-policy-toggle" disabled class="rounded-xl bg-slate-300 px-4 py-3 text-sm font-extrabold text-white">Loading…</button></div>
     </div>
    </section>
+   <section class="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+    <div><h3 class="text-sm font-extrabold text-slate-900">Staff Geofence Control</h3><p class="mt-1 text-xs leading-relaxed text-slate-600">Set the campus location and permitted radius for staff attendance. This applies to both biometric and Staff ID + PIN attendance. Location validation is enforced by the server.</p></div>
+    <label class="flex items-center justify-between gap-3 rounded-xl bg-white p-3"><span class="text-sm font-bold text-slate-800">Require staff to be inside campus</span><input id="school-geofence-enabled" type="checkbox" class="h-5 w-5 accent-emerald-700"></label>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+     <label class="block text-xs font-bold text-slate-700">School latitude<input id="school-geofence-latitude" type="number" min="-90" max="90" step="0.0000001" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm" inputmode="decimal"></label>
+     <label class="block text-xs font-bold text-slate-700">School longitude<input id="school-geofence-longitude" type="number" min="-180" max="180" step="0.0000001" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm" inputmode="decimal"></label>
+     <label class="block text-xs font-bold text-slate-700 sm:col-span-2">Permitted radius (metres)<input id="school-geofence-radius" type="number" min="25" max="1000" step="5" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm" inputmode="numeric"><span class="mt-1 block text-[10px] font-normal text-slate-500">Allowed range: 25–1,000 metres. GPS accuracy requirement remains 25 metres or better.</span></label>
+    </div>
+    <a id="school-geofence-map-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="inline-flex rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">Open school location in Google Maps</a>
+    <p class="text-[10px] leading-relaxed text-slate-500">Copy the campus coordinates from Google Maps into the fields above. Saving applies the settings to all staff attendance methods. Changes are recorded in the security audit log.</p>
+   </section>
    <p id="school-settings-status" class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600" aria-live="polite">Changes are saved centrally and shared across supported app screens.</p>
    <div class="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end"><button type="button" id="school-settings-cancel" class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700">Cancel</button><button id="school-settings-save" type="submit" class="rounded-xl bg-emerald-800 px-6 py-3 text-sm font-extrabold text-white">Save School Settings</button></div>
   </form>
@@ -53,6 +64,7 @@ function ensureModal(){
  $('school-settings-logo').addEventListener('change',previewSelectedLogo);
  $('school-settings-form').addEventListener('submit',save);
  $('school-biometric-policy-toggle').addEventListener('click',toggleSchoolBiometricPolicy);
+ ['school-geofence-latitude','school-geofence-longitude'].forEach(id=>$(id).addEventListener('input',updateGeofenceMapLink));
  wrap.addEventListener('click',e=>{if(e.target===wrap)window.closeSchoolSettings();});
 }
 function publicLogoUrl(c,row){
@@ -134,7 +146,13 @@ function fill(){
  const sel=$('school-settings-session');sel.innerHTML='<option value="">Select academic session</option>'+sessions.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+(x.is_active?' · Active':'')+'</option>').join('');
  sel.value=profile.academic_session_id||sessions.find(x=>x.is_active)?.id||sessions[0]?.id||'';
  $('school-settings-logo-preview').src=logoUrl||'./logo%202.png';
+ $('school-geofence-enabled').checked=profile.staff_geofence_enabled!==false;
+ $('school-geofence-latitude').value=String(profile.staff_geofence_latitude??DEFAULTS.staff_geofence_latitude);
+ $('school-geofence-longitude').value=String(profile.staff_geofence_longitude??DEFAULTS.staff_geofence_longitude);
+ $('school-geofence-radius').value=String(profile.staff_geofence_radius_m??DEFAULTS.staff_geofence_radius_m);
+ updateGeofenceMapLink();
 }
+function updateGeofenceMapLink(){const lat=Number($('school-geofence-latitude')?.value),lon=Number($('school-geofence-longitude')?.value);const link=$('school-geofence-map-link');if(link&&Number.isFinite(lat)&&Number.isFinite(lon))link.href='https://www.google.com/maps?q='+encodeURIComponent(lat+','+lon);}
 async function load(){
  if(loading)return;loading=true;status('Loading saved school settings…');
  try{
@@ -215,7 +233,10 @@ async function save(e){
   if(file){const ext=(file.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,'')||'png';logoPath='ashiana/profile/school-logo.'+ext;
    const up=await c.storage.from(BUCKET).upload(logoPath,file,{upsert:true,contentType:file.type,cacheControl:'3600'});if(up.error)throw up.error;}
   const sessionId=$('school-settings-session').value||null;
-  const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,website_url:websiteUrl,tagline:$('school-settings-tagline').value.trim(),affiliation_details:$('school-settings-affiliation').value.trim(),logo_path:logoPath,academic_session_id:sessionId,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
+  const geoLat=Number($('school-geofence-latitude').value),geoLon=Number($('school-geofence-longitude').value),geoRadius=Number($('school-geofence-radius').value);
+  if(!Number.isFinite(geoLat)||geoLat < -90||geoLat > 90||!Number.isFinite(geoLon)||geoLon < -180||geoLon > 180){status('Enter valid school GPS coordinates.',true);return;}
+  if(!Number.isInteger(geoRadius)||geoRadius<25||geoRadius>1000){status('Geofence radius must be a whole number between 25 and 1,000 metres.',true);return;}
+  const payload={school_code:'ashiana',school_name:name,school_address:address,phone_number:$('school-settings-phone').value.trim(),email_address:email,website_url:websiteUrl,tagline:$('school-settings-tagline').value.trim(),affiliation_details:$('school-settings-affiliation').value.trim(),logo_path:logoPath,academic_session_id:sessionId,staff_geofence_enabled:$('school-geofence-enabled').checked,staff_geofence_latitude:geoLat,staff_geofence_longitude:geoLon,staff_geofence_radius_m:geoRadius,updated_at:new Date().toISOString(),updated_by:String(currentAuthUser?.email||currentAuthUser?.id||'administrator')};
   let saved=await c.from('school_profile_settings').upsert(payload,{onConflict:'school_code'}).select('*').single();
   let websiteMigrationPending=false;
   if(saved.error&&/website_url|column .* does not exist|schema cache/i.test(String(saved.error.message||''))){
