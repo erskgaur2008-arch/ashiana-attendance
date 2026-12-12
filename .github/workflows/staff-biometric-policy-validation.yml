@@ -62,7 +62,7 @@ jobs:
             [attendance.includes('staff_biometric_policy') && attendance.includes('SCHOOL_BIOMETRIC_DISABLED'), 'Punch-time policy enforcement is missing'],
             [attendance.includes('verify_staff_pin_internal'), 'Staff PIN fallback path was removed'],
             [migration.includes('enable row level security') && migration.includes('revoke all') && migration.includes('service_role'), 'Policy table service-role/RLS protections are missing'],
-            [migration.includes('values (1, true)') && migration.includes('do nothing'), 'Migration does not preserve existing biometric availability by default']
+            [migration.includes("values ('ashiana', true)") && migration.includes('do nothing'), 'Migration does not preserve existing biometric availability by default']
           ];
           for (const [ok, message] of checks) if (!ok) throw new Error(message);
           console.log('School-wide biometric policy wiring checks passed.');
