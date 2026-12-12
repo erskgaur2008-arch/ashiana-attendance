@@ -74,7 +74,7 @@ function publicLogoUrl(c,row){
  return url+(url.includes('?')?'&':'?')+'v='+encodeURIComponent(stamp);
 }
 function persistProfileCache(){
- try{localStorage.setItem(PROFILE_CACHE_KEY,JSON.stringify({profile:{...profile},logo_url:logoUrl,cached_at:Date.now()}));}catch(_){}
+ try{const safe={};for(const key of ['school_name','school_address','phone_number','email_address','website_url','tagline','affiliation_details','logo_path','academic_session_id','updated_at'])safe[key]=profile[key]??DEFAULTS[key]??null;localStorage.setItem(PROFILE_CACHE_KEY,JSON.stringify({profile:safe,logo_url:logoUrl,cached_at:Date.now()}));}catch(_){}
 }
 function applyCachedProfile(value){
  if(!value||!value.profile||typeof value.profile!=='object')return false;
@@ -93,7 +93,7 @@ async function refreshProfileFromServer(options={}){
  if(!force&&Date.now()-lastProfileRefresh<15000)return {...profile,logo_url:logoUrl};
  profileRefreshPromise=(async()=>{
   const c=await client();
-  const r=await c.from('school_profile_settings').select('*').eq('school_code','ashiana').maybeSingle();
+  const r=await c.from('school_public_profile').select('*').eq('school_code','ashiana').maybeSingle();
   if(r.error)throw r.error;
   if(r.data){
    profile={...DEFAULTS,...r.data};
