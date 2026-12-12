@@ -384,7 +384,7 @@ Deno.serve(async (req: Request) => {
       // WebAuthn verification. A previously issued token cannot bypass a
       // subsequently disabled policy. PIN attendance remains unaffected.
       const { data: biometricPolicy, error: biometricPolicyError } = await admin.from("staff_biometric_policy")
-        .select("enabled").eq("policy_id", 1).maybeSingle();
+        .select("enabled").eq("school_code", "ashiana").maybeSingle();
       if (biometricPolicyError || !biometricPolicy || biometricPolicy.enabled !== true) {
         return json({ error: "SCHOOL_BIOMETRIC_DISABLED" }, 403);
       }
