@@ -7,6 +7,7 @@ on:
       - 'school-settings.js'
       - 'supabase/functions/verify-attendance/**'
       - 'supabase/migrations/*staff_geofence_admin_controls.sql'
+      - 'supabase/migrations/*staff_geofence_audit_identity_hardening.sql'
       - '.github/workflows/staff-geofence-admin-controls-validation.yml'
   workflow_dispatch:
 
@@ -46,8 +47,11 @@ jobs:
           const ui = fs.readFileSync('school-settings.js', 'utf8');
           const edge = fs.readFileSync('supabase/functions/verify-attendance/index.ts', 'utf8');
           const migrationPath = fs.readdirSync('supabase/migrations').find(x => x.endsWith('staff_geofence_admin_controls.sql'));
+          const hardeningPath = fs.readdirSync('supabase/migrations').find(x => x.endsWith('staff_geofence_audit_identity_hardening.sql'));
           if (!migrationPath) throw new Error('Geofence migration is missing');
           const migration = fs.readFileSync('supabase/migrations/' + migrationPath, 'utf8');
+          if (!hardeningPath) throw new Error('Audit identity hardening migration is missing');
+          const hardening = fs.readFileSync('supabase/migrations/' + hardeningPath, 'utf8');
           const checks = [
             [ui.includes('school-geofence-enabled') && ui.includes('school-geofence-radius'), 'Admin geofence controls are missing'],
             [ui.includes('staff_geofence_latitude') && ui.includes('staff_geofence_longitude'), 'School coordinate fields are not saved'],
@@ -56,8 +60,11 @@ jobs:
             [edge.includes('GEOFENCE_CONFIGURATION_UNAVAILABLE'), 'Server does not fail closed when geofence settings are unavailable'],
             [edge.includes('verify_staff_pin_internal') && edge.includes('passkey_verification_token'), 'PIN and biometric attendance paths are not both retained'],
             [migration.includes('enable row level security') && migration.includes('staff_geofence_audit'), 'Audit table/RLS is missing'],
-            [migration.includes('25 and 1000'), 'Radius database constraint is missing']
+            [migration.includes('25 and 1000'), 'Radius database constraint is missing'],
+            [hardening.includes("current_setting('request.jwt.claim.email'") && hardening.includes("v_claims::jsonb ->> 'email'"), 'Audit actor is not resolved from authenticated JWT claims'],
+            [!hardening.includes('coalesce(new.updated_by'), 'Audit actor must not trust client-supplied updated_by'],
+            [hardening.includes('insert into public.staff_geofence_audit'), 'Geofence changes are not written to the audit log']
           ];
           for (const [ok, message] of checks) if (!ok) throw new Error(message);
-          console.log('Staff geofence admin control checks passed.');
+          console.log('Staff geofence admin controls and audit identity security checks passed.');
           NODE
