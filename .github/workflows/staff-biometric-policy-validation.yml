@@ -1,0 +1,67 @@
+name: School-wide Staff Biometric Policy Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'school-settings.js'
+      - 'supabase/functions/staff-passkeys/**'
+      - 'supabase/functions/verify-attendance/**'
+      - 'supabase/migrations/*staff_biometric_school_policy.sql'
+      - '.github/workflows/staff-biometric-policy-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Admin UI JavaScript syntax
+        run: node --check school-settings.js
+      - name: Type-check Edge Functions
+        run: |
+          deno check --node-modules-dir=auto supabase/functions/staff-passkeys/index.ts
+          deno check --node-modules-dir=auto supabase/functions/verify-attendance/index.ts
+      - name: Validate migration SQL syntax
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          path = next(Path("supabase/migrations").glob("*staff_biometric_school_policy.sql"))
+          parse_sql(path.read_text(encoding="utf-8"))
+          print(f"Biometric policy migration SQL syntax OK: {path}")
+          PY
+      - name: Verify policy wiring and PIN fallback
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const ui = fs.readFileSync('school-settings.js', 'utf8');
+          const passkeys = fs.readFileSync('supabase/functions/staff-passkeys/index.ts', 'utf8');
+          const attendance = fs.readFileSync('supabase/functions/verify-attendance/index.ts', 'utf8');
+          const migration = fs.readFileSync([...fs.readdirSync('supabase/migrations')].filter(x => x.endsWith('staff_biometric_school_policy.sql').map(x => 'supabase/migrations/' + x)[0], 'utf8');
+          const checks = [
+            [ui.includes('policy-status') && ui.includes('policy-update'), 'Admin policy controls are missing'],
+            [ui.includes('currentAuthUser?.type===\'ADMIN\''), 'School settings Admin guard is missing'],
+            [ui.includes('Staff ID + PIN attendance remains available'), 'PIN fallback explanation is missing'],
+            [passkeys.includes('ADMIN_REQUIRED') && passkeys.includes('admin_users'), 'Admin allowlist authorization is missing'],
+            [passkeys.includes('SCHOOL_BIOMETRIC_DISABLED'), 'Staff biometric actions are not blocked when disabled'],
+            [passkeys.includes('schoolwide_enabled'), 'Staff biometric status does not reflect global policy'],
+            [attendance.includes('staff_biometric_policy') && attendance.includes('SCHOOL_BIOMETRIC_DISABLED'), 'Punch-time policy enforcement is missing'],
+            [attendance.includes('verify_staff_pin_internal'), 'Staff PIN fallback path was removed'],
+            [migration.includes('enable row level security') && migration.includes('revoke all') && migration.includes('service_role'), 'Policy table service-role/RLS protections are missing'],
+            [migration.includes('values (1, true)') && migration.includes('do nothing'), 'Migration does not preserve existing biometric availability by default']
+          ];
+          for (const [ok, message] of checks) if (!ok) throw new Error(message);
+          console.log('School-wide biometric policy wiring checks passed.');
+          NODE
