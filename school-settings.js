@@ -278,11 +278,27 @@ async function boot(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 if(typeof MutationObserver!=='undefined'){
+ // Batch school-branding updates to one animation frame. Large dashboard
+ // renders can insert hundreds of nodes at once; processing every record
+ // synchronously repeatedly walks newly-created subtrees.
+ const pendingIdentityNodes=new Set();
+ let identityUpdateQueued=false;
+ const flushIdentityUpdates=()=>{
+  identityUpdateQueued=false;
+  const nodes=Array.from(pendingIdentityNodes);pendingIdentityNodes.clear();
+  nodes.forEach(node=>{if(node&&node.isConnected)updateTextIdentity(node);});
+ };
+ const scheduleIdentityUpdates=()=>{
+  if(identityUpdateQueued)return;
+  identityUpdateQueued=true;
+  requestAnimationFrame(flushIdentityUpdates);
+ };
  const observer=new MutationObserver(records=>{
   for(const record of records){
-   if(record.type==='characterData')updateTextIdentity(record.target);
-   for(const node of record.addedNodes||[])if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)updateTextIdentity(node);
+   if(record.type==='characterData')pendingIdentityNodes.add(record.target);
+   for(const node of record.addedNodes||[])if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)pendingIdentityNodes.add(node);
   }
+  if(pendingIdentityNodes.size)scheduleIdentityUpdates();
  });
  observer.observe(document.documentElement,{childList:true,characterData:true,subtree:true});
 }
