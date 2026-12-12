@@ -699,7 +699,8 @@
     const current = currentRole();
     if (!current) {
       setupPrompted = { admin: false, student: false };
-      freshAuthHandled = { admin: false, student: false };
+      freshAuthHandled.admin = false;
+      freshAuthHandled.student = false;
       return;
     }
     offerPasskeySetup(current.role);
