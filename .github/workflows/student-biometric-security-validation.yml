@@ -1,0 +1,67 @@
+name: Student Biometric Security Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261121182811_student_biometric_device_credentials.sql'
+      - 'supabase/migrations/20261213120000_student_biometric_login_ip_rate_limit.sql'
+      - 'supabase/tests/student_biometric_login_rate_limit.sql'
+      - '.github/workflows/student-biometric-security-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261121182811_student_biometric_device_credentials.sql'
+      - 'supabase/migrations/20261213120000_student_biometric_login_ip_rate_limit.sql'
+      - 'supabase/tests/student_biometric_login_rate_limit.sql'
+      - '.github/workflows/student-biometric-security-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sql-validation:
+    name: Validate biometric migration and synthetic security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: biometric_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d biometric_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: biometric_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client and SQL parser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          python -m pip install --disable-pip-version-check pglast
+      - name: Parse migration and test SQL
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          for name in [
+              "supabase/migrations/20261213120000_student_biometric_login_ip_rate_limit.sql",
+              "supabase/tests/student_biometric_login_rate_limit.sql",
+          ]:
+              parse_sql(Path(name).read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {name}")
+          PY
+      - name: Apply migration and run isolated biometric regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/student_biometric_login_rate_limit.sql
