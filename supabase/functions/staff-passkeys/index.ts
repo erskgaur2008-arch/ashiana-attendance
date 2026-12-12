@@ -54,6 +54,32 @@ Deno.serve(async (req: Request) => {
     const email = authData.user?.email?.trim().toLowerCase();
     if (authError || !email) return json({ error: "AUTHENTICATION_REQUIRED" }, 401);
 
+    const body = await req.json().catch(() => ({}));
+    const action = String(body?.action || "");
+    const now = Date.now();
+
+    // School-wide policy management is available only to an active Admin account.
+    if (action === "policy-status" || action === "policy-update") {
+      const { data: adminRows, error: adminLookupError } = await admin.from("admin_users")
+        .select("email,role").eq("active", true).limit(500);
+      const matches = (adminRows || []).filter((row: { email: string }) =>
+        String(row.email || "").trim().toLowerCase() === email
+      );
+      if (adminLookupError || matches.length !== 1) return json({ error: "ADMIN_REQUIRED" }, 403);
+      if (action === "policy-status") {
+        const { data: policy, error } = await admin.from("staff_biometric_policy")
+          .select("enabled,updated_at,updated_by").eq("school_code", "ashiana").maybeSingle();
+        if (error || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
+        return json({ enabled: policy.enabled === true, updated_at: policy.updated_at, updated_by: policy.updated_by || null });
+      }
+      if (typeof body?.enabled !== "boolean") return json({ error: "INVALID_POLICY_VALUE" }, 400);
+      const { data: saved, error } = await admin.from("staff_biometric_policy").upsert({
+        school_code: "ashiana", enabled: body.enabled, updated_at: new Date().toISOString(), updated_by: email
+      }, { onConflict: "school_code" }).select("enabled,updated_at,updated_by").single();
+      if (error || !saved) throw error || new Error("Policy update failed");
+      return json({ success: true, enabled: saved.enabled === true, updated_at: saved.updated_at });
+    }
+
     const { data: staffRows, error: staffError } = await admin.from("staff")
       .select("id,emp_id,name,email,status,valid_thru")
       .ilike("email", email).eq("status", "ACTIVE").limit(2);
@@ -63,18 +89,29 @@ Deno.serve(async (req: Request) => {
       return json({ error: "ID_CARD_EXPIRED" }, 403);
     }
 
-    const body = await req.json().catch(() => ({}));
-    const action = String(body?.action || "");
-    const now = Date.now();
+    const policyActions = ["registration-options", "registration-verify", "authentication-options", "authentication-verify", "enable-options"];
+    if (policyActions.includes(action)) {
+      const { data: policy, error } = await admin.from("staff_biometric_policy")
+        .select("enabled").eq("school_code", "ashiana").maybeSingle();
+      if (error || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
+      if (policy.enabled !== true) return json({ error: "SCHOOL_BIOMETRIC_DISABLED" }, 403);
+    }
 
     if (action === "status") {
+      const { data: policy, error: policyError } = await admin.from("staff_biometric_policy")
+        .select("enabled").eq("school_code", "ashiana").maybeSingle();
+      if (policyError || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
       const { count, error } = await admin.from("staff_webauthn_credentials")
         .select("id", { count: "exact", head: true }).eq("staff_id", String(staff.id)).eq("enabled", true);
       if (error) throw error;
       const { count: total, error: totalError } = await admin.from("staff_webauthn_credentials")
         .select("id", { count: "exact", head: true }).eq("staff_id", String(staff.id));
       if (totalError) throw totalError;
-      return json({ enabled: Number(count || 0) > 0, credential_count: Number(total || 0) });
+      return json({
+        enabled: policy.enabled === true && Number(count || 0) > 0,
+        schoolwide_enabled: policy.enabled === true,
+        credential_count: Number(total || 0)
+      });
     }
     if (action === "disable") {
       const { error } = await admin.from("staff_webauthn_credentials").update({ enabled: false }).eq("staff_id", String(staff.id));
@@ -187,7 +224,7 @@ Deno.serve(async (req: Request) => {
         rpID, userVerification: "required",
         allowCredentials: credentials.map((row: { credential_id: string; transports?: string[] }) => ({
           id: row.credential_id, type: "public-key" as const,
-          transports: row.transports || [],
+          transports: (row.transports || []) as never,
         })),
         challenge: randomChallenge(),
       });

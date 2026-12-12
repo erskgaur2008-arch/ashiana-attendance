@@ -380,6 +380,14 @@ Deno.serve(async (req: Request) => {
     if (idLimit?.allowed === false) return rateLimited(idLimit);
 
     if (passkeyToken) {
+      // Re-check the school-wide switch at punch time as well as during
+      // WebAuthn verification. A previously issued token cannot bypass a
+      // subsequently disabled policy. PIN attendance remains unaffected.
+      const { data: biometricPolicy, error: biometricPolicyError } = await admin.from("staff_biometric_policy")
+        .select("enabled").eq("school_code", "ashiana").maybeSingle();
+      if (biometricPolicyError || !biometricPolicy || biometricPolicy.enabled !== true) {
+        return json({ error: "SCHOOL_BIOMETRIC_DISABLED" }, 403);
+      }
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(passkeyToken)));
       const tokenHash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
       const { data: passkeyOk, error: passkeyError } = await admin.rpc("consume_staff_webauthn_attendance_token", {
