@@ -407,28 +407,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Server-side geofence enforcement for Ashiana Public School staff attendance.
-    // GPS data is validated for this request and is not persisted.
-    const location = body?.location;
-    const lat = Number(location?.latitude);
-    const lon = Number(location?.longitude);
-    const accuracy = Number(location?.accuracy_m);
-    const capturedAt = Number(location?.timestamp);
-    if (
-      !Number.isFinite(lat) || lat < -90 || lat > 90 ||
-      !Number.isFinite(lon) || lon < -180 || lon > 180 ||
-      !Number.isFinite(accuracy) || !Number.isFinite(capturedAt)
-    ) {
-      return json({ error: "GEOFENCE_LOCATION_REQUIRED", message: "Precise location is required to mark staff attendance. Enable location and try again." }, 403);
-    }
-    if (accuracy <= 0 || accuracy > 25) {
-      return json({ error: "GEOFENCE_ACCURACY_TOO_LOW", message: "GPS accuracy must be 25 metres or better. Move outdoors, enable precise location, and try again." }, 403);
-    }
-    const locationAge = Date.now() - capturedAt;
-    if (locationAge < -15000 || locationAge > 120000) {
-      return json({ error: "GEOFENCE_LOCATION_STALE", message: "Location is out of date. Refresh your location and try again." }, 403);
-    }
-    // Read the current school geofence from the database on every punch.
-    // Never accept campus coordinates/radius from the client request.
+    // Read the current school settings on every punch; never trust client-supplied rules.
     const { data: geofence, error: geofenceError } = await admin.from("school_profile_settings")
       .select("staff_geofence_enabled,staff_geofence_latitude,staff_geofence_longitude,staff_geofence_radius_m")
       .eq("school_code", "ashiana").maybeSingle();
@@ -451,7 +430,8 @@ Deno.serve(async (req: Request) => {
       const lon = Number(location?.longitude);
       const accuracy = Number(location?.accuracy_m);
       const capturedAt = Number(location?.timestamp);
-      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180 ||
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
+          !Number.isFinite(lon) || lon < -180 || lon > 180 ||
           !Number.isFinite(accuracy) || !Number.isFinite(capturedAt)) {
         return json({ error: "GEOFENCE_LOCATION_REQUIRED", message: "Precise location is required to mark staff attendance. Enable location and try again." }, 403);
       }
