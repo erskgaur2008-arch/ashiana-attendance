@@ -1,0 +1,39 @@
+name: Anonymous School Config Grants Security
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*revoke_anon_school_config_grants.sql'
+      - '.github/workflows/anonymous-school-config-grants-security.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate SQL and table coverage
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          paths = list(Path("supabase/migrations").glob("*revoke_anon_school_config_grants.sql"))
+          if len(paths) != 1:
+              raise SystemExit(f"Expected exactly one migration, found {len(paths)}")
+          sql = paths[0].read_text(encoding="utf-8")
+          parse_sql(sql)
+          expected = [
+              "academic_sessions", "exam_class_subjects", "school_admit_card_settings",
+              "school_class_sections", "school_class_subjects", "school_classes",
+              "school_exams", "school_subjects"
+          ]
+          missing = [name for name in expected if f"public.{name}" not in sql]
+          if missing:
+              raise SystemExit("Missing table revocations: " + ", ".join(missing))
+          if "FROM anon" not in sql:
+              raise SystemExit("Anonymous role revocation missing")
+          print("All eight authenticated-only school configuration tables are covered.")
+          PY
