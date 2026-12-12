@@ -98,13 +98,20 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "status") {
+      const { data: policy, error: policyError } = await admin.from("staff_biometric_policy")
+        .select("enabled").eq("policy_id", 1).maybeSingle();
+      if (policyError || !policy) return json({ error: "BIOMETRIC_POLICY_UNAVAILABLE" }, 503);
       const { count, error } = await admin.from("staff_webauthn_credentials")
         .select("id", { count: "exact", head: true }).eq("staff_id", String(staff.id)).eq("enabled", true);
       if (error) throw error;
       const { count: total, error: totalError } = await admin.from("staff_webauthn_credentials")
         .select("id", { count: "exact", head: true }).eq("staff_id", String(staff.id));
       if (totalError) throw totalError;
-      return json({ enabled: Number(count || 0) > 0, credential_count: Number(total || 0) });
+      return json({
+        enabled: policy.enabled === true && Number(count || 0) > 0,
+        schoolwide_enabled: policy.enabled === true,
+        credential_count: Number(total || 0)
+      });
     }
     if (action === "disable") {
       const { error } = await admin.from("staff_webauthn_credentials").update({ enabled: false }).eq("staff_id", String(staff.id));
