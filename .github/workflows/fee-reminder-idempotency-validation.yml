@@ -1,0 +1,35 @@
+name: Fee Reminder Idempotency Validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/fee-reminders/index.ts'
+      - '.github/workflows/fee-reminder-idempotency-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate conflict-safe reminder attempt insertion
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path("supabase/functions/fee-reminders/index.ts").read_text(encoding="utf-8")
+          required = [
+              '.upsert({',
+              'onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date"',
+              'ignoreDuplicates:true',
+              '.select("id").maybeSingle()',
+              'if(!attempt) { stats.duplicates++; continue; }',
+          ]
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Missing idempotency protections: " + ", ".join(missing))
+          if 'if(attemptError) { if(attemptError.code==="23505")' in source:
+              raise SystemExit("Expected unique conflicts must not be generated as SQL errors")
+          print("Fee reminder unique conflicts are handled through conflict-safe upsert.")
+          PY
