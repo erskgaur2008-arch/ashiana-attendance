@@ -128,4 +128,15 @@ begin
 end
 $test$;
 
+do $acl$
+begin
+  if has_function_privilege('anon', 'private.parent_message_rate_limit(text,integer,integer,integer)', 'EXECUTE') then
+    raise exception 'Anonymous callers must not execute the private rate-limit helper';
+  end if;
+  if has_function_privilege('authenticated', 'private.parent_message_rate_limit(text,integer,integer,integer)', 'EXECUTE') then
+    raise exception 'Authenticated callers must not execute the private rate-limit helper';
+  end if;
+end
+$acl$;
+
 select 'parent message rate-limit regression tests passed' as result;
