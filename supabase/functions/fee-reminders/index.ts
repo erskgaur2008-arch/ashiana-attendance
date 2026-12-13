@@ -117,7 +117,7 @@ Deno.serve(async(req:Request)=>{
   const {data:allSubscriptions,error:subError}=await service.from("student_push_subscriptions")
     .select(subscriptionSelect).eq("school_code","ashiana");
   if(subError) { console.error("Fee reminder subscription lookup failed",subError.message); return json({error:"SUBSCRIPTION_LOOKUP_FAILED"},500); }
-  const subscriptions=(allSubscriptions||[]) as (Subscription & {enroll_no:string;school_code:string})[];
+  const subscriptions=(allSubscriptions||[]) as unknown as (Subscription & {enroll_no:string;school_code:string})[];
   if(previewMode) {
     const normalizeEnroll=(value:string|undefined|null)=>String(value||"").trim().toUpperCase();
     const stageCounts:Record<string,number>={PRE_DUE_3D:0,DUE_DATE:0,OVERDUE_7D:0};
