@@ -18109,23 +18109,17 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
   }
   window.sendAdminFeeReminders=async function(){
     const button=$("admin-send-fee-reminders"),result=$("admin-fee-reminder-result"),client=getClient();
-    const isFeesManagementActive=()=>{
-      const panel=$("fees-admin-console");
-      if(!panel||panel.hidden||panel.classList.contains("hidden"))return false;
-      return document.body.dataset.adminUtilityPage==="fees-management"||
-        panel.dataset.adminUtilityPage==="fees-management"||
-        history.state?.adminUtilityPage==="fees-management"||
-        location.hash==="#admin-fees-management";
-    };
-    if(!isFeesManagementActive())return;
+    const feesPanel=$("fees-admin-console");
+    const isFeesManagementVisible=()=>!!feesPanel&&!feesPanel.hidden&&!feesPanel.classList.contains("hidden");
+    if(!isFeesManagementVisible())return;
     if(!client?.auth?.getSession||!client?.functions?.invoke){setStatus("Fee reminder service is not ready. Please refresh and sign in again.",true);return;}
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
-    if(!isFeesManagementActive())return;
+    if(!isFeesManagementVisible())return;
     if(sessionError||!sessionData?.session){setStatus("Your Admin session has expired. Please sign in again.",true);return;}
     const confirmed=await new Promise(resolve=>{
       const overlay=document.createElement("div");
       overlay.id="admin-fee-reminder-confirm-overlay";
-      overlay.className="fixed inset-0 z-[400] flex items-center justify-center bg-slate-950/60 p-4";
+      overlay.className="absolute inset-0 z-[400] flex items-center justify-center bg-slate-950/60 p-4";
       overlay.setAttribute("role","presentation");
       const dialog=document.createElement("div");
       dialog.className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl";
@@ -18171,10 +18165,10 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       actions.append(cancel,confirm);
       dialog.append(headingRow,message,actions);
       overlay.append(dialog);
-      document.body.append(overlay);
+      feesPanel.append(overlay);
       cancel.focus();
     });
-    if(!confirmed||!isFeesManagementActive())return;
+    if(!confirmed||!isFeesManagementVisible())return;
     if(button) {button.disabled=true;button.textContent="Sending Fee Reminders…";}
     if(result){result.classList.remove("hidden");result.textContent="Processing eligible fee reminders. Please wait…";}
     setStatus("Sending fee reminders…");
