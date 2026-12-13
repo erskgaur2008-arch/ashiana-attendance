@@ -121,19 +121,33 @@ Deno.serve(async(req:Request)=>{
   if(previewMode) {
     const normalizeEnroll=(value:string|undefined|null)=>String(value||"").trim().toUpperCase();
     const stageCounts:Record<string,number>={PRE_DUE_3D:0,DUE_DATE:0,OVERDUE_7D:0};
-    let totalDuePaise=0,registeredDeviceMatches=0;
+    const eligibleEnrollments=new Set(rows.map(row=>normalizeEnroll(row.enroll_no)).filter(Boolean));
+    const eligibleStudents=eligibleEnrollments.size;
+    const devicesByStudent=new Map<string,typeof subscriptions>();
+    for(const subscription of subscriptions) {
+      const enrollment=normalizeEnroll(subscription.enroll_no);
+      if(!eligibleEnrollments.has(enrollment)) continue;
+      const current=devicesByStudent.get(enrollment)||[];
+      current.push(subscription);
+      devicesByStudent.set(enrollment,current);
+    }
+    const registeredStudentsWithDevices=devicesByStudent.size;
+    const registeredDeviceMatches=[...devicesByStudent.values()].reduce((sum,list)=>sum+list.length,0);
+    const registrationCoveragePercent=eligibleStudents?Math.round(registeredStudentsWithDevices/eligibleStudents*1000)/10:0;
+    let totalDuePaise=0;
     const items=rows.map(row=>{
-      const matching=subscriptions.filter(s=>normalizeEnroll(s.enroll_no)===normalizeEnroll(row.enroll_no));
+      const matching=devicesByStudent.get(normalizeEnroll(row.enroll_no))||[];
       stageCounts[row.reminder_stage]=(stageCounts[row.reminder_stage]||0)+1;
       totalDuePaise+=Number(row.amount_due_paise||0);
-      registeredDeviceMatches+=matching.length;
       return {studentName:row.student_name,className:row.class_name,section:row.section,
         admissionNo:row.enroll_no,feeName:row.fee_name,amountDuePaise:Number(row.amount_due_paise||0),
         dueDate:row.due_date,reminderStage:row.reminder_stage,registeredDevices:matching.length,
         platforms:[...new Set(matching.map(s=>s.platform))]};
     });
     return json({success:true,mode:"preview",date:today,candidates:rows.length,totalDuePaise,
-      stageCounts,registeredDeviceMatches,items:items.slice(0,200),itemsTruncated:items.length>200,
+      stageCounts,eligibleStudents,registeredStudentsWithDevices,registeredDeviceMatches,registrationCoveragePercent,
+      studentsWithoutRegisteredDevices:Math.max(0,eligibleStudents-registeredStudentsWithDevices),
+      items:items.slice(0,200),itemsTruncated:items.length>200,
       writesPerformed:0,pushNotificationsSent:0});
   }
   const stats={date:today,candidates:rows.length,inAppCreated:0,pushSent:0,pushFailed:0,pushSuppressed:0,duplicates:0};
