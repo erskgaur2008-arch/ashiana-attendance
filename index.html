@@ -1861,6 +1861,50 @@
  #parent-school-messages-modal .staff-comm-compose textarea{min-height:42px!important}
 }
 </style>
+<style id="parent-message-mobile-send-actions">
+/* Keep the parent-message modal above the fixed portal navigation on phones/PWA. */
+@media (max-width: 700px) {
+  #parent-school-messages-modal {
+    z-index: 10060 !important;
+    position: fixed !important;
+    inset: 0 !important;
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+  }
+  #parent-school-messages-modal .staff-comm-card {
+    width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    min-height: 0 !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+  }
+  #parent-school-messages-modal .staff-comm-conversation {
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  #parent-school-messages-modal #teacher-message-compose-panel {
+    box-sizing: border-box !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    flex: 1 1 auto !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding: 14px 14px calc(30px + env(safe-area-inset-bottom)) !important;
+  }
+  #parent-school-messages-modal #teacher-message-compose-form {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+  }
+  #parent-school-messages-modal #teacher-message-send-button,
+  #parent-school-messages-modal #teacher-message-compose-form button[type="button"] {
+    min-height: 46px !important;
+  }
+}
+</style>
 <style id="admin-side-menu-styles">
 .admin-side-menu{position:fixed;inset:0 auto 0 0;width:min(80vw,550px);height:100dvh;max-height:100dvh;background:#fff;z-index:10020;transform:translateX(-105%);transition:transform .26s ease;display:flex;flex-direction:column;box-shadow:14px 0 40px rgba(2,44,34,.22);border-radius:0;overflow:hidden;visibility:hidden;pointer-events:none}
 .admin-side-menu.is-open{transform:translateX(0);visibility:visible;pointer-events:auto}
