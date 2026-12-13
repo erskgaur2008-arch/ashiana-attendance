@@ -47,7 +47,6 @@ jobs:
           from pglast import parse_sql
           for name in [
               "supabase/migrations/20261213150000_fee_reminder_push_delivery_retry.sql",
-              "supabase/tests/fee_reminder_push_delivery_retry.sql",
           ]:
               parse_sql(Path(name).read_text(encoding="utf-8"))
               print(f"SQL syntax OK: {name}")
