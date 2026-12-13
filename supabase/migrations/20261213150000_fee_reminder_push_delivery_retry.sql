@@ -63,7 +63,8 @@ begin
     locked_until = now() + interval '15 minutes',
     last_error = null,
     updated_at = now()
-  where public.fee_reminder_push_deliveries.outcome = 'FAILED'
+  where (public.fee_reminder_push_deliveries.outcome = 'FAILED'
+       and public.fee_reminder_push_deliveries.attempts < 5)
      or (
        public.fee_reminder_push_deliveries.outcome = 'QUEUED'
        and public.fee_reminder_push_deliveries.locked_until < now()
