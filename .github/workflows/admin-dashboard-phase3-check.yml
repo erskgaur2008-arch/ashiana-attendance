@@ -47,6 +47,7 @@ jobs:
           checks = {
               "dashboard verifies an authenticated user": "supa.auth.getUser()" in phase3,
               "dashboard invokes the protected fee-management action": 'functions.invoke("fee-management"' in phase3 and 'admin-dashboard-summary' in phase3,
+              "dashboard summary has a bounded timeout": "AbortController" in phase3 and "15000" in phase3 and "Dashboard summary request timed out" in phase3,
               "Edge Function checks admin permission before service-role reads": "userClient.rpc(\"fee_admin_list_academic_years\")" in action and action.index("permissionError") < action.index("adminClient.from"),
               "student summary is limited to Ashiana active students": 'eq("school_code", "ashiana")' in action and 'eq("status", "ACTIVE")' in action,
               "fee summary is scoped to the active academic year": 'eq("academic_year_id", activeYear.academic_year_id)' in action,

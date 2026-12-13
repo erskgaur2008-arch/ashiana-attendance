@@ -335,7 +335,7 @@
   const ROOT_ID = "admin-portal-view";
   const STYLE_ID = "ashiana-phase2-dashboard-styles";
   let rangeDays = 7;
-  let cached = { staff: [], punches: [], leaves: [], audits: [] };
+  let cached = { staff: [], punches: [], leaves: [], audits: [], errors: [] };
   let loading = false;
   let lastLoadedAt = 0;
   let observerQueued = false;
@@ -379,6 +379,28 @@
     const hours = Math.floor(minutes / 60);
     if (hours < 24) return hours + " hr ago";
     return Math.floor(hours / 24) + " day ago";
+  };
+  const runDashboardQuery = async (query, source) => {
+    const controller = new AbortController();
+    let timeoutId;
+    try {
+      const result = await Promise.race([
+        query.abortSignal(controller.signal),
+        new Promise((_, reject) => {
+          timeoutId = window.setTimeout(() => {
+            controller.abort();
+            reject(new Error(source + " query timed out"));
+          }, 12000);
+        })
+      ]);
+      return result.error
+        ? { data: [], error: source }
+        : { data: result.data || [], error: null };
+    } catch (_) {
+      return { data: [], error: source };
+    } finally {
+      if (timeoutId) window.clearTimeout(timeoutId);
+    }
   };
   const latestByStaff = (punches) => {
     const map = new Map();
@@ -495,6 +517,9 @@
     const punches = cached.punches.filter((row) => row.attendance_date >= from && row.attendance_date <= today);
     const todayPunches = punches.filter((row) => row.attendance_date === today);
     const activeStaff = cached.staff.length;
+    const staffAvailable = !cached.errors.includes("staff");
+    const attendanceAvailable = !cached.errors.includes("attendance");
+    const leaveAvailable = !cached.errors.includes("leave requests");
     const todayIn = new Set(todayPunches.filter((row) => row.type === "IN").map((row) => row.staff_id || row.emp_id));
     const latest = latestByStaff(todayPunches);
     const working = [...latest.values()].filter((row) => row.type === "IN").length;
@@ -502,11 +527,11 @@
     const pending = cached.leaves.filter((row) => row.status === "PENDING").length;
     const kpis = panel.querySelector(".ashiana-phase2-kpis");
     kpis.replaceChildren(
-      makeKpi("Active faculty", activeStaff, ""),
-      makeKpi("Recorded IN today", todayIn.size, "green"),
-      makeKpi("Working now", working, "blue"),
-      makeKpi("On approved leave", approved, "purple"),
-      makeKpi("Pending leave requests", pending, "amber")
+      makeKpi("Active faculty", staffAvailable ? activeStaff : "—", ""),
+      makeKpi("Recorded IN today", attendanceAvailable ? todayIn.size : "—", "green"),
+      makeKpi("Working now", attendanceAvailable ? working : "—", "blue"),
+      makeKpi("On approved leave", leaveAvailable ? approved : "—", "purple"),
+      makeKpi("Pending leave requests", leaveAvailable ? pending : "—", "amber")
     );
     const days = [];
     for (let offset = rangeDays - 1; offset >= 0; offset--) {
@@ -517,6 +542,12 @@
     }
     const chart = panel.querySelector(".ashiana-phase2-chart");
     chart.replaceChildren();
+    if (!staffAvailable || !attendanceAvailable) {
+      chart.append(el("p", "ashiana-phase2-empty", "Attendance trend unavailable: " +
+        [!staffAvailable ? "staff directory" : "", !attendanceAvailable ? "attendance records" : ""].filter(Boolean).join(" and ") +
+        ". Other dashboard sections can still load."));
+      return;
+    }
     if (!days.some((day) => day.present > 0)) {
       chart.append(el("p", "ashiana-phase2-empty", "No faculty IN punches recorded in this period yet."));
       return;
@@ -559,6 +590,15 @@
     });
     const latest = latestByStaff(todays);
     const search = (panel.querySelector(".ashiana-phase2-search")?.value || "").trim().toLowerCase();
+    const tbody = panel.querySelector(".ashiana-phase2-table tbody");
+    tbody.replaceChildren();
+    if (cached.errors.includes("staff")) {
+      panel.querySelector(".ashiana-phase2-roster-summary").replaceChildren(el("span", "", "Faculty roster unavailable"));
+      const tr = el("tr");
+      tr.append(el("td", "ashiana-phase2-empty", "Staff directory could not be loaded. Other dashboard sections remain available."));
+      tbody.append(tr);
+      return;
+    }
     const rows = cached.staff.map((staff) => {
       const key = String(staff.id || "");
       const last = latest.get(key);
@@ -578,8 +618,6 @@
       el("span", "", marked + " with IN today"),
       el("span", "", working + " currently working")
     );
-    const tbody = panel.querySelector(".ashiana-phase2-table tbody");
-    tbody.replaceChildren();
     if (!rows.length) {
       const tr = el("tr");
       const td = el("td", "ashiana-phase2-empty", search ? "No faculty match this search." : "No active faculty records found.");
@@ -615,9 +653,13 @@
     const list = panel.querySelector(".ashiana-phase2-activity-list");
     list.replaceChildren();
     if (!items.length) {
-      list.append(el("p", "ashiana-phase2-empty", "No recent attendance, leave or audit activity is available."));
+      list.append(el("p", "ashiana-phase2-empty", cached.errors.length
+        ? "Recent activity unavailable: " + cached.errors.join(", ") + "."
+        : "No recent attendance, leave or audit activity is available."));
       return;
     }
+    if (cached.errors.length) list.append(el("p", "ashiana-phase2-note",
+      "Partial activity feed · unavailable: " + cached.errors.join(", ") + "."));
     items.slice(0, 8).forEach((item) => {
       const row = el("div", "ashiana-phase2-activity-item");
       row.append(el("span", "ashiana-phase2-activity-dot " + item.kind));
@@ -646,30 +688,34 @@
       const today = indiaDate();
       const from = shiftDate(today, -29);
       const results = await Promise.all([
-        supa.from("staff").select("id,emp_id,name,department,status").eq("status", "ACTIVE").order("name").limit(250),
-        supa.from("attendance_punches").select("id,staff_id,staff_name,emp_id,attendance_date,type,timestamp,created_at").gte("attendance_date", from).lte("attendance_date", today).order("created_at", { ascending: false }).limit(3000),
-        supa.from("leave_requests").select("id,staff_id,staff_name,type,from_date,to_date,status,created_at").order("created_at", { ascending: false }).limit(50),
-        supa.from("audit_logs").select("id,timestamp,actor,action,entity").order("timestamp", { ascending: false }).limit(30)
+        runDashboardQuery(supa.from("staff").select("id,emp_id,name,department,status").eq("status", "ACTIVE").order("name").limit(250), "staff"),
+        runDashboardQuery(supa.from("attendance_punches").select("id,staff_id,staff_name,emp_id,attendance_date,type,timestamp,created_at").gte("attendance_date", from).lte("attendance_date", today).order("created_at", { ascending: false }).limit(3000), "attendance"),
+        runDashboardQuery(supa.from("leave_requests").select("id,staff_id,staff_name,type,from_date,to_date,status,created_at").order("created_at", { ascending: false }).limit(50), "leave requests"),
+        runDashboardQuery(supa.from("audit_logs").select("id,timestamp,actor,action,entity").order("timestamp", { ascending: false }).limit(30), "audit logs")
       ]);
-      const failed = results.find((result) => result.error);
-      if (failed) throw failed.error;
       cached = {
-        staff: results[0].data || [],
-        punches: results[1].data || [],
-        leaves: results[2].data || [],
-        audits: results[3].data || []
+        staff: results[0].data,
+        punches: results[1].data,
+        leaves: results[2].data,
+        audits: results[3].data,
+        errors: results.filter((result) => result.error).map((result) => result.error)
       };
       lastLoadedAt = Date.now();
       renderAnalytics(panel);
       renderRoster(panel);
       renderActivity(panel);
       const heading = panel.querySelector(".ashiana-phase2-heading p");
-      if (heading) heading.textContent = "Live school records · Updated " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      if (heading) {
+        const status = cached.errors.length ? "Partial update · unavailable: " + cached.errors.join(", ") : "Live school records";
+        heading.textContent = status + " · Updated " + new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      }
     } catch (error) {
       const chart = panel.querySelector(".ashiana-phase2-chart");
-      if (chart) chart.textContent = "Attendance analytics could not be loaded. Check the administrator connection and try Refresh.";
+      if (chart) chart.textContent = "Dashboard data could not be loaded. Check the administrator connection and try Refresh.";
       const activity = panel.querySelector(".ashiana-phase2-activity-list");
       if (activity) activity.textContent = "Recent activity is temporarily unavailable.";
+      const heading = panel.querySelector(".ashiana-phase2-heading p");
+      if (heading) heading.textContent = "Dashboard connection unavailable · please refresh.";
       console.warn("[Ashiana Phase 2 dashboard]", error?.message || error);
     } finally {
       loading = false;
@@ -812,14 +858,34 @@
       if (!supa) throw new Error("Authenticated school connection is not available.");
       const user = await supa.auth.getUser();
       if (user.error || !user.data?.user) throw new Error("Administrator session is not available.");
-      const { data, error } = await supa.functions.invoke("fee-management", {
-        body: { action: "admin-dashboard-summary" }
-      });
+      const controller = new AbortController();
+      let timeoutId;
+      let response;
+      try {
+        response = await Promise.race([
+          supa.functions.invoke("fee-management", {
+            body: { action: "admin-dashboard-summary" },
+            signal: controller.signal
+          }),
+          new Promise((_, reject) => {
+            timeoutId = window.setTimeout(() => {
+              controller.abort();
+              reject(new Error("Dashboard summary request timed out after 15 seconds."));
+            }, 15000);
+          })
+        ]);
+      } finally {
+        if (timeoutId) window.clearTimeout(timeoutId);
+      }
+      const { data, error } = response;
       if (error || data?.error) throw error || new Error(data.error);
       render(panel, data);
       lastLoadedAt = Date.now();
     } catch (error) {
-      panel.querySelector(".ashiana-phase3-class-list").textContent = "Student overview is temporarily unavailable.";
+      panel.querySelector(".ashiana-phase3-class-list").textContent =
+        error?.message?.includes("timed out")
+          ? "Student overview timed out. Tap Refresh to try again."
+          : "Student overview is temporarily unavailable.";
       panel.querySelector(".ashiana-phase3-fee-kpis").replaceChildren(
         metric("Fee summary", "Unavailable", "amber")
       );
