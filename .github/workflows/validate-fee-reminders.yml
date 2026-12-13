@@ -38,7 +38,7 @@ jobs:
               "only active Admin users can run manual sends": '.from("admin_users")' in edge and '.eq("active",true)' in edge and "ADMIN_PERMISSION_REQUIRED" in edge,
               "Admin UI includes Send Fee Reminders button": 'id="admin-send-fee-reminders"' in page and "Send Fee Reminders" in page,
               "button invokes fee-reminders function": 'functions.invoke("fee-reminders"' in page,
-              "button requires explicit confirmation": "window.confirm(" in page and "Send fee reminders now?" in page,
+              "button requires explicit confirmation": 'role","alertdialog"' in page and 'heading.textContent="Attention"' in page and "Send fee reminders now?" in page,
               "UI displays delivery counters": "inAppCreated" in page and "pushSent" in page and "pushFailed" in page,
           }
           for label, passed in checks.items():
