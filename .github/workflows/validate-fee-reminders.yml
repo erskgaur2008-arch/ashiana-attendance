@@ -46,6 +46,8 @@ jobs:
               "Admin UI exposes separate Preview action": 'id="admin-preview-fee-reminders"' in page and "sendAdminFeeReminders('preview')" in page,
               "preview requires Admin session and rejects cron": 'requestBody.mode==="preview"' in edge and "PREVIEW_REQUIRES_ADMIN_SESSION" in edge and "service.auth.getUser(token)" in edge,
               "preview guarantees zero writes and notifications": "writesPerformed:0" in edge and "pushNotificationsSent:0" in edge,
+              "preview counts unique students rather than repeating per installment": "eligibleEnrollments=new Set(rows.map" in edge and "registeredStudentsWithDevices=devicesByStudent.size" in edge,
+              "preview reports registration coverage separately from device count": "registrationCoveragePercent" in edge and "registeredStudentsWithDevices" in edge and "Registered devices" in page and "Eligible students with app registered" in page,
               "preview excludes device tokens": "registeredDevices:matching.length" in edge and "device_token" not in edge[edge.index("if(previewMode) {"):edge.index("const stats=")],
               "UI clearly identifies read-only preview": "Read-only preview" in page and "No notifications sent" in page,
               "UI displays delivery counters": "inAppCreated" in page and "pushSent" in page and "pushFailed" in page,
