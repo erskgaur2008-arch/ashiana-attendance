@@ -149,7 +149,7 @@ Deno.serve(async(req:Request)=>{
     const jobs:Promise<void>[]=[];
     const finishDelivery=async(deliveryId:string,outcome:"SENT"|"FAILED",reason:string|null)=>{
       const {error}=await service.from("fee_reminder_push_deliveries").update({
-        outcome,reason:undefined,last_error:reason,locked_until:null,
+        outcome,last_error:reason,locked_until:null,
         sent_at:outcome==="SENT"?new Date().toISOString():null,updated_at:new Date().toISOString(),
       }).eq("id",deliveryId);
       if(error) console.error("Fee reminder delivery status update failed",error.message);
