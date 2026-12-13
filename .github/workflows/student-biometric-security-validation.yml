@@ -7,7 +7,11 @@ on:
       - 'supabase/migrations/20261121182811_student_biometric_device_credentials.sql'
       - 'supabase/migrations/20261213120000_student_biometric_login_ip_rate_limit.sql'
       - 'supabase/tests/student_biometric_login_rate_limit.sql'
+      - 'supabase/migrations/20261213170000_parent_message_rate_limits.sql'
+      - 'supabase/tests/parent_message_rate_limit.sql'
+      - 'supabase/tests/parent_message_rate_limit_source_test.py'
       - '.github/workflows/student-biometric-security-validation.yml'
+      - '.github/workflows/parent-message-rate-limit-validation.yml'
   push:
     branches: [main]
     paths:
@@ -58,9 +62,14 @@ jobs:
           from pglast import parse_sql
           for name in [
               "supabase/migrations/20261213120000_student_biometric_login_ip_rate_limit.sql",
+              "supabase/migrations/20261213170000_parent_message_rate_limits.sql",
           ]:
               parse_sql(Path(name).read_text(encoding="utf-8"))
               print(f"SQL syntax OK: {name}")
           PY
+      - name: Verify parent messaging write RPCs enforce throttling
+        run: python supabase/tests/parent_message_rate_limit_source_test.py
       - name: Apply migration and run isolated biometric regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/student_biometric_login_rate_limit.sql
+      - name: Run isolated parent messaging rate-limit regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/parent_message_rate_limit.sql
