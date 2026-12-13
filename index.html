@@ -4910,6 +4910,16 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <div id="admin-report-card-language-feedback" class="hidden mt-3 rounded-xl p-3 text-xs" role="status" aria-live="polite"></div>
           <div id="admin-report-card-language-assignments" class="mt-4 text-xs text-slate-500">Load the active academic session's language settings.</div>
         </section>
+        <section class="bg-white rounded-2xl border border-indigo-100 shadow-sm p-4 sm:p-5">
+          <h3 class="text-base font-extrabold text-slate-900">Admin Marks Entry</h3>
+          <p class="mt-1 text-xs text-slate-500">Select class / section, exam and subject. Enter marks in the student list or download and import a subject-wise CSV.</p>
+          <div class="mt-4 grid gap-3 sm:grid-cols-3">
+            <label class="text-[11px] font-bold text-slate-600">Class / Section<select id="admin-report-entry-class-section" onchange="adminReportEntryClassChanged()" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">Loading...</option></select></label>
+            <label class="text-[11px] font-bold text-slate-600">Exam<select id="admin-report-entry-exam" onchange="loadAdminReportEntrySheet()" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs" disabled><option value="">Select class first</option></select></label>
+            <label class="text-[11px] font-bold text-slate-600">Subject<select id="admin-report-entry-subject" onchange="renderAdminReportEntrySheet()" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs" disabled><option value="">Select exam first</option></select></label>
+          </div>
+          <div id="admin-report-entry-sheet" class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Choose a class / section, exam and subject.</div>
+        </section>
         <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -10726,7 +10736,8 @@ async function loadAdminStudents(){
       if(!printWin){showToast('Please allow pop-ups to print student ID cards.','error');return;}
       setupPrintWindowBackHandling(printWin);
       printWin.document.open();
-      printWin.document.write('<!doctype html><title>Preparing student ID cards…</title><body style="font:16px Arial;padding:24px">Preparing student ID cards… \n</body>');
+      printWin.document.write('<!doctype html><title>Preparing student ID cards…</title><body style="font:16px Arial;padding:24px">Preparing student ID cards… \n<script src="admin-report-card-entry.js"></script>
+</body>');
 
       printWin.document.close();
       const schoolIdentity=await getCurrentSchoolIdentity();
