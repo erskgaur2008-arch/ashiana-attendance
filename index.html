@@ -17435,6 +17435,10 @@ function addMessage(text,type){
     document.getElementById("parent-school-message-thread-head")?.classList.add("hidden");
     document.getElementById("parent-school-message-thread-body")?.classList.add("hidden");
     document.getElementById("parent-school-message-reply-form")?.classList.add("hidden");
+    const heading=panel.querySelector("h3");
+    const description=panel.querySelector("p");
+    if(heading)heading.textContent="New message to students";
+    if(description)description.textContent="Only students assigned to your classes or subjects are available.";
     const status=document.getElementById("teacher-message-compose-status");
     if(status)status.textContent="Loading your assigned students…";
     try{
@@ -17524,8 +17528,8 @@ function addMessage(text,type){
     if(!ids.length){if(status)status.textContent=isAdmin?"Select at least one active student.":"Select at least one assigned student.";return;}
     if(!subject||!body){if(status)status.textContent="Enter both a subject and a message.";return;}
 
-    // Five concurrent workers; each RPC handles 100 recipients. The database
-    // still enforces the teacher's 500-recipient / 10-minute quota.
+    // Five concurrent workers; each RPC handles 100 recipients. Database-side
+    // role checks and weighted rate limits remain authoritative.
     const batchSize=100;
     const workerLimit=5;
     const batches=[];
