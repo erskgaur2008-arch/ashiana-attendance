@@ -7543,10 +7543,23 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
       if(!s)return;
       const confirmed=window.confirm('Delete '+(s.student_name||'this student')+' permanently? This deletes the complete student record and may also delete related records linked by cascade. This action cannot be undone.');
       if(!confirmed)return;
+      const linkedRecordMessage='This student has linked academic, fee, transport, or other records and cannot be deleted. Ask the Admin to mark the student inactive instead. Existing records have been preserved.';
       try{
         const {data,error}=await supabaseClient.rpc('teacher_delete_student',{p_student_id:studentId});
-        if(error)throw error;
-        if(!data?.success)throw Error(data?.message||'Delete was not authorized.');
+        if(error){
+          if(error.code==='23503'||/foreign key constraint/i.test(String(error.message||''))){
+            showToast(linkedRecordMessage,'error');
+            return;
+          }
+          throw error;
+        }
+        if(!data?.success){
+          if(['HAS_FEE_RECORDS','HAS_LINKED_RECORDS'].includes(String(data?.code||''))){
+            showToast(linkedRecordMessage,'error');
+            return;
+          }
+          throw Error(data?.message||'Delete was not authorized.');
+        }
         showToast('Student record deleted successfully.','success');
         await loadTeacherManagedStudents();
       }catch(e){showToast('Delete failed: '+(e.message||e),'error');}

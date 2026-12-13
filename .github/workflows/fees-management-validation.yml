@@ -109,6 +109,8 @@ jobs:
           test -s supabase/tests/teacher_student_mutation_security.sql
           grep -q "studentDashboardSection('fees')" index.html
           grep -q "submitStudentFeePayment" index.html
+          grep -q "foreign key constraint" index.html
+          grep -q "HAS_FEE_RECORDS','HAS_LINKED_RECORDS" index.html
           grep -q "data-installment-id" index.html
           grep -q "installment_id:installmentId" index.html
           grep -q "p_installment_id: installmentId" supabase/functions/fee-management/index.ts
