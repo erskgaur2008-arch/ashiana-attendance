@@ -87,4 +87,19 @@ assert.ok(adminEntry.includes("parseTeacherReportCardCsv"), 'Admin CSV import mu
 assert.ok(adminEntry.includes('CSV must include every active student exactly once'), 'Admin CSV import must require each active student exactly once');
 assert.ok(adminEntry.includes("SUBMITTED','APPROVED"), 'Admin entry must lock submitted and approved sheets');
 
+
+const assignmentUi = fs.readFileSync(path.join(root, 'admin-report-card-assignment.js'), 'utf8');
+const assignmentSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261213100000_admin_report_card_exam_assignments.sql'), 'utf8');
+assert.doesNotThrow(() => new vm.Script(assignmentUi), 'Admin report-card assignment script must parse as JavaScript');
+for (const id of ['admin-report-assign-term','admin-report-assign-exam','admin-report-assign-max','admin-report-assign-mode','admin-report-assign-classes','admin-report-assign-subjects']) {
+  assert.ok(html.includes('id="'+id+'"'), 'Exam assignment workflow must include '+id);
+}
+assert.ok(html.includes('admin-report-card-assignment.js'), 'Exam assignment script must be loaded');
+assert.ok(assignmentUi.includes('report_card_assignment_options'), 'Assignment UI must load server-authorized options');
+assert.ok(assignmentUi.includes('report_card_assign_exam_subjects'), 'Assignment UI must save through the protected assignment RPC');
+assert.match(assignmentSql, /auth\.uid\(\) is null or not coalesce\(private\.is_admin\(\), false\)/, 'Assignment RPC must require an authenticated admin');
+assert.ok(assignmentSql.includes("v_exam.exam_header is distinct from p_term"), 'Assignment RPC must validate the selected term');
+assert.ok(assignmentSql.includes("v_status in ('SUBMITTED', 'APPROVED')"), 'Assignment RPC must protect submitted and approved report cards');
+assert.ok(assignmentSql.includes('grant execute on function public.report_card_assign_exam_subjects'), 'Assignment RPC must be executable by authenticated users only');
+
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');

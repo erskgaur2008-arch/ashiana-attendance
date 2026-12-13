@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'admin-report-card-*.js'
       - 'supabase/migrations/*report*'
       - 'tests/report-card-regression.cjs'
       - '.github/workflows/report-card-regression.yml'
