@@ -104,15 +104,18 @@ Deno.serve(async(req:Request)=>{
 
     // Inbox reminders are idempotent on their student/installment/stage key.
     // A previous inbox write must not prevent independent push delivery.
-    const {error:inAppError}=await service.from("fee_student_reminders").upsert({
+    const {data:inAppReminder,error:inAppError}=await service.from("fee_student_reminders").upsert({
       school_code:"ashiana",student_id:row.student_id,fee_account_id:row.fee_account_id,
       installment_id:row.installment_id,reminder_stage:row.reminder_stage,title,message,
       amount_due_paise:row.amount_due_paise,due_date:row.due_date,
-    },{onConflict:"student_id,installment_id,reminder_stage",ignoreDuplicates:true});
+    },{onConflict:"student_id,installment_id,reminder_stage",ignoreDuplicates:true})
+      .select("id").maybeSingle();
     if(inAppError) {
       console.error("In-app reminder save failed",inAppError.message);
-    } else {
+    } else if(inAppReminder) {
       stats.inAppCreated++;
+    } else {
+      stats.duplicates++;
     }
     const {error:inAppAttemptError}=await service.from("fee_reminder_attempts").upsert({
       fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"IN_APP",
