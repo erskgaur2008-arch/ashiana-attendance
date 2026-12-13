@@ -102,4 +102,23 @@ assert.ok(assignmentSql.includes("v_exam.exam_header is distinct from p_term"), 
 assert.ok(assignmentSql.includes("v_status in ('SUBMITTED', 'APPROVED')"), 'Assignment RPC must protect submitted and approved report cards');
 assert.ok(assignmentSql.includes('grant execute on function public.report_card_assign_exam_subjects'), 'Assignment RPC must be executable by authenticated users only');
 
+
+const assignmentManagement = fs.readFileSync(path.join(root, 'supabase/migrations/20261213153100_report_card_assignment_management.sql'), 'utf8');
+assert.doesNotThrow(() => new vm.Script(fs.readFileSync(path.join(root, 'admin-report-card-assignment.js'), 'utf8')), 'Assignment management UI must parse');
+assert.ok(html.includes('id="admin-report-assign-list"'), 'Admin must see the created assignment list');
+assert.ok(html.includes('admin-report-assign-cancel'), 'Assignment edit must provide a cancel control');
+assert.ok(assignmentUi.includes('report_card_admin_update_assignment'), 'Assignment edit must use the protected update RPC');
+assert.ok(assignmentUi.includes('report_card_admin_delete_assignment'), 'Assignment delete must use the protected soft-delete RPC');
+assert.ok(assignmentUi.includes('Created Exam & Subject Assignments'), 'Assignment UI must render the saved assignments list');
+assert.ok(assignmentUi.includes('marks_preserved'), 'Assignment removal must preserve saved marks');
+assert.ok(adminEntry.includes('report_card_admin_delete_marks'), 'Admin marks entry must expose the protected marks deletion action');
+assert.ok(adminEntry.includes('Delete Marks Entry'), 'Admin marks entry must show a delete action for saved or submitted marks');
+assert.ok(assignmentManagement.includes("set active = false"), 'Deleting an assignment must deactivate it instead of destroying the assignment row');
+assert.ok(assignmentManagement.includes("v_status = 'APPROVED'"), 'Approved report-card marks must be protected from deletion');
+assert.ok(assignmentManagement.includes("set status = 'DRAFT'"), 'Deleting submitted marks must withdraw the publication back to draft');
+for (const fn of ['report_card_admin_update_assignment','report_card_admin_delete_assignment','report_card_admin_delete_marks']) {
+  assert.match(assignmentManagement, new RegExp('create or replace function public\\\\.'+fn), fn+' RPC must be defined');
+  assert.match(assignmentManagement, new RegExp('grant execute on function public\\\\.'+fn), fn+' RPC must be granted to authenticated users');
+}
+
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
