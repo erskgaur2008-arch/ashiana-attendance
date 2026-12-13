@@ -114,7 +114,7 @@ begin
     return jsonb_build_object('success', false, 'code', 'ADMINISTRATION_NOT_AVAILABLE');
   end if;
 
-  -- A student may create/reply to at most 10 messages in a rolling 10-minute bucket.
+  -- A student may create/reply to at most 10 messages in a 10-minute bucket.
   v_rate_limit := private.parent_message_rate_limit(
     'parent-message:student:' || v_student_id::text, 10, 600, 1
   );
