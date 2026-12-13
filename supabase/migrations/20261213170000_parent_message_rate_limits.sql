@@ -219,7 +219,7 @@ begin
 
   -- Staff and Admin share a per-authenticated-user bucket.
   v_rate_limit := private.parent_message_rate_limit(
-    'parent-message:staff:' || auth.uid()::text, 30, 600, 1
+    'parent-message:staff-reply:' || auth.uid()::text, 30, 600, 1
   );
   if not coalesce((v_rate_limit ->> 'allowed')::boolean, false) then
     return jsonb_build_object(
@@ -302,7 +302,7 @@ begin
   -- A 200-recipient send costs 20 units and cannot be repeated continuously.
   v_cost := greatest(1, ceil(cardinality(p_student_ids)::numeric / 10)::integer);
   v_rate_limit := private.parent_message_rate_limit(
-    'parent-message:staff:' || auth.uid()::text, 50, 600, v_cost
+    'parent-message:teacher-bulk:' || auth.uid()::text, 50, 600, v_cost
   );
   if not coalesce((v_rate_limit ->> 'allowed')::boolean, false) then
     return jsonb_build_object(
