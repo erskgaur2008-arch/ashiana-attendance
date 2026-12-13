@@ -17478,29 +17478,102 @@ function addMessage(text,type){
     const mode=document.getElementById("teacher-message-mode")?.value||"individual";
     const classKey=document.getElementById("teacher-message-class")?.value||"";
     const selected=[...(document.getElementById("teacher-message-students")?.selectedOptions||[])].map(o=>o.value);
-    const ids=mode==="class"?teacherMessageTargets.filter(s=>(String(s.class_name)+"||"+String(s.section))===classKey).map(s=>s.student_id):selected;
+    const ids=[...new Set(mode==="class"?teacherMessageTargets.filter(s=>(String(s.class_name)+"||"+String(s.section))===classKey).map(s=>s.student_id):selected)];
     const subject=document.getElementById("teacher-message-subject")?.value.trim()||"";
     const body=document.getElementById("teacher-message-body")?.value.trim()||"";
     const status=document.getElementById("teacher-message-compose-status");
     const button=document.getElementById("teacher-message-send-button");
     if(!ids.length){if(status)status.textContent="Select at least one assigned student.";return;}
     if(!subject||!body){if(status)status.textContent="Enter both a subject and a message.";return;}
-    if(ids.length>200){if(status)status.textContent="Please send to no more than 200 students at a time.";return;}
-    if(button){button.disabled=true;button.textContent="Sending…";}
+
+    // Five concurrent workers; each RPC handles 100 recipients. The database
+    // still enforces the teacher's 500-recipient / 10-minute quota.
+    const batchSize=100;
+    const workerLimit=5;
+    const batches=[];
+    for(let offset=0;offset<ids.length;offset+=batchSize){
+      batches.push({index:batches.length+1,ids:ids.slice(offset,offset+batchSize)});
+    }
+    let nextBatch=0;
+    let completed=0;
+    let activeWorkers=0;
+    let cooldownUntil=0;
+    const failed=[];
+    const updateStatus=(extra="")=>{
+      if(!status)return;
+      const base="Sending to "+completed+"/"+ids.length+" students · "+activeWorkers+" workers active";
+      status.textContent=extra?base+" · "+extra:base;
+    };
+    const waitForQuota=async()=>{
+      while(Date.now()<cooldownUntil){
+        const seconds=Math.max(1,Math.ceil((cooldownUntil-Date.now())/1000));
+        updateStatus("rate limit pause · resuming in "+seconds+"s");
+        await new Promise(resolve=>setTimeout(resolve,Math.min(1000,seconds*1000)));
+      }
+    };
+    const sendBatch=async batch=>{
+      while(true){
+        await waitForQuota();
+        const {data,error}=await supabaseClient.rpc("parent_messages_teacher_send",{
+          p_student_ids:batch.ids,p_subject:subject,p_body:body
+        });
+        if(error)throw error;
+        if(data?.success){
+          completed+=Number(data.created_count||batch.ids.length);
+          updateStatus();
+          return;
+        }
+        if(data?.code==="RATE_LIMITED"){
+          const retrySeconds=Math.max(1,Number(data.retry_after_seconds)||600);
+          cooldownUntil=Math.max(cooldownUntil,Date.now()+retrySeconds*1000);
+          updateStatus("quota reached · waiting "+retrySeconds+"s");
+          continue;
+        }
+        throw new Error(data?.code||"MESSAGE_SEND_FAILED");
+      }
+    };
+    if(button){button.disabled=true;button.textContent="Sending with 5 workers…";}
+    updateStatus("starting");
+    const worker=async()=>{
+      activeWorkers++;
+      updateStatus();
+      try{
+        while(nextBatch<batches.length){
+          const batch=batches[nextBatch++];
+          try{await sendBatch(batch);}
+          catch(error){
+            failed.push({batch:batch.index,count:batch.ids.length,error:String(error?.message||error)});
+            updateStatus("batch "+batch.index+" needs attention");
+          }
+        }
+      }finally{
+        activeWorkers--;
+        updateStatus();
+      }
+    };
     try{
-      const {data,error}=await supabaseClient.rpc("parent_messages_teacher_send",{p_student_ids:ids,p_subject:subject,p_body:body});
-      if(error)throw error;
-      if(!data?.success)throw new Error(data?.code||"MESSAGE_SEND_FAILED");
-      const count=Number(data.created_count||0);
+      await Promise.all(Array.from({length:Math.min(workerLimit,batches.length)},()=>worker()));
+      if(failed.length){
+        const failedCount=failed.reduce((sum,item)=>sum+item.count,0);
+        const summary="Sent "+completed+"/"+ids.length+" students. "+failedCount+" students in "+failed.length+" batch(es) were not confirmed. Do not resend the entire selection; check the inboxes before retrying.";
+        if(status)status.textContent=summary;
+        showToast("Bulk message partially completed. Check the send summary.","warning");
+        return;
+      }
       document.getElementById("teacher-message-compose-form")?.reset();
-      if(status)status.textContent="Message sent to "+count+" student(s).";
-      showToast("Message sent to "+count+" student(s).","success");
+      if(status)status.textContent="Message successfully sent to "+completed+" student(s) using "+Math.min(workerLimit,batches.length)+" workers.";
+      showToast("Message sent to "+completed+" student(s).","success");
       await window.refreshParentSchoolMessages();
       document.getElementById("teacher-message-compose-panel")?.classList.add("hidden");
       document.getElementById("parent-school-messages-modal")?.querySelector(".staff-comm-card")?.classList.remove("teacher-compose-open");
       document.getElementById("parent-school-message-thread-body")?.classList.remove("hidden");
-    }catch(error){if(status)status.textContent="Message could not be sent: "+String(error?.message||error);showToast("Message could not be sent: "+String(error?.message||error),"error");}
-    finally{if(button){button.disabled=false;button.textContent="Send message";}}
+    }catch(error){
+      const message=String(error?.message||error);
+      if(status)status.textContent="Bulk send stopped: "+message+". Check delivery status before retrying.";
+      showToast("Bulk message stopped. Check delivery status before retrying.","error");
+    }finally{
+      if(button){button.disabled=false;button.textContent="Send message";}
+    }
   };
   document.addEventListener("keydown",event=>{if(event.key==="Escape")window.closeParentSchoolMessages();});
 })();
