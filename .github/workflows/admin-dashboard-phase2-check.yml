@@ -40,6 +40,9 @@ jobs:
               "does not expose service-role credentials": "service_role" not in phase2 and "SUPABASE_SERVICE_ROLE" not in phase2,
               "includes 7-day and 30-day trend ranges": "[7, 30]" in phase2,
               "supports manual and periodic refresh": "loadData(true)" in phase2 and "setInterval(() => loadData(false), 60000)" in phase2,
+              "isolates dashboard data sources": "runDashboardQuery" in phase2 and "results.filter((result) => result.error)" in phase2,
+              "aborts slow dashboard queries": "query.abortSignal(controller.signal)" in phase2 and "12000" in phase2,
+              "does not fail all Phase 2 cards when one source fails": "Partial update · unavailable:" in phase2 and "Other dashboard sections can still load." in phase2,
               "includes responsive and dark-mode styling": ".ashiana-phase2-panel" in css and 'data-ashiana-theme="dark"' in css and "@media (max-width: 700px)" in css,
           }
           for name, ok in checks.items():
