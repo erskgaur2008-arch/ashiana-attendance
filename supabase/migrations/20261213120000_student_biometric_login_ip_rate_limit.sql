@@ -23,21 +23,20 @@ begin
     v_headers := null;
   end;
 
-  v_ip := nullif(trim(coalesce(
-    v_headers ->> 'cf-connecting-ip',
-    v_headers ->> 'x-real-ip',
-    ''
-  )), '');
+  v_ip := coalesce(
+    nullif(trim(v_headers ->> 'cf-connecting-ip'), ''),
+    nullif(trim(v_headers ->> 'x-real-ip'), '')
+  );
 
   if v_ip is null then
     return jsonb_build_object('success', false, 'code', 'RATE_LIMIT_UNAVAILABLE');
   end if;
 
-  -- 120 biometric exchanges per gateway IP per 10 minutes. This accommodates
+  -- 300 biometric exchanges per gateway IP per 10 minutes. This accommodates
   -- shared school/mobile carrier NAT while bounding automated public RPC abuse.
   v_rate_limit := private.bump_rate_limit(
     'ip:biometric:' || lower(v_ip),
-    120,
+    300,
     600
   );
 
