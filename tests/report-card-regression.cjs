@@ -72,4 +72,19 @@ assert.ok(html.includes('CSV must include every active student exactly once'),
 assert.ok(html.includes('CSV columns do not match the current class template'),
   'CSV upload must reject changed or unexpected subject columns');
 
+
+const adminEntry = fs.readFileSync(path.join(root, 'admin-report-card-entry.js'), 'utf8');
+const vm = require('node:vm');
+assert.doesNotThrow(() => new vm.Script(adminEntry), 'Admin report-card entry script must parse as JavaScript');
+assert.ok(html.includes('id="admin-report-entry-class-section"'), 'Admin report-card workflow must provide a class/section selector');
+assert.ok(html.includes('id="admin-report-entry-exam"'), 'Admin report-card workflow must provide an exam selector');
+assert.ok(html.includes('id="admin-report-entry-subject"'), 'Admin report-card workflow must provide a subject selector');
+assert.ok(html.includes('admin-report-card-entry.js'), 'Admin report-card entry script must be loaded');
+assert.ok(adminEntry.includes("report_card_exam_options"), 'Admin entry must load permitted class/exam options from the report-card RPC');
+assert.ok(adminEntry.includes("report_card_sheet"), 'Admin entry must load the student roster and configured subjects');
+assert.ok(adminEntry.includes("report_card_save_marks"), 'Admin entry must save marks through the validated report-card RPC');
+assert.ok(adminEntry.includes("parseTeacherReportCardCsv"), 'Admin CSV import must use the existing CSV parser');
+assert.ok(adminEntry.includes('CSV must include every active student exactly once'), 'Admin CSV import must require each active student exactly once');
+assert.ok(adminEntry.includes("SUBMITTED','APPROVED"), 'Admin entry must lock submitted and approved sheets');
+
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
