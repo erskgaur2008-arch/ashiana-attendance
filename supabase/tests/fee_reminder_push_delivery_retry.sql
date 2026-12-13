@@ -14,7 +14,7 @@ create table public.fee_installments(id uuid primary key);
 insert into public.student_fee_accounts values ('10000000-0000-4000-8000-000000000001');
 insert into public.fee_installments values ('20000000-0000-4000-8000-000000000001');
 
-\\i supabase/migrations/20261213150000_fee_reminder_push_delivery_retry.sql
+\i supabase/migrations/20261213150000_fee_reminder_push_delivery_retry.sql
 
 do $test$
 declare
@@ -58,6 +58,20 @@ begin
    where id=v_first and outcome='QUEUED';
   v_stale := public.claim_fee_reminder_push_delivery(v_account,v_installment,'DUE_DATE',date '2026-12-13',v_device);
   if v_stale is distinct from v_first then raise exception 'Expired QUEUED claim must be recoverable'; end if;
+
+
+  -- Retry budget is capped to avoid repeatedly hammering permanently invalid providers.
+  update public.fee_reminder_push_deliveries
+     set outcome='FAILED',locked_until=null,attempts=4
+   where id=v_first;
+  v_retry := public.claim_fee_reminder_push_delivery(v_account,v_installment,'DUE_DATE',date '2026-12-13',v_device);
+  if v_retry is distinct from v_first then raise exception 'Fifth total attempt should still be allowed'; end if;
+  update public.fee_reminder_push_deliveries
+     set outcome='FAILED',locked_until=null
+   where id=v_first;
+  if public.claim_fee_reminder_push_delivery(v_account,v_installment,'DUE_DATE',date '2026-12-13',v_device) is not null then
+    raise exception 'Automatic retries must stop after five total attempts';
+  end if;
 
   v_other_device := public.claim_fee_reminder_push_delivery(
     v_account,v_installment,'DUE_DATE',date '2026-12-13',
