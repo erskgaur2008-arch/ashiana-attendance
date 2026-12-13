@@ -74,6 +74,8 @@ assert.ok(html.includes('CSV columns do not match the current class template'),
 
 
 const adminEntry = fs.readFileSync(path.join(root, 'admin-report-card-entry.js'), 'utf8');
+const vm = require('node:vm');
+assert.doesNotThrow(() => new vm.Script(adminEntry), 'Admin report-card entry script must parse as JavaScript');
 assert.ok(html.includes('id="admin-report-entry-class-section"'), 'Admin report-card workflow must provide a class/section selector');
 assert.ok(html.includes('id="admin-report-entry-exam"'), 'Admin report-card workflow must provide an exam selector');
 assert.ok(html.includes('id="admin-report-entry-subject"'), 'Admin report-card workflow must provide a subject selector');
