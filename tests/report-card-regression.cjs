@@ -117,8 +117,8 @@ assert.ok(assignmentManagement.includes("set active = false"), 'Deleting an assi
 assert.ok(assignmentManagement.includes("v_status = 'APPROVED'"), 'Approved report-card marks must be protected from deletion');
 assert.ok(assignmentManagement.includes("set status = 'DRAFT'"), 'Deleting submitted marks must withdraw the publication back to draft');
 for (const fn of ['report_card_admin_update_assignment','report_card_admin_delete_assignment','report_card_admin_delete_marks']) {
-  assert.match(assignmentManagement, new RegExp('create or replace function public\\\\.'+fn), fn+' RPC must be defined');
-  assert.match(assignmentManagement, new RegExp('grant execute on function public\\\\.'+fn), fn+' RPC must be granted to authenticated users');
+  assert.match(assignmentManagement, new RegExp('create or replace function public\\.'+fn), fn+' RPC must be defined');
+  assert.match(assignmentManagement, new RegExp('grant execute on function public\\.'+fn), fn+' RPC must be granted to authenticated users');
 }
 
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
