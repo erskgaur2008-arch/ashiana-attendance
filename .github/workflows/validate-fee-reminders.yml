@@ -40,7 +40,7 @@ jobs:
               "Admin UI includes Send Fee Reminders button": 'id="admin-send-fee-reminders"' in page and "Send Fee Reminders" in page,
               "button invokes fee-reminders function": 'functions.invoke("fee-reminders"' in page,
               "button requires explicit confirmation": 'role","alertdialog"' in page and 'heading.textContent="Attention"' in page and "Send fee reminders now?" in page,
-              "confirmation only opens while Fees Management is active": 'document.body.dataset.adminUtilityPage==="fees-management"' in page and "if(!isFeesManagementActive())return;" in page,
+              "confirmation only opens while Fees Management is visible and active": 'if(!panel||panel.hidden||panel.classList.contains("hidden"))return false;' in page and 'panel.dataset.adminUtilityPage==="fees-management"' in page and 'history.state?.adminUtilityPage==="fees-management"' in page and 'location.hash==="#admin-fees-management"' in page and "if(!isFeesManagementActive())return;" in page,
               "confirmation closes when Fees Management closes": 'dialog?._cancelFeeReminder?.();dialog?.remove();' in page and "overlay._cancelFeeReminder=()=>finish(false);" in page,
               "UI displays delivery counters": "inAppCreated" in page and "pushSent" in page and "pushFailed" in page,
           }
