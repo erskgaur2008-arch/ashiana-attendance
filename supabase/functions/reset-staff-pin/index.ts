@@ -1,4 +1,3 @@
-import { hasRecoveryAmr } from "./recovery.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2/cors";
 
@@ -34,77 +33,6 @@ Deno.serve(async (req: Request) => {
   });
 
   try {
-    // -------------------------
-    // Self-service staff PIN reset
-    // The browser first verifies the staff's registered email with a
-    // Supabase Auth OTP. This branch then accepts only that authenticated
-    // staff user's own account and updates the PIN + derived Auth password.
-    // -------------------------
-    if (mode === "self_reset_pin") {
-      // A valid signed-in session is not sufficient for account recovery.
-      // Require the signed JWT to prove it was issued by the email-recovery flow.
-      const { data: claimsData, error: claimsError } = await adminClient.auth.getClaims(token);
-      if (claimsError || !hasRecoveryAmr(claimsData?.claims?.amr)) {
-        return json({ error: "RECOVERY_VERIFICATION_REQUIRED" }, 403);
-      }
-
-      const { data: userData, error: userError } = await adminClient.auth.getUser(token);
-      if (userError || !userData?.user?.email) {
-        return json({ error: "INVALID_OR_EXPIRED_OTP_SESSION" }, 401);
-      }
-
-      const email = userData.user.email.trim().toLowerCase();
-      const pin = String(body?.pin || "").trim();
-      if (!/^\d{4}$/.test(pin)) return json({ error: "PIN must be exactly 4 digits." }, 400);
-
-      const { data: staff, error: staffError } = await adminClient
-        .from("staff")
-        .select("id,emp_id,name,email,status")
-        .ilike("email", email)
-        .maybeSingle();
-      if (staffError) throw staffError;
-      if (!staff || staff.status !== "ACTIVE") return json({ error: "STAFF_NOT_FOUND" }, 404);
-
-      if (staff.email.trim().toLowerCase() !== email) {
-        return json({ error: "STAFF_EMAIL_MISMATCH" }, 403);
-      }
-
-      const { data: adminRow } = await adminClient
-        .from("admin_users")
-        .select("email")
-        .eq("email", email)
-        .eq("active", true)
-        .maybeSingle();
-      if (adminRow) return json({ error: "ADMIN_ACCOUNT_USE_ADMIN_LOGIN" }, 403);
-
-      const { data: pinSet, error: pinError } = await adminClient.rpc("set_staff_pin_service", {
-        p_staff_id: staff.id,
-        p_pin: pin,
-      });
-      if (pinError) throw pinError;
-      if (pinSet !== true) return json({ error: "PIN_UPDATE_FAILED" }, 500);
-
-      const { error: authUpdateError } = await adminClient.auth.admin.updateUserById(
-        userData.user.id,
-        {
-          password: authPassword(staff.id, pin),
-          user_metadata: {
-            staff_id: staff.id,
-            emp_id: staff.emp_id,
-            name: staff.name,
-            account_type: "staff",
-          },
-        }
-      );
-      if (authUpdateError) throw authUpdateError;
-
-      return json({
-        success: true,
-        staff: { id: staff.id, emp_id: staff.emp_id, name: staff.name, email: staff.email },
-        message: "Staff 4-digit PIN reset successfully.",
-      });
-    }
-
     // Existing create/reset operations require an authorized administrator.
     const { data: adminUserData, error: adminUserError } = await adminClient.auth.getUser(token);
     if (adminUserError || !adminUserData?.user?.email) {
