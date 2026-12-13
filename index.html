@@ -1848,9 +1848,9 @@
  #parent-school-messages-modal .staff-comm-card{height:100dvh!important;max-height:100dvh!important;border-radius:0!important}
  #parent-school-messages-modal .staff-comm-body{height:100%;min-height:0}
  #parent-school-messages-modal .staff-comm-list{height:100%;overflow-y:auto}
- #parent-school-messages-modal .staff-comm-card.thread-open .staff-comm-list{display:none!important}
- #parent-school-messages-modal .staff-comm-card:not(.thread-open) .staff-comm-conversation{display:none!important}
- #parent-school-messages-modal .staff-comm-card.thread-open .staff-comm-conversation{display:flex!important}
+ #parent-school-messages-modal .staff-comm-card:is(.thread-open,.teacher-compose-open) .staff-comm-list{display:none!important}
+ #parent-school-messages-modal .staff-comm-card:not(.thread-open):not(.teacher-compose-open) .staff-comm-conversation{display:none!important}
+ #parent-school-messages-modal .staff-comm-card:is(.thread-open,.teacher-compose-open) .staff-comm-conversation{display:flex!important}
  #parent-school-messages-modal .staff-comm-conversation{height:100%;min-height:0}
  #parent-school-messages-modal #parent-school-message-thread-head{min-height:58px;padding:10px 13px;background:#075e54!important;color:#fff!important;border:0!important}
  #parent-school-messages-modal #parent-school-message-thread-head>div{min-height:38px}
