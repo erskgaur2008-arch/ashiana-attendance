@@ -91,9 +91,9 @@ declare
 begin
   perform set_config('request.headers','{"cf-connecting-ip":"198.51.100.77"}',true);
 
-  -- The first 120 malformed attempts are rejected as invalid credentials;
-  -- attempt 121 must be blocked by the IP bucket.
-  for v_i in 1..120 loop
+  -- The first 300 malformed attempts are rejected as invalid credentials;
+  -- attempt 301 must be blocked by the IP bucket.
+  for v_i in 1..300 loop
     v_result := public.student_biometric_login('not-a-device-secret');
     if v_result->>'code' <> 'INVALID_DEVICE_CREDENTIAL' then
       raise exception 'Unexpected result before IP limit at attempt %: %',v_i,v_result;
@@ -102,7 +102,14 @@ begin
   v_result := public.student_biometric_login('not-a-device-secret');
   if v_result->>'code' <> 'RATE_LIMITED'
      or coalesce((v_result->>'retry_after_seconds')::integer,0) < 1 then
-    raise exception 'Expected biometric IP throttling on attempt 121, got %',v_result;
+    raise exception 'Expected biometric IP throttling on attempt 301, got %',v_result;
+  end if;
+
+  -- An empty Cloudflare header must fall back to the gateway's X-Real-IP value.
+  perform set_config('request.headers','{"cf-connecting-ip":" ","x-real-ip":"198.51.100.89"}',true);
+  v_result := public.student_biometric_login('not-a-device-secret');
+  if v_result->>'code' <> 'INVALID_DEVICE_CREDENTIAL' then
+    raise exception 'Empty Cloudflare IP must fall back to X-Real-IP, got %',v_result;
   end if;
 
   -- Missing gateway IP fails closed instead of silently skipping throttling.
