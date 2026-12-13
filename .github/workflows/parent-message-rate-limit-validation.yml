@@ -1,0 +1,69 @@
+name: Parent Messaging Rate Limit Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261213170000_parent_message_rate_limits.sql'
+      - 'supabase/tests/parent_message_rate_limit.sql'
+      - 'supabase/tests/parent_message_rate_limit_source_test.py'
+      - '.github/workflows/parent-message-rate-limit-validation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/20261213170000_parent_message_rate_limits.sql'
+      - 'supabase/tests/parent_message_rate_limit.sql'
+      - 'supabase/tests/parent_message_rate_limit_source_test.py'
+      - '.github/workflows/parent-message-rate-limit-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sql-validation:
+    name: Validate messaging migration and isolated throttling tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: parent_message_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d parent_message_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: parent_message_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client and SQL parser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          python -m pip install --disable-pip-version-check pglast
+      - name: Parse migration and regression SQL
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          for name in [
+              "supabase/migrations/20261213170000_parent_message_rate_limits.sql",
+              "supabase/tests/parent_message_rate_limit.sql",
+          ]:
+              parse_sql(Path(name).read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {name}")
+          PY
+      - name: Verify all messaging write RPCs enforce throttling
+        run: python supabase/tests/parent_message_rate_limit_source_test.py
+      - name: Run isolated rate-limit regression tests
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/parent_message_rate_limit.sql
