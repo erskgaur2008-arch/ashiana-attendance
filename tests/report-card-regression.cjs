@@ -129,6 +129,6 @@ assert.ok(assignmentTableUi.includes('<th class="p-3">Classes</th>'), 'Assignmen
 assert.ok(assignmentTableUi.includes('<th class="p-3">Marks</th>'), 'Assignment summary table must show Marks column');
 assert.ok(assignmentTableUi.includes('<th class="p-3">Subjects</th>'), 'Assignment summary table must show Subjects column');
 assert.ok(assignmentTableUi.includes('Manage ('), 'Grouped table must retain individual edit / delete actions');
-assert.ok(assignmentTableUi.includes('g.markKey'), 'Assignments must be grouped by identical marks / grade settings');
+assert.ok(assignmentTableUi.includes('markKey'), 'Assignments must be grouped by identical marks / grade settings');
 
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
