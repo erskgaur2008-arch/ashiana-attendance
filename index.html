@@ -18109,7 +18109,14 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
   }
   window.sendAdminFeeReminders=async function(){
     const button=$("admin-send-fee-reminders"),result=$("admin-fee-reminder-result"),client=getClient();
-    const isFeesManagementActive=()=>document.body.dataset.adminUtilityPage==="fees-management"&&!$("fees-admin-console")?.classList.contains("hidden");
+    const isFeesManagementActive=()=>{
+      const panel=$("fees-admin-console");
+      if(!panel||panel.hidden||panel.classList.contains("hidden"))return false;
+      return document.body.dataset.adminUtilityPage==="fees-management"||
+        panel.dataset.adminUtilityPage==="fees-management"||
+        history.state?.adminUtilityPage==="fees-management"||
+        location.hash==="#admin-fees-management";
+    };
     if(!isFeesManagementActive())return;
     if(!client?.auth?.getSession||!client?.functions?.invoke){setStatus("Fee reminder service is not ready. Please refresh and sign in again.",true);return;}
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
