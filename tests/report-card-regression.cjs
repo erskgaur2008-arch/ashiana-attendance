@@ -1,0 +1,75 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const formatsSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261027055824_report_card_class_band_formats.sql'), 'utf8');
+const publishingSql = fs.readFileSync(path.join(root, 'supabase/migrations/20261027042425_report_card_marks_publishing.sql'), 'utf8');
+
+function section(source, start, end) {
+  const from = source.indexOf(start);
+  assert.notEqual(from, -1, 'Missing source marker: ' + start);
+  const to = source.indexOf(end, from + start.length);
+  assert.notEqual(to, -1, 'Missing end marker: ' + end);
+  return source.slice(from, to);
+}
+
+// Both cumulative and standard student report cards must expose the same
+// print wrapper consumed by printStudentReportCard().
+assert.ok((html.match(/onclick="printStudentReportCard\(this\)"/g) || []).length >= 2,
+  'Cumulative and standard report cards must both expose a Print Report Card action');
+assert.ok(html.includes("button?.closest('.student-report-card-wrap')"),
+  'Print handler must locate the report card within its own wrapper');
+assert.ok(html.includes("wrapper?.querySelector('.student-report-card')"),
+  'Print handler must target the report-card article, not the whole dashboard');
+
+const genericStudentCard = section(
+  html,
+  'host.innerHTML=cards.map(card=>{',
+  '}).join("");'
+);
+assert.ok(genericStudentCard.includes('student-report-card-wrap'),
+  'Standard report card must use the print wrapper');
+assert.ok(genericStudentCard.includes('class="student-report-card overflow-hidden'),
+  'Standard report card article must carry the print target class');
+
+const cumulativeCard = section(
+  html,
+  'function renderCumulativeStudentReportCard(data,cards,profile,session){',
+  '\nfunction studentPortalAvatarMarkup'
+);
+assert.ok(cumulativeCard.includes('student-report-card-wrap'),
+  'Cumulative report card must retain the print wrapper');
+
+const submit = section(
+  formatsSql,
+  'create or replace function public.report_card_submit(',
+  '\ncreate or replace function public.student_report_cards_by_session'
+);
+assert.match(submit, /m\.marks is null and m\.grade is null and not m\.is_absent/,
+  'Submission completeness must accept grade-only subjects and reject blank grade cells');
+
+const studentFetch = section(
+  formatsSql,
+  'create or replace function public.student_report_cards_by_session(p_token text)',
+  "notify pgrst"
+);
+assert.ok(studentFetch.includes('public.student_session_student_id(p_token)'),
+  'Student results must resolve identity from the validated session token');
+assert.match(studentFetch, /p\.status\s*=\s*'APPROVED'/,
+  'Student result retrieval must return approved publications only');
+
+assert.match(publishingSql, /revoke all on function public\.student_report_cards_by_session\(text\) from public, authenticated;/,
+  'Student report-card RPC must not be executable by authenticated users');
+assert.match(publishingSql, /grant execute on function public\.student_report_cards_by_session\(text\) to anon;/,
+  'Student report-card RPC must retain the anonymous session-token entry point');
+
+assert.ok(html.includes('CSV must include every active student exactly once'),
+  'CSV upload must require the complete active-student roster');
+assert.ok(html.includes('CSV columns do not match the current class template'),
+  'CSV upload must reject changed or unexpected subject columns');
+
+console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
