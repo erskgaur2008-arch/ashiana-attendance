@@ -6,7 +6,7 @@ const esc=value=>window.studentEscape?studentEscape(value):String(value??'').rep
 function feedback(messages,error=true){const host=$('admin-report-entry-feedback');if(!host)return;host.className='mt-3 rounded-xl border p-3 text-xs '+(error?'border-rose-200 bg-rose-50 text-rose-800':'border-emerald-200 bg-emerald-50 text-emerald-800');host.innerHTML=(Array.isArray(messages)?messages:[messages]).map(x=>'<p>'+esc(x)+'</p>').join('');}
 async function loadOptions(){
  const cls=$('admin-report-entry-class-section'),host=$('admin-report-entry-sheet');if(!cls||!host)return;
- if(window.currentAuthUser?.type!=='ADMIN'){host.textContent='Admin access is required.';return;}
+ if((typeof currentAuthUser==='undefined'||currentAuthUser?.type!=='ADMIN')){host.textContent='Admin access is required.';return;}
  cls.innerHTML='<option value="">Loading classes...</option>';host.textContent='Loading report-card classes and exams...';
  try{
   const {data,error}=await supabaseClient.rpc('report_card_exam_options');if(error)throw error;options=Array.isArray(data)?data:[];
