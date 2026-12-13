@@ -139,7 +139,6 @@ Deno.serve(async(req:Request)=>{
       const matching=devicesByStudent.get(normalizeEnroll(row.enroll_no))||[];
       stageCounts[row.reminder_stage]=(stageCounts[row.reminder_stage]||0)+1;
       totalDuePaise+=Number(row.amount_due_paise||0);
-      registeredDeviceMatches+=matching.length;
       return {studentName:row.student_name,className:row.class_name,section:row.section,
         admissionNo:row.enroll_no,feeName:row.fee_name,amountDuePaise:Number(row.amount_due_paise||0),
         dueDate:row.due_date,reminderStage:row.reminder_stage,registeredDevices:matching.length,
