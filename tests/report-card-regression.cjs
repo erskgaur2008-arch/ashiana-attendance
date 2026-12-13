@@ -110,7 +110,7 @@ assert.ok(html.includes('admin-report-assign-cancel'), 'Assignment edit must pro
 assert.ok(assignmentUi.includes('report_card_admin_update_assignment'), 'Assignment edit must use the protected update RPC');
 assert.ok(assignmentUi.includes('report_card_admin_delete_assignment'), 'Assignment delete must use the protected soft-delete RPC');
 assert.ok(html.includes('Created Exam & Subject Assignments'), 'Assignment UI must render the saved assignments list');
-assert.ok(assignmentUi.includes('marks_preserved'), 'Assignment removal must preserve saved marks');
+assert.ok(assignmentManagement.includes('marks_preserved'), 'Assignment removal must preserve saved marks');
 assert.ok(adminEntry.includes('report_card_admin_delete_marks'), 'Admin marks entry must expose the protected marks deletion action');
 assert.ok(adminEntry.includes('Delete Marks Entry'), 'Admin marks entry must show a delete action for saved or submitted marks');
 assert.ok(assignmentManagement.includes("set active = false"), 'Deleting an assignment must deactivate it instead of destroying the assignment row');
