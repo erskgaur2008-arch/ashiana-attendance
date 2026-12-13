@@ -10736,8 +10736,7 @@ async function loadAdminStudents(){
       if(!printWin){showToast('Please allow pop-ups to print student ID cards.','error');return;}
       setupPrintWindowBackHandling(printWin);
       printWin.document.open();
-      printWin.document.write('<!doctype html><title>Preparing student ID cards…</title><body style="font:16px Arial;padding:24px">Preparing student ID cards… \n<script src="admin-report-card-entry.js"></script>
-</body>');
+      printWin.document.write('<!doctype html><title>Preparing student ID cards…</title><body style="font:16px Arial;padding:24px">Preparing student ID cards… \n</body>');
 
       printWin.document.close();
       const schoolIdentity=await getCurrentSchoolIdentity();
@@ -20263,5 +20262,6 @@ body.admin-utility-page-open{overflow:hidden!important}
   @media(prefers-reduced-motion:reduce){#admin-side-menu .admin-menu-group>summary>.admin-menu-chevron{transition:none!important}}
 </style>
 
+<script src="admin-report-card-entry.js"></script>
 </body>
 </html>
