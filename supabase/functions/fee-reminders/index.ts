@@ -73,15 +73,33 @@ Deno.serve(async(req:Request)=>{
   if(req.method!=="POST") return json({error:"METHOD_NOT_ALLOWED"},405);
   const expected=Deno.env.get("FEE_REMINDER_CRON_SECRET")||"";
   const provided=req.headers.get("x-fee-reminder-secret")||"";
-  if(!expected||provided.length!==expected.length||!crypto.subtle) return json({error:"UNAUTHORIZED"},401);
-  // Compare all characters without short-circuiting on the first mismatch.
-  let diff=0;
-  for(let i=0;i<expected.length;i++) diff |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
-  if(diff!==0) return json({error:"UNAUTHORIZED"},401);
   const url=Deno.env.get("SUPABASE_URL")||"";
   const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
   if(!url||!serviceKey) return json({error:"SERVER_CONFIGURATION_ERROR"},503);
   const service=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+  // Scheduled calls use the dedicated cron secret. Admin portal calls use a
+  // verified Supabase Auth JWT and must map to an active admin_users record.
+  let cronAuthorized=false;
+  if(expected&&provided.length===expected.length&&crypto.subtle) {
+    let diff=0;
+    for(let i=0;i<expected.length;i++) diff |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
+    cronAuthorized=diff===0;
+  }
+  if(!cronAuthorized) {
+    const authHeader=req.headers.get("Authorization")||"";
+    const token=authHeader.startsWith("Bearer ")?authHeader.slice(7):"";
+    if(!token) return json({error:"UNAUTHORIZED"},401);
+    const {data:userData,error:userError}=await service.auth.getUser(token);
+    if(userError||!userData?.user?.email) return json({error:"INVALID_ADMIN_SESSION"},401);
+    const email=userData.user.email.trim().toLowerCase();
+    const {data:adminRow,error:adminError}=await service.from("admin_users")
+      .select("email").eq("email",email).eq("active",true).maybeSingle();
+    if(adminError) {
+      console.error("Fee reminder Admin authorization lookup failed",adminError.message);
+      return json({error:"ADMIN_AUTHORIZATION_FAILED"},500);
+    }
+    if(!adminRow) return json({error:"ADMIN_PERMISSION_REQUIRED"},403);
+  }
   const today=indiaDate();
   const {data:candidates,error:candidateError}=await service.rpc("fee_reminder_candidates",{p_today:today});
   if(candidateError) { console.error("Fee reminder candidate lookup failed",candidateError.message); return json({error:"CANDIDATE_LOOKUP_FAILED"},500); }
