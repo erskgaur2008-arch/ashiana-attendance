@@ -10,6 +10,8 @@ on:
       - 'supabase/migrations/20261213170000_parent_message_rate_limits.sql'
       - 'supabase/tests/parent_message_rate_limit.sql'
       - 'supabase/tests/parent_message_rate_limit_source_test.py'
+      - 'supabase/migrations/20261213190000_admin_parent_message_composer.sql'
+      - 'supabase/tests/admin_parent_message_source_test.py'
       - '.github/workflows/student-biometric-security-validation.yml'
   push:
     branches: [main]
@@ -65,12 +67,15 @@ jobs:
           for name in [
               "supabase/migrations/20261213120000_student_biometric_login_ip_rate_limit.sql",
               "supabase/migrations/20261213170000_parent_message_rate_limits.sql",
+              "supabase/migrations/20261213190000_admin_parent_message_composer.sql",
           ]:
               parse_sql(Path(name).read_text(encoding="utf-8"))
               print(f"SQL syntax OK: {name}")
           PY
       - name: Verify parent messaging write RPCs enforce throttling
         run: python supabase/tests/parent_message_rate_limit_source_test.py
+      - name: Verify Admin parent messaging authorization and rate limits
+        run: python supabase/tests/admin_parent_message_source_test.py
       - name: Apply migration and run isolated biometric regression tests
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/student_biometric_login_rate_limit.sql
       - name: Run isolated parent messaging rate-limit regression tests

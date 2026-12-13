@@ -17008,7 +17008,7 @@ function addMessage(text,type){
   <div class="staff-comm-card">
     <div class="staff-comm-head admin-utility-page-header">
       <div class="min-w-0"><h2 id="parent-school-messages-title" class="text-base sm:text-lg font-extrabold">Messages</h2></div>
-      <div class="flex items-center gap-2"><button id="teacher-message-new-button" type="button" onclick="openTeacherMessageComposer()" class="hidden px-3 py-2 rounded-xl bg-white text-emerald-800 text-[10px] font-extrabold">New message</button><button type="button" onclick="refreshParentSchoolMessages()" class="rounded-xl bg-white/10 px-3 py-2 hover:bg-white/20 text-[10px] font-bold">Refresh</button><button type="button" onclick="closeParentSchoolMessages()" class="rounded-xl bg-white/10 px-3 py-2 hover:bg-white/20 text-xs font-bold" aria-label="Back from parent messages"><i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back</button></div>
+      <div class="flex items-center gap-2"><button id="teacher-message-new-button" type="button" onclick="openParentSchoolMessageComposer()" class="hidden px-3 py-2 rounded-xl bg-white text-emerald-800 text-[10px] font-extrabold">New message</button><button type="button" onclick="refreshParentSchoolMessages()" class="rounded-xl bg-white/10 px-3 py-2 hover:bg-white/20 text-[10px] font-bold">Refresh</button><button type="button" onclick="closeParentSchoolMessages()" class="rounded-xl bg-white/10 px-3 py-2 hover:bg-white/20 text-xs font-bold" aria-label="Back from parent messages"><i data-lucide="arrow-left" class="mr-1 inline h-4 w-4"></i>Back</button></div>
     </div>
     <div class="staff-comm-body">
       <div class="staff-comm-list"><button id="teacher-message-new-button-mobile" type="button" onclick="openTeacherMessageComposer()" class="hidden w-full m-2 mb-0 rounded-xl bg-emerald-700 px-4 py-3 text-xs font-extrabold text-white">＋ New message to students</button><div id="parent-school-message-list" class="min-h-full"></div></div>
@@ -17312,8 +17312,9 @@ function addMessage(text,type){
     );
     if(delegatedAdminPage&&window.showAdminUtilityPage&&!window.showAdminUtilityPage('parent-messages',modal))return;
     modal.classList.add("open");modal.querySelector(".staff-comm-card")?.classList.remove("thread-open","teacher-compose-open");
-    const newMessageButton=document.getElementById("teacher-message-new-button");if(newMessageButton)newMessageButton.classList.toggle("hidden",!isTeacherMessagingUser());
-    const mobileNewMessageButton=document.getElementById("teacher-message-new-button-mobile");if(mobileNewMessageButton)mobileNewMessageButton.classList.toggle("hidden",!isTeacherMessagingUser());
+    const canCompose=isTeacherMessagingUser()||String(currentAuthUser?.type||"").toUpperCase()==="ADMIN";
+    const newMessageButton=document.getElementById("teacher-message-new-button");if(newMessageButton)newMessageButton.classList.toggle("hidden",!canCompose);
+    const mobileNewMessageButton=document.getElementById("teacher-message-new-button-mobile");if(mobileNewMessageButton)mobileNewMessageButton.classList.toggle("hidden",!canCompose);
     document.getElementById("teacher-message-compose-panel")?.classList.add("hidden");
     document.getElementById("parent-school-message-thread-body")?.classList.remove("hidden");
     staffCurrentThreadId="";
@@ -17434,6 +17435,10 @@ function addMessage(text,type){
     document.getElementById("parent-school-message-thread-head")?.classList.add("hidden");
     document.getElementById("parent-school-message-thread-body")?.classList.add("hidden");
     document.getElementById("parent-school-message-reply-form")?.classList.add("hidden");
+    const heading=panel.querySelector("h3");
+    const description=panel.querySelector("p");
+    if(heading)heading.textContent="New message to students";
+    if(description)description.textContent="Only students assigned to your classes or subjects are available.";
     const status=document.getElementById("teacher-message-compose-status");
     if(status)status.textContent="Loading your assigned students…";
     try{
@@ -17448,6 +17453,42 @@ function addMessage(text,type){
       if(status)status.textContent=teacherMessageTargets.length?teacherMessageTargets.length+" assigned student(s) available.":"No active students are assigned to your teacher account.";
       const first=document.getElementById("teacher-message-subject");first?.focus();
     }catch(error){if(status)status.textContent="Could not load assigned students: "+String(error?.message||error);teacherMessageTargets=[];}
+  };
+  window.openParentSchoolMessageComposer=async function(){
+    const role=String(currentAuthUser?.type||"").toUpperCase();
+    if(role==="ADMIN"){return window.openAdminParentMessageComposer();}
+    return window.openTeacherMessageComposer();
+  };
+  window.openAdminParentMessageComposer=async function(){
+    if(String(currentAuthUser?.type||"").toUpperCase()!=="ADMIN"||!supabaseClient)return;
+    const panel=document.getElementById("teacher-message-compose-panel");
+    if(!panel)return;
+    const card=document.getElementById("parent-school-messages-modal")?.querySelector(".staff-comm-card");
+    card?.classList.remove("thread-open");card?.classList.add("teacher-compose-open");
+    staffCurrentThreadId="";
+    panel.classList.remove("hidden");
+    document.getElementById("parent-school-message-thread-head")?.classList.add("hidden");
+    document.getElementById("parent-school-message-thread-body")?.classList.add("hidden");
+    document.getElementById("parent-school-message-reply-form")?.classList.add("hidden");
+    const heading=panel.querySelector("h3");
+    const description=panel.querySelector("p");
+    if(heading)heading.textContent="New message to parents";
+    if(description)description.textContent="School Administration · Select individual students, multiple students, or a class / section.";
+    const status=document.getElementById("teacher-message-compose-status");
+    if(status)status.textContent="Loading active students…";
+    try{
+      const {data,error}=await supabaseClient.rpc("parent_messages_admin_targets");
+      if(error)throw error;
+      if(!data?.success)throw new Error("Administrator access is required.");
+      teacherMessageTargets=Array.isArray(data.students)?data.students:[];
+      teacherMessageClasses=[...new Map(teacherMessageTargets.map(x=>[String(x.class_name||"")+"||"+String(x.section||""),{key:String(x.class_name||"")+"||"+String(x.section||""),label:"Class "+x.class_name+" · Section "+x.section}])).values()].sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true}));
+      const classSelect=document.getElementById("teacher-message-class");
+      if(classSelect)classSelect.innerHTML=teacherMessageClasses.map(c=>'<option value="'+esc(c.key)+'">'+esc(c.label)+'</option>').join("");
+      const mode=document.getElementById("teacher-message-mode");if(mode)mode.value="individual";
+      window.updateTeacherMessageRecipientControls();
+      if(status)status.textContent=teacherMessageTargets.length?teacherMessageTargets.length+" active student(s) available.":"No active students found.";
+      document.getElementById("teacher-message-subject")?.focus();
+    }catch(error){if(status)status.textContent="Could not load students: "+String(error?.message||error);teacherMessageTargets=[];}
   };
   window.closeTeacherMessageComposer=function(){
     document.getElementById("teacher-message-compose-panel")?.classList.add("hidden");
@@ -17474,7 +17515,8 @@ function addMessage(text,type){
   };
   window.sendTeacherStudentMessage=async function(event){
     event.preventDefault();
-    if(!isTeacherMessagingUser()||!supabaseClient)return;
+    const isAdmin=String(currentAuthUser?.type||"").toUpperCase()==="ADMIN";
+    if((!isTeacherMessagingUser()&&!isAdmin)||!supabaseClient)return;
     const mode=document.getElementById("teacher-message-mode")?.value||"individual";
     const classKey=document.getElementById("teacher-message-class")?.value||"";
     const selected=[...(document.getElementById("teacher-message-students")?.selectedOptions||[])].map(o=>o.value);
@@ -17483,11 +17525,11 @@ function addMessage(text,type){
     const body=document.getElementById("teacher-message-body")?.value.trim()||"";
     const status=document.getElementById("teacher-message-compose-status");
     const button=document.getElementById("teacher-message-send-button");
-    if(!ids.length){if(status)status.textContent="Select at least one assigned student.";return;}
+    if(!ids.length){if(status)status.textContent=isAdmin?"Select at least one active student.":"Select at least one assigned student.";return;}
     if(!subject||!body){if(status)status.textContent="Enter both a subject and a message.";return;}
 
-    // Five concurrent workers; each RPC handles 100 recipients. The database
-    // still enforces the teacher's 500-recipient / 10-minute quota.
+    // Five concurrent workers; each RPC handles 100 recipients. Database-side
+    // role checks and weighted rate limits remain authoritative.
     const batchSize=100;
     const workerLimit=5;
     const batches=[];
@@ -17514,7 +17556,7 @@ function addMessage(text,type){
     const sendBatch=async batch=>{
       while(true){
         await waitForQuota();
-        const {data,error}=await supabaseClient.rpc("parent_messages_teacher_send",{
+        const {data,error}=await supabaseClient.rpc(isAdmin?"parent_messages_admin_send":"parent_messages_teacher_send",{
           p_student_ids:batch.ids,p_subject:subject,p_body:body
         });
         if(error)throw error;
@@ -17561,8 +17603,8 @@ function addMessage(text,type){
         return;
       }
       document.getElementById("teacher-message-compose-form")?.reset();
-      if(status)status.textContent="Message successfully sent to "+completed+" student(s) using "+Math.min(workerLimit,batches.length)+" workers.";
-      showToast("Message sent to "+completed+" student(s).","success");
+      if(status)status.textContent=(isAdmin?"School message successfully sent to ":"Message successfully sent to ")+completed+" student(s) using "+Math.min(workerLimit,batches.length)+" workers.";
+      showToast((isAdmin?"School message sent to ":"Message sent to ")+completed+" student(s).","success");
       await window.refreshParentSchoolMessages();
       document.getElementById("teacher-message-compose-panel")?.classList.add("hidden");
       document.getElementById("parent-school-messages-modal")?.querySelector(".staff-comm-card")?.classList.remove("teacher-compose-open");
