@@ -100,6 +100,10 @@ Deno.serve(async(req:Request)=>{
     }
     if(!adminRow) return json({error:"ADMIN_PERMISSION_REQUIRED"},403);
   }
+  let requestBody:{mode?:string}={};
+  try { requestBody=await req.json(); } catch { requestBody={}; }
+  const previewMode=requestBody.mode==="preview";
+  if(previewMode&&cronAuthorized) return json({error:"PREVIEW_REQUIRES_ADMIN_SESSION"},403);
   const today=indiaDate();
   const {data:candidates,error:candidateError}=await service.rpc("fee_reminder_candidates",{p_today:today});
   if(candidateError) { console.error("Fee reminder candidate lookup failed",candidateError.message); return json({error:"CANDIDATE_LOOKUP_FAILED"},500); }
@@ -113,6 +117,24 @@ Deno.serve(async(req:Request)=>{
     .select("id,platform,endpoint,subscription,device_token,enroll_no,school_code").eq("school_code","ashiana");
   if(subError) { console.error("Fee reminder subscription lookup failed",subError.message); return json({error:"SUBSCRIPTION_LOOKUP_FAILED"},500); }
   const subscriptions=(allSubscriptions||[]) as (Subscription & {enroll_no:string;school_code:string})[];
+  if(previewMode) {
+    const normalizeEnroll=(value:string|undefined|null)=>String(value||"").trim().toUpperCase();
+    const stageCounts:Record<string,number>={PRE_DUE_3D:0,DUE_DATE:0,OVERDUE_7D:0};
+    let totalDuePaise=0,registeredDeviceMatches=0;
+    const items=rows.map(row=>{
+      const matching=subscriptions.filter(s=>normalizeEnroll(s.enroll_no)===normalizeEnroll(row.enroll_no));
+      stageCounts[row.reminder_stage]=(stageCounts[row.reminder_stage]||0)+1;
+      totalDuePaise+=Number(row.amount_due_paise||0);
+      registeredDeviceMatches+=matching.length;
+      return {studentName:row.student_name,className:row.class_name,section:row.section,
+        admissionNo:row.enroll_no,feeName:row.fee_name,amountDuePaise:Number(row.amount_due_paise||0),
+        dueDate:row.due_date,reminderStage:row.reminder_stage,registeredDevices:matching.length,
+        platforms:[...new Set(matching.map(s=>s.platform))]};
+    });
+    return json({success:true,mode:"preview",date:today,candidates:rows.length,totalDuePaise,
+      stageCounts,registeredDeviceMatches,items:items.slice(0,200),itemsTruncated:items.length>200,
+      writesPerformed:0,pushNotificationsSent:0});
+  }
   const stats={date:today,candidates:rows.length,inAppCreated:0,pushSent:0,pushFailed:0,pushSuppressed:0,duplicates:0};
   for(const row of rows) {
     const stage=stageText(row.reminder_stage);
