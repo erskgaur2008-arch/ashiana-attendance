@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'supabase/functions/fee-reminders/index.ts'
+      - 'supabase/migrations/20261213150000_fee_reminder_push_delivery_retry.sql'
+      - 'supabase/tests/fee_reminder_push_delivery_retry.sql'
       - '.github/workflows/fee-reminder-idempotency-validation.yml'
   workflow_dispatch:
 permissions:
@@ -12,24 +14,46 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: fee_reminder_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fee_reminder_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: fee_reminder_test
     steps:
       - uses: actions/checkout@v4
-      - name: Validate conflict-safe reminder attempt insertion
+      - name: Install PostgreSQL client and SQL parser
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          python -m pip install --disable-pip-version-check pglast
+      - name: Parse retry migration and regression test SQL
         run: |
           python - <<'PY'
           from pathlib import Path
-          source = Path("supabase/functions/fee-reminders/index.ts").read_text(encoding="utf-8")
-          required = [
-              '.upsert({',
-              'onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date"',
-              'ignoreDuplicates:true',
-              '.select("id").maybeSingle()',
-              'if(!attempt) { stats.duplicates++; continue; }',
-          ]
-          missing = [item for item in required if item not in source]
-          if missing:
-              raise SystemExit("Missing idempotency protections: " + ", ".join(missing))
-          if 'if(attemptError) { if(attemptError.code==="23505")' in source:
-              raise SystemExit("Expected unique conflicts must not be generated as SQL errors")
-          print("Fee reminder unique conflicts are handled through conflict-safe upsert.")
+          from pglast import parse_sql
+          for name in [
+              "supabase/migrations/20261213150000_fee_reminder_push_delivery_retry.sql",
+          ]:
+              parse_sql(Path(name).read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {name}")
           PY
+      - name: Validate per-device claims and run isolated PostgreSQL tests
+        run: |
+          set -euo pipefail
+          grep -q 'claim_fee_reminder_push_delivery' supabase/functions/fee-reminders/index.ts
+          grep -q 'fee_reminder_push_deliveries' supabase/functions/fee-reminders/index.ts
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/fee_reminder_push_delivery_retry.sql

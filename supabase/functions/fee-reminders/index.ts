@@ -101,112 +101,163 @@ Deno.serve(async(req:Request)=>{
     const title=stage.title;
     const duePhrase=row.reminder_stage==="OVERDUE_7D"?"was due on "+row.due_date:"is due "+(row.reminder_stage==="PRE_DUE_3D"?"on "+row.due_date:"today");
     const message=row.fee_name+" "+duePhrase+". Outstanding balance: "+rupees(row.amount_due_paise)+". Please open Ashiana Attendance to pay.";
-    const {data:attempt,error:attemptError}=await service.from("fee_reminder_attempts").upsert({
-      fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"IN_APP",
-      reminder_stage:row.reminder_stage,due_date:row.due_date,outcome:"QUEUED",
-    },{onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date",ignoreDuplicates:true})
-      .select("id").maybeSingle();
-    if(attemptError) { console.error("Reminder attempt insert failed",attemptError.message); continue; }
-    if(!attempt) { stats.duplicates++; continue; }
-    const {error:inAppError}=await service.from("fee_student_reminders").insert({
+
+    // Inbox reminders are idempotent on their student/installment/stage key.
+    // A previous inbox write must not prevent independent push delivery.
+    const {data:inAppReminder,error:inAppError}=await service.from("fee_student_reminders").upsert({
       school_code:"ashiana",student_id:row.student_id,fee_account_id:row.fee_account_id,
       installment_id:row.installment_id,reminder_stage:row.reminder_stage,title,message,
       amount_due_paise:row.amount_due_paise,due_date:row.due_date,
-    });
+    },{onConflict:"student_id,installment_id,reminder_stage",ignoreDuplicates:true})
+      .select("id").maybeSingle();
     if(inAppError) {
-      await service.from("fee_reminder_attempts").update({outcome:"FAILED",reason:"IN_APP_SAVE_FAILED"}).eq("fee_account_id",row.fee_account_id).eq("installment_id",row.installment_id).eq("reminder_kind","IN_APP").eq("reminder_stage",row.reminder_stage);
-      console.error("In-app reminder save failed",inAppError.message); continue;
+      console.error("In-app reminder save failed",inAppError.message);
+    } else if(inAppReminder) {
+      stats.inAppCreated++;
+    } else {
+      stats.duplicates++;
     }
-    stats.inAppCreated++;
-    await service.from("fee_reminder_attempts").update({outcome:"SENT",sent_at:new Date().toISOString()})
-      .eq("fee_account_id",row.fee_account_id).eq("installment_id",row.installment_id).eq("reminder_kind","IN_APP").eq("reminder_stage",row.reminder_stage);
+    const {error:inAppAttemptError}=await service.from("fee_reminder_attempts").upsert({
+      fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"IN_APP",
+      reminder_stage:row.reminder_stage,due_date:row.due_date,
+      outcome:inAppError?"FAILED":"SENT",
+      reason:inAppError?"IN_APP_SAVE_FAILED":null,
+      sent_at:inAppError?null:new Date().toISOString(),
+    },{onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date"});
+    if(inAppAttemptError) console.error("In-app reminder status update failed",inAppAttemptError.message);
+
     const normalizeEnroll=(value:string|undefined|null)=>String(value||"").trim().toUpperCase();
     const matching=subscriptions.filter(s=>normalizeEnroll(s.enroll_no)===normalizeEnroll(row.enroll_no));
-    if (!matching.length) {
-      // Log counts only; do not expose student identifiers or device tokens.
-      console.warn("Fee reminder push suppressed: no matching registered device", {
-        stage: row.reminder_stage,
-        subscriptionCount: subscriptions.length,
-        candidateEnrollmentPresent: Boolean(normalizeEnroll(row.enroll_no)),
-      });
-    }
     if(!matching.length) {
       stats.pushSuppressed++;
-      await service.from("fee_reminder_attempts").insert({fee_account_id:row.fee_account_id,installment_id:row.installment_id,
-        reminder_kind:"PUSH",reminder_stage:row.reminder_stage,due_date:row.due_date,outcome:"SUPPRESSED",reason:"NO_REGISTERED_DEVICE"});
+      console.warn("Fee reminder push suppressed: no matching registered device", {
+        stage:row.reminder_stage,
+        subscriptionCount:subscriptions.length,
+        candidateEnrollmentPresent:Boolean(normalizeEnroll(row.enroll_no)),
+      });
+      const {error:summaryError}=await service.from("fee_reminder_attempts").upsert({
+        fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"PUSH",
+        reminder_stage:row.reminder_stage,due_date:row.due_date,outcome:"SUPPRESSED",
+        reason:"NO_REGISTERED_DEVICE",sent_at:null,
+      },{onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date"});
+      if(summaryError) console.error("Fee reminder suppression status update failed",summaryError.message);
       continue;
     }
-    let webSent=0,androidSent=0,failed=0;
+
+    let webSent=0,androidSent=0,failed=0,claimed=0,alreadyHandled=0;
     if(matching.some(s=>s.platform==="android")&&account&&!androidToken) {
-      try { androidToken=await fcmToken(account); } catch(e) { console.error("FCM setup failed",(e as Error).message); }
+      try { androidToken=await fcmToken(account); }
+      catch(e) { console.error("FCM setup failed",(e as Error).message); }
     }
     const jobs:Promise<void>[]=[];
+    const finishDelivery=async(deliveryId:string,outcome:"SENT"|"FAILED",reason:string|null)=>{
+      const {error}=await service.from("fee_reminder_push_deliveries").update({
+        outcome,last_error:reason,locked_until:null,
+        sent_at:outcome==="SENT"?new Date().toISOString():null,updated_at:new Date().toISOString(),
+      }).eq("id",deliveryId);
+      if(error) console.error("Fee reminder delivery status update failed",error.message);
+    };
     for(const sub of matching) {
+      const {data:deliveryId,error:claimError}=await service.rpc("claim_fee_reminder_push_delivery",{
+        p_fee_account_id:row.fee_account_id,
+        p_installment_id:row.installment_id,
+        p_reminder_stage:row.reminder_stage,
+        p_due_date:row.due_date,
+        p_subscription_id:sub.id,
+      });
+      if(claimError) {
+        failed++;
+        console.error("Fee reminder device claim failed",claimError.message);
+        continue;
+      }
+      if(!deliveryId) {
+        alreadyHandled++;
+        continue;
+      }
+      claimed++;
+
       if(sub.platform==="web") {
         if(!webConfigured||!sub.subscription) {
           failed++;
-          console.error("Fee reminder web push unavailable", {
-            vapidConfigured: webConfigured,
-            subscriptionAvailable: Boolean(sub.subscription),
+          await finishDelivery(deliveryId,"FAILED",!webConfigured?"VAPID_NOT_CONFIGURED":"WEB_SUBSCRIPTION_MISSING");
+          console.error("Fee reminder web push unavailable",{
+            vapidConfigured:webConfigured,subscriptionAvailable:Boolean(sub.subscription),
           });
           continue;
         }
-        jobs.push(webpush.sendNotification(sub.subscription as {endpoint:string;keys:{p256dh:string;auth:string}},
-          JSON.stringify({title,body:message,category:"fee_reminder",tag:"fee:"+row.installment_id+":"+row.reminder_stage,url:"/?login=student"}))
-          .then(()=>{webSent++;}).catch(async(e: unknown)=>{
-            failed++;
-            const status=Number((e as {statusCode?:number}).statusCode||0);
-            console.error("Fee reminder web push failed", { status, errorName: String((e as {name?:string}).name||"Error") });
-            if(status===404||status===410) await service.from("student_push_subscriptions").delete().eq("id",sub.id);
-          }));
+        jobs.push(webpush.sendNotification(
+          sub.subscription as {endpoint:string;keys:{p256dh:string;auth:string}},
+          JSON.stringify({title,body:message,category:"fee_reminder",tag:"fee:"+row.installment_id+":"+row.reminder_stage,url:"/?login=student"})
+        ).then(async()=>{
+          webSent++;
+          await finishDelivery(deliveryId,"SENT",null);
+        }).catch(async(e:unknown)=>{
+          failed++;
+          const status=Number((e as {statusCode?:number}).statusCode||0);
+          await finishDelivery(deliveryId,"FAILED","WEB_PUSH_"+(status||"ERROR"));
+          console.error("Fee reminder web push failed",{status,errorName:String((e as {name?:string}).name||"Error")});
+          if(status===404||status===410) {
+            const {error}=await service.from("student_push_subscriptions").delete().eq("id",sub.id);
+            if(error) console.warn("Invalid web subscription cleanup failed",{code:error.code||"UNKNOWN"});
+          }
+        }));
       } else if(sub.platform==="android") {
         if(!account||!androidToken||!sub.device_token) {
           failed++;
-          console.error("Fee reminder Android push unavailable", {
-            serviceAccountConfigured: Boolean(account),
-            accessTokenAvailable: Boolean(androidToken),
-            deviceTokenAvailable: Boolean(sub.device_token),
+          await finishDelivery(deliveryId,"FAILED",!account?"FCM_SERVICE_ACCOUNT_MISSING":!androidToken?"FCM_ACCESS_TOKEN_UNAVAILABLE":"ANDROID_DEVICE_TOKEN_MISSING");
+          console.error("Fee reminder Android push unavailable",{
+            serviceAccountConfigured:Boolean(account),accessTokenAvailable:Boolean(androidToken),
+            deviceTokenAvailable:Boolean(sub.device_token),
           });
           continue;
         }
         jobs.push(sendFcm(androidToken,account.project_id,sub.device_token,title,message,row.reminder_stage).then(async result=>{
           if(result.ok) {
             androidSent++;
+            await finishDelivery(deliveryId,"SENT",null);
           } else {
             failed++;
-            // FCM status and safe error code help diagnose delivery without logging tokens.
-            console.error("Fee reminder Android push failed", { status: result.status, code: result.detail || "UNKNOWN" });
+            await finishDelivery(deliveryId,"FAILED","FCM_"+(result.detail||result.status||"UNKNOWN"));
+            console.error("Fee reminder Android push failed",{status:result.status,code:result.detail||"UNKNOWN"});
             if(result.detail==="UNREGISTERED"||result.status===404) {
-              // Subscription cleanup must not cause this same delivery failure to be counted twice.
               try {
-                const {error:deleteError}=await service.from("student_push_subscriptions").delete().eq("id",sub.id);
-                if(deleteError) console.warn("Invalid Android subscription cleanup failed", { code: deleteError.code || "UNKNOWN" });
+                const {error}=await service.from("student_push_subscriptions").delete().eq("id",sub.id);
+                if(error) console.warn("Invalid Android subscription cleanup failed",{code:error.code||"UNKNOWN"});
               } catch {
                 console.warn("Invalid Android subscription cleanup threw");
               }
             }
           }
-        }).catch((error:unknown)=>{
+        }).catch(async(error:unknown)=>{
           failed++;
-          console.error("Fee reminder Android push request threw", {
-            errorName: error instanceof Error ? error.name : "UnknownError",
+          await finishDelivery(deliveryId,"FAILED","FCM_REQUEST_ERROR");
+          console.error("Fee reminder Android push request threw",{
+            errorName:error instanceof Error?error.name:"UnknownError",
           });
         }));
+      } else {
+        failed++;
+        await finishDelivery(deliveryId,"FAILED","UNSUPPORTED_PUSH_PLATFORM");
       }
     }
     for(let i=0;i<jobs.length;i+=20) await Promise.allSettled(jobs.slice(i,i+20));
     const sent=webSent+androidSent;
-    stats.pushSent+=sent;stats.pushFailed+=failed;
-    console.info("Fee reminder delivery summary", {
-      stage: row.reminder_stage,
-      webSent,
-      androidSent,
-      failed,
-      matchedSubscriptions: matching.length,
+    stats.pushSent+=sent;
+    stats.pushFailed+=failed;
+    if(claimed>0) {
+      const {error:summaryError}=await service.from("fee_reminder_attempts").upsert({
+        fee_account_id:row.fee_account_id,installment_id:row.installment_id,reminder_kind:"PUSH",
+        reminder_stage:row.reminder_stage,due_date:row.due_date,
+        outcome:failed>0?"FAILED":"SENT",
+        reason:failed>0?(sent>0?"PARTIAL_DELIVERY_FAILED":"NO_DELIVERY_SUCCEEDED"):null,
+        sent_at:sent>0?new Date().toISOString():null,
+      },{onConflict:"fee_account_id,installment_id,reminder_kind,reminder_stage,due_date"});
+      if(summaryError) console.error("Fee reminder push summary update failed",summaryError.message);
+    }
+    console.info("Fee reminder delivery summary",{
+      stage:row.reminder_stage,webSent,androidSent,failed,
+      matchedSubscriptions:matching.length,claimed,alreadyHandled,
     });
-    await service.from("fee_reminder_attempts").insert({fee_account_id:row.fee_account_id,installment_id:row.installment_id,
-      reminder_kind:"PUSH",reminder_stage:row.reminder_stage,due_date:row.due_date,
-      outcome:sent>0?"SENT":"FAILED",reason:sent>0?null:"NO_DELIVERY_SUCCEEDED",sent_at:sent>0?new Date().toISOString():null});
   }
   return json({success:true,...stats});
 });
