@@ -1,0 +1,60 @@
+name: Staff PIN RPC ACL Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*restrict_staff_pin_rpc_to_service_role.sql'
+      - 'supabase/tests/staff_pin_rpc_acl.sql'
+      - '.github/workflows/staff-pin-rpc-acl-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse migration and regression test SQL
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          migrations = list(Path("supabase/migrations").glob("*restrict_staff_pin_rpc_to_service_role.sql"))
+          if len(migrations) != 1:
+              raise SystemExit(f"Expected exactly one staff PIN ACL migration, found {len(migrations)}")
+          test_path = Path("supabase/tests/staff_pin_rpc_acl.sql")
+          if not test_path.exists():
+              raise SystemExit("Missing staff PIN RPC ACL regression test")
+
+          migration = migrations[0].read_text(encoding="utf-8")
+          test_sql = test_path.read_text(encoding="utf-8")
+          parse_sql(migration)
+          parse_sql(test_sql)
+
+          required_migration = [
+              "REVOKE ALL ON FUNCTION public.set_staff_pin(text, text)",
+              "FROM PUBLIC, ANON, AUTHENTICATED",
+              "GRANT EXECUTE ON FUNCTION public.set_staff_pin(text, text)",
+              "TO SERVICE_ROLE",
+          ]
+          missing = [item for item in required_migration if item.lower() not in migration.lower()]
+          if missing:
+              raise SystemExit("Missing migration ACL requirements: " + ", ".join(missing))
+
+          required_test = [
+              "has_function_privilege('anon'",
+              "has_function_privilege('authenticated'",
+              "has_function_privilege('service_role'",
+          ]
+          missing = [item for item in required_test if item.lower() not in test_sql.lower()]
+          if missing:
+              raise SystemExit("Missing ACL regression assertions: " + ", ".join(missing))
+
+          print("Staff PIN RPC migration and ACL regression test SQL validated.")
+          PY
