@@ -113,8 +113,9 @@ Deno.serve(async(req:Request)=>{
   if(webConfigured) webpush.setVapidDetails(vapidSubject,vapidPublic,vapidPrivate);
   const account=serviceAccount();
   let androidToken="";
+  const subscriptionSelect=previewMode?"id,platform,enroll_no,school_code":"id,platform,endpoint,subscription,device_token,enroll_no,school_code";
   const {data:allSubscriptions,error:subError}=await service.from("student_push_subscriptions")
-    .select("id,platform,endpoint,subscription,device_token,enroll_no,school_code").eq("school_code","ashiana");
+    .select(subscriptionSelect).eq("school_code","ashiana");
   if(subError) { console.error("Fee reminder subscription lookup failed",subError.message); return json({error:"SUBSCRIPTION_LOOKUP_FAILED"},500); }
   const subscriptions=(allSubscriptions||[]) as (Subscription & {enroll_no:string;school_code:string})[];
   if(previewMode) {
