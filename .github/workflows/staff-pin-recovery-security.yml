@@ -1,4 +1,4 @@
-name: Staff PIN Recovery Security Validation
+name: Admin-Only Staff PIN Reset Validation
 
 on:
   pull_request:
@@ -20,23 +20,28 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Test recovery proof helper
-        run: deno test --no-check supabase/functions/reset-staff-pin/recovery_test.ts
-      - name: Verify recovery gate precedes PIN write
+      - name: Type-check staff PIN reset function
+        run: deno check supabase/functions/reset-staff-pin/index.ts
+      - name: Verify Admin-only reset authorization
         run: |
           python - <<'PY'
           from pathlib import Path
           source = Path("supabase/functions/reset-staff-pin/index.ts").read_text(encoding="utf-8")
+          forbidden = ["self_reset_pin", "hasRecoveryAmr", "RECOVERY_VERIFICATION_REQUIRED"]
+          present = [item for item in forbidden if item in source]
+          if present:
+              raise SystemExit("Self-service recovery code remains: " + ", ".join(present))
           required = [
-              'adminClient.auth.getClaims(token)',
-              'hasRecoveryAmr(claimsData?.claims?.amr)',
-              'RECOVERY_VERIFICATION_REQUIRED',
+              'adminClient.auth.getUser(token)',
+              '.from("admin_users")',
+              '.eq("active", true)',
+              'if (!authorizedAdmin)',
               'adminClient.rpc("set_staff_pin_service"',
           ]
           missing = [item for item in required if item not in source]
           if missing:
-              raise SystemExit("Missing recovery security controls: " + ", ".join(missing))
-          if source.index('hasRecoveryAmr(claimsData?.claims?.amr)') > source.index('adminClient.rpc("set_staff_pin_service"'):
-              raise SystemExit("Recovery claim must be validated before the PIN write.")
-          print("Staff PIN recovery authorization gate validated.")
+              raise SystemExit("Missing Admin authorization controls: " + ", ".join(missing))
+          if source.index('if (!authorizedAdmin)') > source.index('adminClient.rpc("set_staff_pin_service"'):
+              raise SystemExit("Admin authorization must precede the PIN write.")
+          print("Admin-only staff PIN reset authorization validated.")
           PY
