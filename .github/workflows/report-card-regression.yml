@@ -1,0 +1,33 @@
+name: Report Card Regression Checks
+
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'supabase/migrations/*report*'
+      - 'tests/report-card-regression.cjs'
+      - '.github/workflows/report-card-regression.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'index.html'
+      - 'supabase/migrations/*report*'
+      - 'tests/report-card-regression.cjs'
+      - '.github/workflows/report-card-regression.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  report-card-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run report-card regression checks
+        run: node tests/report-card-regression.cjs
