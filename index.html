@@ -18112,7 +18112,55 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     if(!client?.auth?.getSession||!client?.functions?.invoke){setStatus("Fee reminder service is not ready. Please refresh and sign in again.",true);return;}
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(sessionError||!sessionData?.session){setStatus("Your Admin session has expired. Please sign in again.",true);return;}
-    const confirmed=window.confirm("Send fee reminders now? This will process all currently eligible unpaid installments and may send real push notifications to students/parents. Existing reminder stages are de-duplicated. Continue?");
+    const confirmed=await new Promise(resolve=>{
+      const overlay=document.createElement("div");
+      overlay.className="fixed inset-0 z-[400] flex items-center justify-center bg-slate-950/60 p-4";
+      overlay.setAttribute("role","presentation");
+      const dialog=document.createElement("div");
+      dialog.className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl";
+      dialog.setAttribute("role","alertdialog");
+      dialog.setAttribute("aria-modal","true");
+      dialog.setAttribute("aria-labelledby","fee-reminder-confirm-title");
+      const headingRow=document.createElement("div");
+      headingRow.className="mb-3 flex items-center gap-3";
+      const warning=document.createElement("span");
+      warning.className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xl text-amber-700";
+      warning.setAttribute("aria-hidden","true");
+      warning.textContent="⚠";
+      const heading=document.createElement("h2");
+      heading.id="fee-reminder-confirm-title";
+      heading.className="text-xl font-extrabold text-amber-700";
+      heading.textContent="Attention";
+      headingRow.append(warning,heading);
+      const message=document.createElement("p");
+      message.className="text-sm leading-6 text-slate-700";
+      message.textContent="Send fee reminders now? This will process all currently eligible unpaid installments and may send real push notifications to students/parents. Existing reminder stages are de-duplicated. Continue?";
+      const actions=document.createElement("div");
+      actions.className="mt-6 flex flex-wrap justify-end gap-3";
+      const cancel=document.createElement("button");
+      cancel.type="button";
+      cancel.className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700";
+      cancel.textContent="Cancel";
+      const confirm=document.createElement("button");
+      confirm.type="button";
+      confirm.className="rounded-xl bg-amber-700 px-5 py-3 text-sm font-bold text-white";
+      confirm.textContent="Confirm & Send";
+      const onKeyDown=event=>{if(event.key==="Escape")finish(false);};
+      const finish=value=>{
+        document.removeEventListener("keydown",onKeyDown);
+        overlay.remove();
+        resolve(value);
+      };
+      cancel.addEventListener("click",()=>finish(false));
+      confirm.addEventListener("click",()=>finish(true));
+      overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false);});
+      document.addEventListener("keydown",onKeyDown);
+      actions.append(cancel,confirm);
+      dialog.append(headingRow,message,actions);
+      overlay.append(dialog);
+      document.body.append(overlay);
+      cancel.focus();
+    });
     if(!confirmed)return;
     if(button) {button.disabled=true;button.textContent="Sending Fee Reminders…";}
     if(result){result.classList.remove("hidden");result.textContent="Processing eligible fee reminders. Please wait…";}
