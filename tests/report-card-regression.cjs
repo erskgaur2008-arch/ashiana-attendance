@@ -121,4 +121,14 @@ for (const fn of ['report_card_admin_update_assignment','report_card_admin_delet
   assert.match(assignmentManagement, new RegExp('grant execute on function public\\.'+fn), fn+' RPC must be granted to authenticated users');
 }
 
+
+const assignmentTableUi = fs.readFileSync(path.join(root, 'admin-report-card-assignment.js'), 'utf8');
+assert.ok(assignmentTableUi.includes('<th class="p-3">Term</th>'), 'Assignment summary table must show Term column');
+assert.ok(assignmentTableUi.includes('<th class="p-3">Exam</th>'), 'Assignment summary table must show Exam column');
+assert.ok(assignmentTableUi.includes('<th class="p-3">Classes</th>'), 'Assignment summary table must show Classes column');
+assert.ok(assignmentTableUi.includes('<th class="p-3">Marks</th>'), 'Assignment summary table must show Marks column');
+assert.ok(assignmentTableUi.includes('<th class="p-3">Subjects</th>'), 'Assignment summary table must show Subjects column');
+assert.ok(assignmentTableUi.includes('Manage ('), 'Grouped table must retain individual edit / delete actions');
+assert.ok(assignmentTableUi.includes('markKey'), 'Assignments must be grouped by identical marks / grade settings');
+
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
