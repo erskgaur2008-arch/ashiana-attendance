@@ -18109,11 +18109,15 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
   }
   window.sendAdminFeeReminders=async function(){
     const button=$("admin-send-fee-reminders"),result=$("admin-fee-reminder-result"),client=getClient();
+    const isFeesManagementActive=()=>document.body.dataset.adminUtilityPage==="fees-management"&&!$("fees-admin-console")?.classList.contains("hidden");
+    if(!isFeesManagementActive())return;
     if(!client?.auth?.getSession||!client?.functions?.invoke){setStatus("Fee reminder service is not ready. Please refresh and sign in again.",true);return;}
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(!isFeesManagementActive())return;
     if(sessionError||!sessionData?.session){setStatus("Your Admin session has expired. Please sign in again.",true);return;}
     const confirmed=await new Promise(resolve=>{
       const overlay=document.createElement("div");
+      overlay.id="admin-fee-reminder-confirm-overlay";
       overlay.className="fixed inset-0 z-[400] flex items-center justify-center bg-slate-950/60 p-4";
       overlay.setAttribute("role","presentation");
       const dialog=document.createElement("div");
@@ -18148,9 +18152,11 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       const onKeyDown=event=>{if(event.key==="Escape")finish(false);};
       const finish=value=>{
         document.removeEventListener("keydown",onKeyDown);
+        delete overlay._cancelFeeReminder;
         overlay.remove();
         resolve(value);
       };
+      overlay._cancelFeeReminder=()=>finish(false);
       cancel.addEventListener("click",()=>finish(false));
       confirm.addEventListener("click",()=>finish(true));
       overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false);});
@@ -18161,7 +18167,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       document.body.append(overlay);
       cancel.focus();
     });
-    if(!confirmed)return;
+    if(!confirmed||!isFeesManagementActive())return;
     if(button) {button.disabled=true;button.textContent="Sending Fee Reminders…";}
     if(result){result.classList.remove("hidden");result.textContent="Processing eligible fee reminders. Please wait…";}
     setStatus("Sending fee reminders…");
@@ -18182,7 +18188,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       if(window.lucide)window.lucide.createIcons();
     }
   };
-  window.closeFeesAdminConsole=function(){const panel=$("fees-admin-console");panel?.classList.add("hidden");panel?.classList.remove("flex");window.hideAdminUtilityPage?.('fees-management',panel);setPrincipalMode(false);};
+  window.closeFeesAdminConsole=function(){const dialog=document.getElementById("admin-fee-reminder-confirm-overlay");dialog?._cancelFeeReminder?.();dialog?.remove();const panel=$("fees-admin-console");panel?.classList.add("hidden");panel?.classList.remove("flex");window.hideAdminUtilityPage?.('fees-management',panel);setPrincipalMode(false);};
   window.openPrincipalFeesConsole=async function(){
     const panel=$("fees-admin-console");
     try{
