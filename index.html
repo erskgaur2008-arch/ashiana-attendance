@@ -18077,7 +18077,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       </details>
       <section data-fees-admin-only="1" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
         <div><h3 class="font-extrabold text-sm text-amber-950">Student Fee Reminders</h3><p class="mt-1 text-xs leading-relaxed text-amber-900">Send due-soon, due-today and overdue reminders to eligible students. This action may create student inbox reminders and send real push notifications to registered devices.</p></div>
-        <button id="admin-send-fee-reminders" type="button" onclick="window.sendAdminFeeReminders()" class="w-full sm:w-auto rounded-xl bg-amber-800 px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60"><i data-lucide="send" class="inline-block mr-2 h-4 w-4"></i>Send Fee Reminders</button>
+        <div class="flex flex-col sm:flex-row gap-2"><button id="admin-preview-fee-reminders" type="button" onclick="window.sendAdminFeeReminders('preview')" class="w-full sm:w-auto rounded-xl border border-amber-700 bg-white px-5 py-3 text-sm font-extrabold text-amber-900 disabled:opacity-60"><i data-lucide="eye" class="inline-block mr-2 h-4 w-4"></i>Preview Fee Reminders</button><button id="admin-send-fee-reminders" type="button" onclick="window.sendAdminFeeReminders('send')" class="w-full sm:w-auto rounded-xl bg-amber-800 px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60"><i data-lucide="send" class="inline-block mr-2 h-4 w-4"></i>Send Fee Reminders</button></div>
         <p class="text-[11px] text-amber-900">Only an authorized Admin can run this action. Already-sent reminder stages are protected against duplicates.</p>
         <div id="admin-fee-reminder-result" class="hidden rounded-xl border border-amber-200 bg-white p-3 text-xs text-slate-700" role="status" aria-live="polite"></div>
       </section>
@@ -18107,8 +18107,9 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     }catch(_){}
     return (error&&error.message)||fallback;
   }
-  window.sendAdminFeeReminders=async function(){
-    const button=$("admin-send-fee-reminders"),result=$("admin-fee-reminder-result"),client=getClient();
+  window.sendAdminFeeReminders=async function(mode="send"){
+    const preview=mode==="preview";
+    const button=$(preview?"admin-preview-fee-reminders":"admin-send-fee-reminders"),result=$("admin-fee-reminder-result"),client=getClient();
     const feesPanel=$("fees-admin-console");
     const isFeesManagementVisible=()=>!!feesPanel&&!feesPanel.hidden&&!feesPanel.classList.contains("hidden");
     if(!isFeesManagementVisible())return;
@@ -18116,7 +18117,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(!isFeesManagementVisible())return;
     if(sessionError||!sessionData?.session){setStatus("Your Admin session has expired. Please sign in again.",true);return;}
-    const confirmed=await new Promise(resolve=>{
+    const confirmed=preview?true:await new Promise(resolve=>{
       const overlay=document.createElement("div");
       overlay.id="admin-fee-reminder-confirm-overlay";
       overlay.className="absolute inset-0 z-[400] flex items-center justify-center bg-slate-950/60 p-4";
@@ -18169,23 +18170,31 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
       cancel.focus();
     });
     if(!confirmed||!isFeesManagementVisible())return;
-    if(button) {button.disabled=true;button.textContent="Sending Fee Reminders…";}
-    if(result){result.classList.remove("hidden");result.textContent="Processing eligible fee reminders. Please wait…";}
-    setStatus("Sending fee reminders…");
+    if(button) {button.disabled=true;button.textContent=preview?"Loading Preview…":"Sending Fee Reminders…";}
+    if(result){result.classList.remove("hidden");result.textContent=preview?"Checking eligible installments in read-only mode…":"Processing eligible fee reminders. Please wait…";}
+    setStatus(preview?"Preparing read-only fee reminder preview…":"Sending fee reminders…");
     try{
-      const {data,error}=await client.functions.invoke("fee-reminders",{body:{}});
+      const {data,error}=await client.functions.invoke("fee-reminders",{body:{mode:preview?"preview":"send"}});
       if(error||data?.error)throw new Error(await feeErrorMessage(error,data?.error||"Fee reminder request failed."));
       if(data?.success!==true)throw new Error("The fee reminder service did not confirm success.");
-      const summary="Completed · "+Number(data.candidates||0)+" eligible · "+Number(data.inAppCreated||0)+" new inbox reminders · "+Number(data.pushSent||0)+" push accepted · "+Number(data.pushFailed||0)+" push failed · "+Number(data.pushSuppressed||0)+" suppressed · "+Number(data.duplicates||0)+" duplicates.";
-      if(result)result.textContent=summary;
-      setStatus(summary);
+      if(preview){
+        const stageLabels={PRE_DUE_3D:"Due in 3 days",DUE_DATE:"Due today",OVERDUE_7D:"7+ days overdue"};
+        const rows=(Array.isArray(data.items)?data.items:[]).map(item=>`<tr class="border-t"><td class="p-2">${escapeHtml(item.studentName)}<div class="text-[10px] text-slate-500">${escapeHtml(item.admissionNo)}</div></td><td class="p-2">${escapeHtml(item.className)}-${escapeHtml(item.section)}</td><td class="p-2">${escapeHtml(item.feeName)}</td><td class="p-2 text-right">${money(item.amountDuePaise)}</td><td class="p-2">${escapeHtml(stageLabels[item.reminderStage]||item.reminderStage)}</td><td class="p-2 text-center">${Number(item.registeredDevices||0)}</td></tr>`).join("");
+        const summary=`<div class="space-y-3"><div class="font-extrabold text-emerald-800">Read-only preview · No reminders created · No notifications sent</div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2"><div class="rounded-lg bg-slate-50 p-2"><b>${Number(data.candidates||0)}</b><div>Eligible installments</div></div><div class="rounded-lg bg-slate-50 p-2"><b>${money(data.totalDuePaise||0)}</b><div>Total outstanding</div></div><div class="rounded-lg bg-slate-50 p-2"><b>${Number(data.registeredDeviceMatches||0)}</b><div>Registered device matches</div></div><div class="rounded-lg bg-slate-50 p-2"><b>${escapeHtml(data.date||"")}</b><div>Preview date</div></div></div><div class="text-[11px]">Due in 3 days: ${Number(data.stageCounts?.PRE_DUE_3D||0)} · Due today: ${Number(data.stageCounts?.DUE_DATE||0)} · 7+ days overdue: ${Number(data.stageCounts?.OVERDUE_7D||0)}</div><div class="overflow-x-auto"><table class="w-full min-w-[680px] text-left text-[11px]"><thead class="bg-slate-100"><tr><th class="p-2">Student</th><th class="p-2">Class</th><th class="p-2">Fee</th><th class="p-2 text-right">Outstanding</th><th class="p-2">Stage</th><th class="p-2">Devices</th></tr></thead><tbody>${rows||"<tr><td colspan='6' class='p-3 text-center'>No eligible fee reminders today.</td></tr>"}</tbody></table></div>${data.itemsTruncated?"<p class='text-amber-800'>Showing first 200 eligible installments only.</p>":""}<p class="text-[10px] text-slate-500">Device counts are matches only; this preview does not test delivery or send to devices.</p></div>`;
+        if(result)result.innerHTML=summary;
+        setStatus("Preview complete · "+Number(data.candidates||0)+" eligible installments · read-only; no writes or notifications.");
+      }else{
+        const summary="Completed · "+Number(data.candidates||0)+" eligible · "+Number(data.inAppCreated||0)+" new inbox reminders · "+Number(data.pushSent||0)+" push accepted · "+Number(data.pushFailed||0)+" push failed · "+Number(data.pushSuppressed||0)+" suppressed · "+Number(data.duplicates||0)+" duplicates.";
+        if(result)result.textContent=summary;
+        setStatus(summary);
+      }
       if(window.lucide)window.lucide.createIcons();
     }catch(error){
       const message=error?.message||"Fee reminder request failed.";
       if(result)result.textContent="Failed: "+message;
       setStatus("Fee reminders failed: "+message,true);
     }finally{
-      if(button){button.disabled=false;button.innerHTML='<i data-lucide="send" class="inline-block mr-2 h-4 w-4"></i>Send Fee Reminders';}
+      if(button){button.disabled=false;button.innerHTML=preview?'<i data-lucide="eye" class="inline-block mr-2 h-4 w-4"></i>Preview Fee Reminders':'<i data-lucide="send" class="inline-block mr-2 h-4 w-4"></i>Send Fee Reminders';}
       if(window.lucide)window.lucide.createIcons();
     }
   };
