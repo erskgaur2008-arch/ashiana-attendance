@@ -18075,6 +18075,12 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
           </form>
         </div>
       </details>
+      <section data-fees-admin-only="1" class="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+        <div><h3 class="font-extrabold text-sm text-amber-950">Student Fee Reminders</h3><p class="mt-1 text-xs leading-relaxed text-amber-900">Send due-soon, due-today and overdue reminders to eligible students. This action may create student inbox reminders and send real push notifications to registered devices.</p></div>
+        <button id="admin-send-fee-reminders" type="button" onclick="window.sendAdminFeeReminders()" class="w-full sm:w-auto rounded-xl bg-amber-800 px-5 py-3 text-sm font-extrabold text-white disabled:opacity-60"><i data-lucide="send" class="inline-block mr-2 h-4 w-4"></i>Send Fee Reminders</button>
+        <p class="text-[11px] text-amber-900">Only an authorized Admin can run this action. Already-sent reminder stages are protected against duplicates.</p>
+        <div id="admin-fee-reminder-result" class="hidden rounded-xl border border-amber-200 bg-white p-3 text-xs text-slate-700" role="status" aria-live="polite"></div>
+      </section>
       <div id="fees-admin-status" class="rounded-xl border bg-white p-3 text-xs text-slate-600" role="status">Choose a review queue. Access is checked by the server.</div>
       <div id="fees-admin-queue" class="space-y-3"></div>
       <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-900">Verify the UPI/bank transaction against the actual settlement record before approving. A screenshot or reference ID alone is not proof of payment. Principal confirmation must be performed by a separately authorized user.</p>
@@ -18101,6 +18107,33 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
     }catch(_){}
     return (error&&error.message)||fallback;
   }
+  window.sendAdminFeeReminders=async function(){
+    const button=$("admin-send-fee-reminders"),result=$("admin-fee-reminder-result"),client=getClient();
+    if(!client?.auth?.getSession||!client?.functions?.invoke){setStatus("Fee reminder service is not ready. Please refresh and sign in again.",true);return;}
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError||!sessionData?.session){setStatus("Your Admin session has expired. Please sign in again.",true);return;}
+    const confirmed=window.confirm("Send fee reminders now? This will process all currently eligible unpaid installments and may send real push notifications to students/parents. Existing reminder stages are de-duplicated. Continue?");
+    if(!confirmed)return;
+    if(button) {button.disabled=true;button.textContent="Sending Fee Reminders…";}
+    if(result){result.classList.remove("hidden");result.textContent="Processing eligible fee reminders. Please wait…";}
+    setStatus("Sending fee reminders…");
+    try{
+      const {data,error}=await client.functions.invoke("fee-reminders",{body:{}});
+      if(error||data?.error)throw new Error(await feeErrorMessage(error,data?.error||"Fee reminder request failed."));
+      if(data?.success!==true)throw new Error("The fee reminder service did not confirm success.");
+      const summary="Completed · "+Number(data.candidates||0)+" eligible · "+Number(data.inAppCreated||0)+" new inbox reminders · "+Number(data.pushSent||0)+" push accepted · "+Number(data.pushFailed||0)+" push failed · "+Number(data.pushSuppressed||0)+" suppressed · "+Number(data.duplicates||0)+" duplicates.";
+      if(result)result.textContent=summary;
+      setStatus(summary);
+      if(window.lucide)window.lucide.createIcons();
+    }catch(error){
+      const message=error?.message||"Fee reminder request failed.";
+      if(result)result.textContent="Failed: "+message;
+      setStatus("Fee reminders failed: "+message,true);
+    }finally{
+      if(button){button.disabled=false;button.innerHTML='<i data-lucide="send" class="inline-block mr-2 h-4 w-4"></i>Send Fee Reminders';}
+      if(window.lucide)window.lucide.createIcons();
+    }
+  };
   window.closeFeesAdminConsole=function(){const panel=$("fees-admin-console");panel?.classList.add("hidden");panel?.classList.remove("flex");window.hideAdminUtilityPage?.('fees-management',panel);setPrincipalMode(false);};
   window.openPrincipalFeesConsole=async function(){
     const panel=$("fees-admin-console");
