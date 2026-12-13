@@ -87,7 +87,7 @@ begin
   if auth.uid() is null or not coalesce(private.is_admin(), false) then
     raise exception 'Admin access required' using errcode = '42501';
   end if;
-  if p_grading_mode not in ('marks', 'grade') then
+  if p_grading_mode is null or p_grading_mode not in ('marks', 'grade') then
     raise exception 'Choose Marks or Grade';
   end if;
   if p_grading_mode = 'marks' and (p_max_marks is null or p_max_marks <= 0 or p_max_marks > 1000) then
