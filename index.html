@@ -10187,14 +10187,14 @@ async function refreshStudentPortalData(){
         await callStaffPasskeys('registration-verify', { credential });
         const input = document.getElementById('staff-passkey-current-pin');
         if (input) input.value = '';
-        if (button) button.querySelector('span').textContent = 'Register Biometric on This Device';
-        if (status) status.textContent = 'Biometric passkey registered successfully on this device.';
-        showToast('PWA biometric verification registered.', 'success');
+        if (button) button.querySelector('span').textContent = 'Register Fingerprint / Passkey on This Device';
+        if (status) status.textContent = 'Fingerprint/passkey registered for Staff portal login and attendance verification on this device.';
+        showToast('PWA fingerprint/passkey login is registered on this device.', 'success');
       } catch (error) {
         pendingStaffPwaRegistrationOptions = null;
-        if (button) button.querySelector('span').textContent = 'Register Biometric on This Device';
+        if (button) button.querySelector('span').textContent = 'Register Fingerprint / Passkey on This Device';
         if (status) status.textContent = 'Registration failed: ' + String(error?.message || error);
-        showToast('Biometric registration failed: ' + String(error?.message || error), 'error');
+        showToast('Fingerprint/passkey registration failed: ' + String(error?.message || error), 'error');
       } finally {
         if (button) { button.disabled = false; button.classList.remove('opacity-60'); }
       }
