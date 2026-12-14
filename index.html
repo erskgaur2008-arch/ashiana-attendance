@@ -7749,7 +7749,7 @@ function reportCardProfileForClass(className,format){
   return level===3||level===4?REPORT_CARD_PROFILES.class_iii_iv_result_cum_marksheet:level===5?REPORT_CARD_PROFILES.class_v_result_cum_marksheet:level>=6&&level<=8?REPORT_CARD_PROFILES.class_vi_viii_result_cum_marksheet:null;
 }
 function reportCardClassLevel(className){
-  const value=String(className||'').trim().toUpperCase().replace(/^CLASS\s+/,''),levels={III:3,IV:4,V:5,VI:6,VII:7,VIII:8,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8};
+  const value=String(className||'').trim().toUpperCase().replace(/^CLASS\s+/,''),levels={III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9};
   return levels[value]||0;
 }
 function reportCardPromotedClass(className){
