@@ -135,4 +135,17 @@ assert.ok(assignmentTableUi.includes('<th class="p-3">Subjects</th>'), 'Assignme
 assert.ok(assignmentTableUi.includes('Manage ('), 'Grouped table must retain individual edit / delete actions');
 assert.ok(assignmentTableUi.includes('markKey'), 'Assignments must be grouped by identical marks / grade settings');
 
+
+const classVProfile = section(html, 'class_v_result_cum_marksheet:{', 'class_ix_result_cum_marksheet:{');
+for (const expected of ["type:'Unit Test-I',label:'Unit Test I',max:30","type:'Internal Assessment-I',label:'Internal Ass. I',max:20","type:'Unit Test-II',label:'Unit Test II',max:30","type:'Internal Assessment-II',label:'Internal Ass. II',max:20"]) {
+  assert.ok(classVProfile.includes(expected), 'Class V profile must include '+expected);
+}
+assert.ok(!classVProfile.includes("type:'Half-Yearly'") && !classVProfile.includes("type:'Annual'"), 'Class V marks total must exclude Half Yearly and Annual');
+const classIxProfile = section(html, 'class_ix_result_cum_marksheet:{', 'class_vi_viii_result_cum_marksheet:{');
+for (const expected of ["type:'Half-Yearly',label:'Half Yearly',max:80","type:'Internal Assessment-I',label:'Internal Ass. I',max:20","type:'Annual',label:'Annual',max:80","type:'Internal Assessment-II',label:'Internal Ass. II',max:20"]) {
+  assert.ok(classIxProfile.includes(expected), 'Class IX profile must include '+expected);
+}
+assert.ok(html.includes('grandTotal*100/grandMax'), 'Final grade must use the profile maximum rather than a fixed 200-mark denominator');
+assert.ok(html.includes('IX:9') && html.includes("'9':9"), 'Class IX must be recognized for report-card profile selection');
+
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
