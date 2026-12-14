@@ -23,7 +23,7 @@ checks = {
     "Passkey requires user verification": "requireUserVerification: true" in edge,
     "Staff website login uses server-verified WebAuthn": "staff_passkey_login_options" in verify_attendance and "staff_passkey_login_verify" in verify_attendance and "verifyAuthenticationResponse" in verify_attendance,
     "Staff login UI uses secure browser WebAuthn": "__ashianaStaffWebPasskeyLogin" in html and "window.isSecureContext && navigator.credentials?.get" in html,
-    "Student passkey login button is installed on web/PWA": "if (!isNative()) installStudentLoginButton();" in ui and 'authenticatePasskey("student", "login")' in ui,
+    "Student passkey login button is installed on web/PWA": "if (!isNative() && window.isSecureContext && navigator.credentials?.get) installStudentLoginButton();" in ui and 'authenticatePasskey("student", "login")' in ui,
     "Native origins use an exact certificate-hash allowlist": 'android:apk-key-hash:[A-Za-z0-9_-]{43}' in edge and "EXPECTED_ORIGINS" in edge,
     "Android WebView CORS origin is explicit": '"https://localhost"' in edge,
     "Credential/challenge tables have RLS": "enable row level security" in migration,
