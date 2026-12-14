@@ -3,6 +3,7 @@ from pathlib import Path
 html = Path("index.html").read_text(encoding="utf-8")
 ui = Path("portal-passkey-lock.js").read_text(encoding="utf-8")
 edge = Path("supabase/functions/portal-passkeys/index.ts").read_text(encoding="utf-8")
+verify_attendance = Path("supabase/functions/verify-attendance/index.ts").read_text(encoding="utf-8")
 migration = Path("supabase/migrations/20261027000200_admin_student_portal_passkeys.sql").read_text(encoding="utf-8").lower()
 native = Path("mobile/native-bridge.js").read_text(encoding="utf-8")
 package = Path("package.json").read_text(encoding="utf-8")
@@ -20,6 +21,9 @@ checks = {
     "Android uses native Credential Manager plugin": '"@capgo/capacitor-passkey"' in package and "CapacitorPasskey.autoShimWebAuthn()" in native,
     "Local biometric-only portal unlock was removed": "verifyPortalBiometric" not in ui and "NativeBiometric.verifyIdentity" not in ui,
     "Passkey requires user verification": "requireUserVerification: true" in edge,
+    "Staff website login uses server-verified WebAuthn": "staff_passkey_login_options" in verify_attendance and "staff_passkey_login_verify" in verify_attendance and "verifyAuthenticationResponse" in verify_attendance,
+    "Staff login UI uses secure browser WebAuthn": "__ashianaStaffWebPasskeyLogin" in html and "window.isSecureContext && navigator.credentials?.get" in html,
+    "Student passkey login button is installed on web/PWA": "if (!isNative()) installStudentLoginButton();" in ui and 'authenticatePasskey("student", "login")' in ui,
     "Native origins use an exact certificate-hash allowlist": 'android:apk-key-hash:[A-Za-z0-9_-]{43}' in edge and "EXPECTED_ORIGINS" in edge,
     "Android WebView CORS origin is explicit": '"https://localhost"' in edge,
     "Credential/challenge tables have RLS": "enable row level security" in migration,
