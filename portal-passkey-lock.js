@@ -291,7 +291,7 @@
     button.style.cssText = "width:100%;padding:14px;border-radius:12px;background:white;color:#064e3b;font-weight:800";
     button.addEventListener("click", async () => {
       button.disabled = true;
-      button.textContent = "Verifying passkey...";
+      button.textContent = "Verifying fingerprint...";
       try {
         await authenticatePasskey(role, "unlock");
       } catch (error) {
@@ -623,7 +623,7 @@
     const button = document.createElement("button");
     button.id = "student-passkey-login";
     button.type = "button";
-    button.textContent = "Sign in with Passkey";
+    button.textContent = "Sign in with Fingerprint";
     button.className = "w-full py-3 mt-2 bg-white border border-emerald-800 text-emerald-950 font-bold rounded-xl text-xs";
     button.addEventListener("click", async () => {
       button.disabled = true;
@@ -633,10 +633,10 @@
       } catch (error) {
         const message = error.message === "PASSKEY_LOGIN_UNAVAILABLE"
           ? "No usable student passkey was found. Sign in with Admission No. and DOB, then register a passkey again."
-          : error.message || "Student passkey sign-in failed.";
+           : error.message || "Student fingerprint sign-in failed.";
         toast(message, "error");
         button.disabled = false;
-        button.textContent = "Sign in with Passkey";
+        button.textContent = "Sign in with Fingerprint";
       }
     });
     form.append(button);
@@ -696,6 +696,9 @@
 
   function watch() {
     installStudentFingerprintLoginControls().catch(error => console.warn("Student fingerprint controls unavailable:", error?.message || error));
+    // Browser/PWA passkey login is separate from the native Android biometric
+    // bridge. It is offered on HTTPS wherever WebAuthn is available.
+    if (!isNative() && window.isSecureContext && navigator.credentials?.get) installStudentLoginButton();
     const current = currentRole();
     if (!current) {
       setupPrompted = { admin: false, student: false };
