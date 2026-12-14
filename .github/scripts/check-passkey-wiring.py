@@ -16,6 +16,7 @@ checks = {
     "Supabase client opts into Auth passkeys": "experimental: { passkey: true }" in html and "[auth.passkey]\nenabled = true" in supabase_config,
     "Admin passkey is checked by server authorization RPC": "authorize_admin_login" in html,
     "Admin unlock requires an exact account match": "!expectedEmail || email !== expectedEmail" in ui,
+    "Admin native portal lock has password re-auth fallback bound to current account": "authenticateAdminPasswordUnlock" in ui and "signInWithPassword({ email: expectedEmail, password: value })" in ui and "email !== expectedEmail" in ui and "Unlock with Admin Password" in ui,
     "Student passkey login supports admission-free discoverable credentials": 'getElementById("student-login-admission")' not in ui and "__student_passkey_discoverable_login__" in edge and 'assertion.id' in edge and 'residentKey' in edge and '"required"' in edge,
     "Student dashboard session is minted only after assertion": '"authentication-verify"' in ui and "student_session_tokens" in edge,
     "Student session is revalidated server-side": "student_session_student_id" in edge,
