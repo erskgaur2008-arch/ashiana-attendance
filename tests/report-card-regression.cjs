@@ -135,4 +135,17 @@ assert.ok(assignmentTableUi.includes('<th class="p-3">Subjects</th>'), 'Assignme
 assert.ok(assignmentTableUi.includes('Manage ('), 'Grouped table must retain individual edit / delete actions');
 assert.ok(assignmentTableUi.includes('markKey'), 'Assignments must be grouped by identical marks / grade settings');
 
+
+const classVProfile = REPORT_CARD_PROFILES.class_v_result_cum_marksheet;
+assert.deepEqual(classVProfile.terms.flatMap(term=>term.components.map(component=>[component.type,component.max])), [
+  ['Unit Test-I',30],['Internal Assessment-I',20],['Unit Test-II',30],['Internal Assessment-II',20]
+], 'Class V cumulative marks must total 100 using only the four specified assessments');
+const classIxProfile = REPORT_CARD_PROFILES.class_ix_result_cum_marksheet;
+assert.deepEqual(classIxProfile.terms.flatMap(term=>term.components.map(component=>[component.type,component.max])), [
+  ['Half-Yearly',80],['Internal Assessment-I',20],['Annual',80],['Internal Assessment-II',20]
+], 'Class IX cumulative marks must total 200 using the specified four assessments');
+assert.equal(classVProfile.terms.reduce((sum,term)=>sum+term.components.reduce((s,c)=>s+c.max,0),0),100);
+assert.equal(classIxProfile.terms.reduce((sum,term)=>sum+term.components.reduce((s,c)=>s+c.max,0),0),200);
+assert.ok(html.includes('grandTotal*100/grandMax'), 'Final grade must use the profile maximum rather than a fixed 200-mark denominator');
+
 console.log('Report-card regression checks passed: print actions, grade completeness, session isolation, approval filtering, RPC grants and CSV validation.');
