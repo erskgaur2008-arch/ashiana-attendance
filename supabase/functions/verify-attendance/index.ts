@@ -273,15 +273,20 @@ Deno.serve(async (req: Request) => {
       // Match the existing PIN login session contract. A random Auth password
       // is rotated before a one-time magic-link token is exchanged server-side.
       const staffEmail = String(staff.email).trim().toLowerCase();
-      const { data: authUsers, error: userLookupError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const { data: adminRow } = await admin.from("admin_users")
+        .select("email").eq("email", staffEmail).eq("active", true).maybeSingle();
+      if (adminRow) return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+      const { data: userId, error: userLookupError } = await admin.rpc("get_auth_user_id_by_email", {
+        p_email: staffEmail,
+      });
       if (userLookupError) throw userLookupError;
-      const authUser = authUsers.users.find((user: { email?: string; id: string }) =>
-        String(user.email || "").trim().toLowerCase() === staffEmail
-      );
-      if (!authUser) return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
-      const { error: passwordSyncError } = await admin.auth.admin.updateUserById(authUser.id, {
+      if (!userId) return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+      const { error: passwordSyncError } = await admin.auth.admin.updateUserById(String(userId), {
         password: randomSecret(),
-        user_metadata: { staff_id: String(staff.id), emp_id: String(staff.emp_id || "") },
+        user_metadata: {
+          staff_id: String(staff.id), emp_id: String(staff.emp_id || ""),
+          name: String(staff.name || ""), account_type: "staff",
+        },
       });
       if (passwordSyncError) throw passwordSyncError;
 
