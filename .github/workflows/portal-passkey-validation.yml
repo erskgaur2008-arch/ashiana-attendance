@@ -1,4 +1,4 @@
-name: Admin and Student Passkey Validation
+name: Staff and Student Passkey Validation
 
 on:
   pull_request:
@@ -28,6 +28,8 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'supabase/functions/portal-passkeys/**'
+      - 'supabase/functions/verify-attendance/**'
+      - 'supabase/functions/staff-passkeys/**'
       - 'supabase/migrations/20261027000200_admin_student_portal_passkeys.sql'
       - 'supabase/config.toml'
       - '.github/workflows/portal-passkey-validation.yml'
