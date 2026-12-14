@@ -89,7 +89,10 @@ Deno.serve(async (req: Request) => {
       return json({ error: "ID_CARD_EXPIRED" }, 403);
     }
 
-    const policyActions = ["registration-options", "registration-verify", "authentication-options", "authentication-verify", "enable-options"];
+    // Passkey enrollment supports Staff portal login independently of the school-wide
+    // biometric attendance switch. Attendance assertions and re-enabling attendance
+    // biometrics remain subject to the administrator-controlled policy.
+    const policyActions = ["authentication-options", "enable-options"];
     if (policyActions.includes(action)) {
       const { data: policy, error } = await admin.from("staff_biometric_policy")
         .select("enabled").eq("school_code", "ashiana").maybeSingle();
