@@ -4,6 +4,7 @@ html = Path("index.html").read_text(encoding="utf-8")
 ui = Path("portal-passkey-lock.js").read_text(encoding="utf-8")
 edge = Path("supabase/functions/portal-passkeys/index.ts").read_text(encoding="utf-8")
 verify_attendance = Path("supabase/functions/verify-attendance/index.ts").read_text(encoding="utf-8")
+staff_passkeys = Path("supabase/functions/staff-passkeys/index.ts").read_text(encoding="utf-8")
 migration = Path("supabase/migrations/20261027000200_admin_student_portal_passkeys.sql").read_text(encoding="utf-8").lower()
 native = Path("mobile/native-bridge.js").read_text(encoding="utf-8")
 package = Path("package.json").read_text(encoding="utf-8")
@@ -21,6 +22,7 @@ checks = {
     "Android uses native Credential Manager plugin": '"@capgo/capacitor-passkey"' in package and "CapacitorPasskey.autoShimWebAuthn()" in native,
     "Local biometric-only portal unlock was removed": "verifyPortalBiometric" not in ui and "NativeBiometric.verifyIdentity" not in ui,
     "Passkey requires user verification": "requireUserVerification: true" in edge,
+    "Staff passkey enrollment is independent of attendance toggle": 'const policyActions = ["authentication-options", "enable-options"];' in staff_passkeys and "registration-options" not in staff_passkeys.split("const policyActions =", 1)[1].split(";", 1)[0],
     "Staff website login uses server-verified WebAuthn": "staff_passkey_login_options" in verify_attendance and "staff_passkey_login_verify" in verify_attendance and "verifyAuthenticationResponse" in verify_attendance,
     "Staff login UI uses secure browser WebAuthn": "__ashianaStaffWebPasskeyLogin" in html and "window.isSecureContext && navigator.credentials?.get" in html,
     "Student passkey login button is installed on web/PWA": "if (!isNative() && window.isSecureContext && navigator.credentials?.get) installStudentLoginButton();" in ui and 'authenticatePasskey("student", "login")' in ui,
