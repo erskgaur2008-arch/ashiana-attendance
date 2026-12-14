@@ -3358,7 +3358,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
           var loginId = String(document.getElementById("teacher-login-id")?.value || "").trim();
           var pin = String(document.getElementById("teacher-login-pin")?.value || "").trim();
           if (window.__ashianaLoginBusy) return false;
-          if (!loginId || !/^\\d{4}$/.test(pin)) {
+          if (!loginId || ! /^\d{4}$/.test(pin)) {
             ashianaLoginMessage("Enter your Employee ID or registered email and current 4-digit PIN first.", "error");
             return false;
           }
