@@ -25,6 +25,10 @@ assert.ok(html.includes("button?.closest('.student-report-card-wrap')"),
   'Print handler must locate the report card within its own wrapper');
 assert.ok(html.includes("wrapper?.querySelector('.student-report-card')"),
   'Print handler must target the report-card article, not the whole dashboard');
+assert.match(html, /@page\s*\{\s*size\s*:\s*A4\s+portrait\s*;/,
+  'Final student report-card print must use A4 portrait paper');
+assert.ok(html.includes('zoom:.75'),
+  'Portrait print must scale the full report-card table to fit the page width');
 
 const genericStudentCard = section(
   html,
