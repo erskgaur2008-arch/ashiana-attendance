@@ -3328,18 +3328,156 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
           return false;
         };
 
+        var pendingLoginStaffPasskeyRegistration = null;
+        var loginStaffPasskeyLibraryPromise = null;
+
+        function ensureLoginStaffPasskeyLibrary() {
+          if (window.SimpleWebAuthnBrowser?.startRegistration) return Promise.resolve(window.SimpleWebAuthnBrowser);
+          if (!loginStaffPasskeyLibraryPromise) {
+            loginStaffPasskeyLibraryPromise = new Promise(function (resolve, reject) {
+              var script = document.createElement("script");
+              script.src = "https://unpkg.com/@simplewebauthn/browser@13.1.2/dist/bundle/index.umd.min.js";
+              script.async = true;
+              script.onload = function () {
+                if (window.SimpleWebAuthnBrowser?.startRegistration) resolve(window.SimpleWebAuthnBrowser);
+                else reject(new Error("Secure passkey registration library did not load."));
+              };
+              script.onerror = function () { reject(new Error("Could not load secure passkey registration. Check your internet connection and try again.")); };
+              document.head.appendChild(script);
+            }).catch(function (error) {
+              loginStaffPasskeyLibraryPromise = null;
+              throw error;
+            });
+          }
+          return loginStaffPasskeyLibraryPromise;
+        }
+
+        window.__ashianaRegisterStaffWebPasskey = async function () {
+          var button = document.getElementById("staff-biometric-register-button");
+          var label = button?.querySelector("span");
+          var loginId = String(document.getElementById("teacher-login-id")?.value || "").trim();
+          var pin = String(document.getElementById("teacher-login-pin")?.value || "").trim();
+          if (window.__ashianaLoginBusy) return false;
+          if (!loginId || ! /^\d{4}$/.test(pin)) {
+            ashianaLoginMessage("Enter your Employee ID or registered email and current 4-digit PIN first.", "error");
+            return false;
+          }
+          if (!window.isSecureContext || !navigator.credentials?.create) {
+            ashianaLoginMessage("Fingerprint/passkey registration requires a supported browser and secure HTTPS connection.", "error");
+            return false;
+          }
+          window.__ashianaLoginBusy = true;
+          if (button) button.disabled = true;
+          try {
+            var library = await ensureLoginStaffPasskeyLibrary();
+            if (!pendingLoginStaffPasskeyRegistration) {
+              if (label) label.textContent = "Verifying staff ID and PIN…";
+              var client = await ashianaGetTeacherLoginClient();
+              var verified = await client.functions.invoke("verify-attendance", {
+                body: { action: "staff_login", login_id: loginId, pin: pin }
+              });
+              if (verified.error || !verified.data?.success || !verified.data?.session?.access_token) {
+                var verifyMessage = verified.data?.error || verified.data?.message || verified.error?.message || "Staff ID or PIN could not be verified.";
+                try {
+                  var verifyContext = verified.error?.context;
+                  if (verifyContext?.clone) {
+                    var verifyPayload = await verifyContext.clone().json();
+                    verifyMessage = verifyPayload?.error || verifyPayload?.message || verifyMessage;
+                  }
+                } catch (_) {}
+                throw new Error(verifyMessage);
+              }
+              var accessToken = String(verified.data.session.access_token);
+              if (label) label.textContent = "Preparing secure registration…";
+              var prepared = await client.functions.invoke("staff-passkeys", {
+                body: { action: "registration-options", current_pin: pin },
+                headers: { Authorization: "Bearer " + accessToken }
+              });
+              if (prepared.error || !prepared.data?.options?.challenge) {
+                var prepareMessage = prepared.data?.error || prepared.error?.message || "The server could not prepare passkey registration.";
+                try {
+                  var prepareContext = prepared.error?.context;
+                  if (prepareContext?.clone) {
+                    var preparePayload = await prepareContext.clone().json();
+                    prepareMessage = preparePayload?.error || preparePayload?.message || prepareMessage;
+                  }
+                } catch (_) {}
+                throw new Error(prepareMessage);
+              }
+              pendingLoginStaffPasskeyRegistration = {
+                options: prepared.data.options,
+                accessToken: accessToken,
+                loginId: loginId
+              };
+              if (label) label.textContent = "Continue to Device Biometric";
+              ashianaLoginMessage("Your staff ID and PIN are verified. Tap Continue to Device Biometric to register your fingerprint or passkey.", "info");
+              return false;
+            }
+
+            var pending = pendingLoginStaffPasskeyRegistration;
+            if (pending.loginId !== loginId) {
+              pendingLoginStaffPasskeyRegistration = null;
+              throw new Error("The Employee ID changed. Start fingerprint registration again.");
+            }
+            // Keep WebAuthn creation directly inside this second tap; browsers require a live user gesture.
+            if (label) label.textContent = "Follow the device prompt…";
+            var credential = await library.startRegistration({ optionsJSON: pending.options });
+            if (!credential) throw new Error("Fingerprint/passkey registration was cancelled.");
+            var clientForVerify = await ashianaGetTeacherLoginClient();
+            var saved = await clientForVerify.functions.invoke("staff-passkeys", {
+              body: { action: "registration-verify", credential: credential },
+              headers: { Authorization: "Bearer " + pending.accessToken }
+            });
+            if (saved.error || !saved.data?.success) {
+              var saveMessage = saved.data?.error || saved.error?.message || "Passkey registration could not be completed.";
+              try {
+                var saveContext = saved.error?.context;
+                if (saveContext?.clone) {
+                  var savePayload = await saveContext.clone().json();
+                  saveMessage = savePayload?.error || savePayload?.message || saveMessage;
+                }
+              } catch (_) {}
+              throw new Error(saveMessage);
+            }
+            pendingLoginStaffPasskeyRegistration = null;
+            var pinInput = document.getElementById("teacher-login-pin");
+            if (pinInput) pinInput.value = "";
+            if (label) label.textContent = "Register Fingerprint for Attendance";
+            ashianaLoginMessage("Fingerprint/passkey registered successfully. You can now use Sign In with Fingerprint. Your PIN login remains available.", "success");
+          } catch (error) {
+            pendingLoginStaffPasskeyRegistration = null;
+            if (label) label.textContent = "Register Fingerprint for Attendance";
+            ashianaLoginMessage(error?.message || "Fingerprint/passkey registration failed. You can still sign in with your PIN.", "error");
+          } finally {
+            window.__ashianaLoginBusy = false;
+            if (button) button.disabled = false;
+          }
+          return false;
+        };
+
         async function updateAshianaBiometricLoginButtons() {
           var biometricButton = document.getElementById("staff-biometric-login-button");
           var registerButton = document.getElementById("staff-biometric-register-button");
           var disableButton = document.getElementById("staff-biometric-disable-button");
           var webPasskeyButton = document.getElementById("staff-passkey-login-button");
           if (!window.AshianaNative?.isAndroid?.()) {
-            if (registerButton) registerButton.style.display = "none";
+            if (registerButton) {
+              registerButton.style.display = window.isSecureContext && navigator.credentials?.create ? "flex" : "none";
+              registerButton.onclick = window.__ashianaRegisterStaffWebPasskey;
+              var registerLabel = registerButton.querySelector("span");
+              if (registerLabel) registerLabel.textContent = "Register Fingerprint for Attendance";
+            }
             if (biometricButton) biometricButton.style.display = "none";
             if (disableButton) disableButton.style.display = "none";
             if (webPasskeyButton) webPasskeyButton.style.display =
               window.isSecureContext && navigator.credentials?.get ? "flex" : "none";
             return;
+          }
+          if (registerButton) {
+            registerButton.onclick = window.__ashianaRegisterStaffBiometric;
+            registerButton.style.display = "flex";
+            var nativeRegisterLabel = registerButton.querySelector("span");
+            if (nativeRegisterLabel) nativeRegisterLabel.textContent = "Register Fingerprint for Attendance";
           }
           if (webPasskeyButton) webPasskeyButton.style.display = "none";
           try {
