@@ -13,6 +13,10 @@
 // the "attendance" and "change_pin" actions validate the JWT themselves.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { generateAuthenticationOptions, verifyAuthenticationResponse } from "npm:@simplewebauthn/server@13.1.2";
+
+const STAFF_PASSKEY_RP_ID = "erskgaur2008-arch.github.io";
+const STAFF_PASSKEY_ORIGIN = "https://erskgaur2008-arch.github.io";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -149,6 +153,179 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action || "attendance");
+
+    // =====================================================================
+    // STAFF PASSKEY LOGIN (Employee ID/email + WebAuthn user verification)
+    // Uses the existing staff passkey credential store. The browser receives
+    // only a short-lived challenge; the private key/biometric data stays local.
+    // =====================================================================
+    if (action === "staff_passkey_login_options") {
+      const loginId = String(body?.login_id || "").trim().slice(0, 120);
+      if (!loginId) return json({ error: "STAFF_ID_REQUIRED" }, 400);
+      const ipLimit = await consume(admin, `staff-ip:${ip}`, PER_IP_MAX, PER_IP_WINDOW);
+      if (ipLimit?.allowed === false) return rateLimited(ipLimit);
+
+      let staff: Record<string, any> | null = null;
+      if (loginId.includes("@")) {
+        staff = await findStaffByEmail(admin, loginId.toLowerCase());
+      } else {
+        const { data, error } = await admin.from("staff").select(STAFF_COLUMNS)
+          .eq("emp_id", loginId.toUpperCase()).eq("status", "ACTIVE").maybeSingle();
+        if (error) throw error;
+        staff = data;
+      }
+      if (!staff || !staff.email || isExpired(staff.valid_thru)) {
+        return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+      }
+
+      const { data: credentials, error: credentialError } = await admin.from("staff_webauthn_credentials")
+        .select("credential_id,transports").eq("staff_id", String(staff.id)).eq("enabled", true);
+      if (credentialError) throw credentialError;
+      if (!credentials?.length) return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+
+      const options = await generateAuthenticationOptions({
+        rpID: STAFF_PASSKEY_RP_ID,
+        userVerification: "required",
+        allowCredentials: credentials.map((row: { credential_id: string; transports?: string[] }) => ({
+          id: row.credential_id,
+          type: "public-key" as const,
+          transports: (row.transports || []) as never,
+        })),
+      });
+      const challengeStaffId = String(staff.id) + ":login";
+      const { error: clearError } = await admin.from("staff_webauthn_challenges").delete()
+        .eq("staff_id", challengeStaffId).eq("purpose", "attendance");
+      if (clearError) throw clearError;
+      const { error: insertError } = await admin.from("staff_webauthn_challenges").insert({
+        staff_id: challengeStaffId,
+        challenge: options.challenge,
+        purpose: "attendance",
+        expires_at: new Date(Date.now() + 120_000).toISOString(),
+      });
+      if (insertError) throw insertError;
+      return json({ options });
+    }
+
+    if (action === "staff_passkey_login_verify") {
+      const loginId = String(body?.login_id || "").trim().slice(0, 120);
+      const assertion = body?.credential as { id?: string } | undefined;
+      if (!loginId || !assertion || typeof assertion.id !== "string") {
+        return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+      }
+      const ipLimit = await consume(admin, `staff-ip:${ip}`, PER_IP_MAX, PER_IP_WINDOW);
+      if (ipLimit?.allowed === false) return rateLimited(ipLimit);
+
+      let staff: Record<string, any> | null = null;
+      if (loginId.includes("@")) {
+        staff = await findStaffByEmail(admin, loginId.toLowerCase());
+      } else {
+        const { data, error } = await admin.from("staff").select(STAFF_COLUMNS)
+          .eq("emp_id", loginId.toUpperCase()).eq("status", "ACTIVE").maybeSingle();
+        if (error) throw error;
+        staff = data;
+      }
+      if (!staff || !staff.email || isExpired(staff.valid_thru)) {
+        return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+      }
+      const identityKey = `staff:${staff.id}`;
+      const staffLimit = await consume(admin, identityKey, PER_STAFF_MAX, PER_STAFF_WINDOW);
+      if (staffLimit?.allowed === false) return rateLimited(staffLimit);
+
+      const { data: credentialRows, error: credentialError } = await admin.from("staff_webauthn_credentials")
+        .select("id,credential_id,public_key,counter,transports,enabled")
+        .eq("staff_id", String(staff.id)).eq("credential_id", assertion.id).eq("enabled", true).limit(1);
+      if (credentialError) throw credentialError;
+      const stored = credentialRows?.[0];
+      if (!stored) return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+
+      const { data: challengeValue, error: challengeError } = await admin.rpc("consume_staff_webauthn_challenge", {
+        p_staff_id: String(staff.id) + ":login",
+        p_purpose: "attendance",
+      });
+      if (challengeError) throw challengeError;
+      if (typeof challengeValue !== "string" || !challengeValue) {
+        return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+      }
+
+      const publicKey = Uint8Array.from(atob(String(stored.public_key).replace(/-/g, "+").replace(/_/g, "/") +
+        "=".repeat((4 - String(stored.public_key).length % 4) % 4)), character => character.charCodeAt(0));
+      const verified = await verifyAuthenticationResponse({
+        response: body.credential as never,
+        expectedChallenge: challengeValue,
+        expectedOrigin: STAFF_PASSKEY_ORIGIN,
+        expectedRPID: STAFF_PASSKEY_RP_ID,
+        credential: {
+          id: stored.credential_id,
+          publicKey,
+          counter: Number(stored.counter),
+          transports: stored.transports || [],
+        },
+        requireUserVerification: true,
+      });
+      if (!verified.verified) return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+
+      const { error: counterError } = await admin.from("staff_webauthn_credentials").update({
+        counter: verified.authenticationInfo.newCounter,
+        last_used_at: new Date().toISOString(),
+      }).eq("id", stored.id).eq("staff_id", String(staff.id));
+      if (counterError) throw counterError;
+
+      // Match the existing PIN login session contract. A random Auth password
+      // is rotated before a one-time magic-link token is exchanged server-side.
+      const staffEmail = String(staff.email).trim().toLowerCase();
+      const { data: authUsers, error: userLookupError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      if (userLookupError) throw userLookupError;
+      const authUser = authUsers.users.find((user: { email?: string; id: string }) =>
+        String(user.email || "").trim().toLowerCase() === staffEmail
+      );
+      if (!authUser) return json({ error: "STAFF_PASSKEY_LOGIN_UNAVAILABLE" }, 401);
+      const { error: passwordSyncError } = await admin.auth.admin.updateUserById(authUser.id, {
+        password: randomSecret(),
+        user_metadata: { staff_id: String(staff.id), emp_id: String(staff.emp_id || "") },
+      });
+      if (passwordSyncError) throw passwordSyncError;
+
+      const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+        type: "magiclink",
+        email: staffEmail,
+      });
+      const tokenHash = link?.properties?.hashed_token;
+      if (linkError || !tokenHash) throw linkError || new Error("Staff Auth session could not be created.");
+      const anon = createClient(supabaseUrl, anonKey, authOpts);
+      const { data: verifiedSession, error: verifyOtpError } = await anon.auth.verifyOtp({
+        type: "email",
+        token_hash: tokenHash,
+      });
+      const session = verifiedSession?.session;
+      if (verifyOtpError || !session?.access_token || !session?.refresh_token) {
+        throw verifyOtpError || new Error("Staff Auth session could not be created.");
+      }
+      await clear(admin, identityKey);
+
+      const staffIdentifier = String(staff.emp_id || "").trim().toUpperCase();
+      if (staffIdentifier) {
+        const { error: activityError } = await admin.from("student_activity_monitor").insert({
+          school_code: "ashiana", role: "staff", user_identifier: staffIdentifier,
+          user_name: String(staff.name || "").trim() || null, enroll_no: staffIdentifier,
+          class_name: null, section: null, platform: "web",
+          event_type: "login_success", status: "success",
+        });
+        if (activityError) console.error("Staff passkey login monitor insert failed:", activityError.message);
+      }
+      return json({
+        success: true,
+        session: {
+          access_token: session.access_token, refresh_token: session.refresh_token,
+          expires_in: session.expires_in, expires_at: session.expires_at,
+          token_type: session.token_type || "bearer", user: session.user || null,
+        },
+        staff: {
+          id: staff.id, emp_id: staff.emp_id, name: staff.name, department: staff.department,
+          role: staff.role, qualification: staff.qualification || "", email: staffEmail,
+          status: staff.status, valid_thru: staff.valid_thru, phone: staff.phone, address: staff.address,
+        },
+      });
+    }
 
     // =====================================================================
     // STAFF LOGIN  (login id = employee id or email, + 4 digit PIN)
