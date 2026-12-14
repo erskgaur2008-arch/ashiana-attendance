@@ -2158,6 +2158,10 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
             <i data-lucide="fingerprint" class="w-4 h-4"></i>
             <span>Sign In with Fingerprint</span>
           </button>
+          <button type="button" id="staff-passkey-login-button" onclick="window.__ashianaStaffWebPasskeyLogin()" style="display:none" class="w-full py-2.5 mt-1 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold rounded-xl text-xs flex items-center justify-center space-x-2 active:scale-[0.99] transition-all">
+            <i data-lucide="fingerprint" class="w-4 h-4"></i>
+            <span>Sign In with Fingerprint</span>
+          </button>
           <button type="button" id="staff-biometric-disable-button" onclick="window.__ashianaDisableStaffBiometric()" style="display:none" class="w-full py-1.5 text-[10px] font-semibold text-slate-500 hover:text-red-600">Remove fingerprint login from this phone</button>
         </form>
 
@@ -3147,6 +3151,134 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
           return false;
         };
 
+        window.__ashianaStaffWebPasskeyLogin = async function () {
+          var button = document.getElementById("staff-passkey-login-button");
+          var label = button?.querySelector("span");
+          var originalLabel = label?.textContent || "Sign In with Fingerprint";
+          if (window.__ashianaLoginBusy) return false;
+          var loginId = String(document.getElementById("teacher-login-id")?.value || "").trim();
+          if (!loginId) {
+            ashianaLoginMessage("Enter your Employee ID or registered email, then tap Sign In with Fingerprint.", "error");
+            return false;
+          }
+          if (!window.isSecureContext || !navigator.credentials?.get) {
+            ashianaLoginMessage("Fingerprint sign-in requires a supported browser and secure HTTPS connection.", "error");
+            return false;
+          }
+          window.__ashianaLoginBusy = true;
+          if (button) button.disabled = true;
+          if (label) label.textContent = "Verifying fingerprint…";
+          try {
+            var client = await ashianaGetTeacherLoginClient();
+            var prepared = await client.functions.invoke("verify-attendance", {
+              body: { action: "staff_passkey_login_options", login_id: loginId }
+            });
+            if (prepared.error || !prepared.data?.options?.challenge) {
+              var prepareMessage = prepared.error?.message || prepared.data?.error || "Fingerprint sign-in is unavailable.";
+              try {
+                var prepareContext = prepared.error?.context;
+                if (prepareContext) {
+                  var preparePayload = await prepareContext.clone().json();
+                  prepareMessage = preparePayload?.error || preparePayload?.message || prepareMessage;
+                }
+              } catch (_) {}
+              if (String(prepareMessage).includes("STAFF_PASSKEY_LOGIN_UNAVAILABLE")) {
+                throw new Error("No fingerprint passkey is registered for this Employee ID. Sign in with your PIN first, then register a passkey in Staff Profile & Settings.");
+              }
+              throw new Error(prepareMessage);
+            }
+            var options = prepared.data.options;
+            var decodeBase64Url = function (value) {
+              var normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+              var raw = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+              return Uint8Array.from(raw, function (character) { return character.charCodeAt(0); });
+            };
+            options.challenge = decodeBase64Url(options.challenge);
+            if (Array.isArray(options.allowCredentials)) {
+              options.allowCredentials = options.allowCredentials.map(function (item) {
+                return Object.assign({}, item, { id: decodeBase64Url(item.id) });
+              });
+            }
+            // Keep this call directly after the button gesture; browsers require
+            // user interaction before presenting the platform authenticator.
+            var credential = await navigator.credentials.get({ publicKey: options });
+            if (!credential?.response) throw new Error("Fingerprint verification was cancelled.");
+            var toBase64Url = function (value) {
+              var bytes = value instanceof ArrayBuffer ? new Uint8Array(value) :
+                ArrayBuffer.isView(value) ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : new Uint8Array(value || []);
+              var raw = "";
+              for (var i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+              return btoa(raw).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+            };
+            var response = credential.response;
+            var credentialJSON = {
+              id: credential.id,
+              rawId: toBase64Url(credential.rawId),
+              type: credential.type || "public-key",
+              authenticatorAttachment: credential.authenticatorAttachment || undefined,
+              clientExtensionResults: credential.getClientExtensionResults?.() || {},
+              response: {
+                authenticatorData: toBase64Url(response.authenticatorData),
+                clientDataJSON: toBase64Url(response.clientDataJSON),
+                signature: toBase64Url(response.signature),
+                userHandle: response.userHandle ? toBase64Url(response.userHandle) : undefined
+              }
+            };
+            var verified = await client.functions.invoke("verify-attendance", {
+              body: { action: "staff_passkey_login_verify", login_id: loginId, credential: credentialJSON }
+            });
+            if (verified.error || !verified.data?.success || !verified.data?.session?.access_token) {
+              var verifyMessage = verified.error?.message || verified.data?.error || "Fingerprint sign-in failed.";
+              try {
+                var verifyContext = verified.error?.context;
+                if (verifyContext) {
+                  var verifyPayload = await verifyContext.clone().json();
+                  verifyMessage = verifyPayload?.error || verifyPayload?.message || verifyMessage;
+                }
+              } catch (_) {}
+              throw new Error(String(verifyMessage).includes("STAFF_PASSKEY_LOGIN_UNAVAILABLE")
+                ? "Fingerprint could not be verified. Check your Employee ID and try again, or use your PIN."
+                : verifyMessage);
+            }
+            var loginResult = verified.data;
+            var mainClient = await ashianaGetMainSupabaseClient();
+            var sessionResult = await mainClient.auth.setSession({
+              access_token: loginResult.session.access_token,
+              refresh_token: loginResult.session.refresh_token
+            });
+            if (sessionResult.error || !sessionResult.data?.user) {
+              throw new Error(sessionResult.error?.message || "Secure Staff session could not be established.");
+            }
+            var staff = loginResult.staff;
+            var pendingStaffUser = {
+              type: "STAFF",
+              staffRecord: {
+                id: staff.id, empId: staff.emp_id, name: staff.name, department: staff.department,
+                role: staff.role, qualification: staff.qualification || "", email: staff.email,
+                avatarUrl: staff.avatar_url || "", gender: staff.gender || "", dob: staff.dob || "",
+                validThru: staff.valid_thru || "", phone: staff.phone || "", address: staff.address || "",
+                pinHash: "", status: staff.status || "ACTIVE"
+              }
+            };
+            sessionStorage.setItem("aps_current_auth_session_v1", JSON.stringify(pendingStaffUser));
+            sessionStorage.setItem("aps_login_handoff_v1", "STAFF");
+            if (typeof window.__ashianaFinishStaffLogin === "function" && window.__ashianaFinishStaffLogin(pendingStaffUser)) {
+              ashianaLoginMessage("Fingerprint verified. Staff portal loaded.", "success");
+              return false;
+            }
+            ashianaLoginMessage("Fingerprint verified. Opening your Staff portal…", "success");
+            window.location.replace(window.location.href.split("#")[0]);
+            return false;
+          } catch (error) {
+            ashianaLoginMessage(error?.message || "Fingerprint sign-in failed. You can still use your 4-digit PIN.", "error");
+            return false;
+          } finally {
+            window.__ashianaLoginBusy = false;
+            if (button) button.disabled = false;
+            if (label) label.textContent = originalLabel;
+          }
+        };
+
         window.__ashianaBiometricStaffLogin = async function () {
           var button = document.getElementById("staff-biometric-login-button");
           if (window.__ashianaLoginBusy) return false;
@@ -3200,10 +3332,16 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
           var biometricButton = document.getElementById("staff-biometric-login-button");
           var registerButton = document.getElementById("staff-biometric-register-button");
           var disableButton = document.getElementById("staff-biometric-disable-button");
+          var webPasskeyButton = document.getElementById("staff-passkey-login-button");
           if (!window.AshianaNative?.isAndroid?.()) {
             if (registerButton) registerButton.style.display = "none";
+            if (biometricButton) biometricButton.style.display = "none";
+            if (disableButton) disableButton.style.display = "none";
+            if (webPasskeyButton) webPasskeyButton.style.display =
+              window.isSecureContext && navigator.credentials?.get ? "flex" : "none";
             return;
           }
+          if (webPasskeyButton) webPasskeyButton.style.display = "none";
           try {
             var available = await window.AshianaNative.staffBiometricAvailable();
             // Always expose registration on Android so staff can see a helpful
