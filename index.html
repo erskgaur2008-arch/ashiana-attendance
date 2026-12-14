@@ -3155,6 +3155,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
           var button = document.getElementById("staff-passkey-login-button");
           var label = button?.querySelector("span");
           var originalLabel = label?.textContent || "Sign In with Fingerprint";
+          var passkeyLoginStage = "starting";
           if (window.__ashianaLoginBusy) return false;
           var loginId = String(document.getElementById("teacher-login-id")?.value || "").trim();
           if (!loginId) {
@@ -3169,6 +3170,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
           if (button) button.disabled = true;
           if (label) label.textContent = "Verifying fingerprint…";
           try {
+            passkeyLoginStage = "requesting authentication options";
             var client = await ashianaGetTeacherLoginClient();
             var prepared = await client.functions.invoke("verify-attendance", {
               body: { action: "staff_passkey_login_options", login_id: loginId }
@@ -3187,6 +3189,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
               }
               throw new Error(prepareMessage);
             }
+            passkeyLoginStage = "preparing device prompt";
             var options = prepared.data.options;
             var decodeBase64Url = function (value) {
               var normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
@@ -3201,6 +3204,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
             }
             // Keep this call directly after the button gesture; browsers require
             // user interaction before presenting the platform authenticator.
+            passkeyLoginStage = "waiting for device fingerprint/passkey prompt";
             var credential = await navigator.credentials.get({ publicKey: options });
             if (!credential?.response) throw new Error("Fingerprint verification was cancelled.");
             var toBase64Url = function (value) {
@@ -3210,6 +3214,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
               for (var i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
               return btoa(raw).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
             };
+            passkeyLoginStage = "reading the device credential";
             var response = credential.response;
             var credentialJSON = {
               id: credential.id,
@@ -3224,6 +3229,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
                 userHandle: response.userHandle ? toBase64Url(response.userHandle) : undefined
               }
             };
+            passkeyLoginStage = "verifying the device credential with the school server";
             var verified = await client.functions.invoke("verify-attendance", {
               body: { action: "staff_passkey_login_verify", login_id: loginId, credential: credentialJSON }
             });
@@ -3241,6 +3247,7 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
                 : verifyMessage);
             }
             var loginResult = verified.data;
+            passkeyLoginStage = "creating the secure Staff session";
             var mainClient = await ashianaGetMainSupabaseClient();
             var sessionResult = await mainClient.auth.setSession({
               access_token: loginResult.session.access_token,
@@ -3270,7 +3277,12 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
             window.location.replace(window.location.href.split("#")[0]);
             return false;
           } catch (error) {
-            ashianaLoginMessage(error?.message || "Fingerprint sign-in failed. You can still use your 4-digit PIN.", "error");
+            console.error("[Ashiana Staff Web Passkey Login] Failed during: " + passkeyLoginStage, error, error?.stack || "");
+            var passkeyErrorMessage = error?.message || "Fingerprint sign-in failed. You can still use your 4-digit PIN.";
+            if (String(passkeyErrorMessage).includes("g is not defined")) {
+              passkeyErrorMessage = "Website JavaScript error during " + passkeyLoginStage + ". Please use your PIN for now; the error has been logged for diagnosis.";
+            }
+            ashianaLoginMessage(passkeyErrorMessage, "error");
             return false;
           } finally {
             window.__ashianaLoginBusy = false;
@@ -3388,6 +3400,38 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
                 throw new Error(verifyMessage);
               }
               var accessToken = String(verified.data.session.access_token);
+
+              // Never ask the browser to create a second credential when this staff
+              // account already has one. The authenticator may reject duplicates
+              // before the server receives registration-verify.
+              var passkeyStatus = await client.functions.invoke("staff-passkeys", {
+                body: { action: "status" },
+                headers: { Authorization: "Bearer " + accessToken }
+              });
+              if (passkeyStatus.error || !passkeyStatus.data) {
+                var statusMessage = passkeyStatus.data?.error || passkeyStatus.error?.message || "Could not check existing fingerprint registration.";
+                try {
+                  var statusContext = passkeyStatus.error?.context;
+                  if (statusContext?.clone) {
+                    var statusPayload = await statusContext.clone().json();
+                    statusMessage = statusPayload?.error || statusPayload?.message || statusMessage;
+                  }
+                } catch (_) {}
+                throw new Error(statusMessage);
+              }
+              if (Number(passkeyStatus.data.credential_count || 0) > 0) {
+                pendingLoginStaffPasskeyRegistration = null;
+                var loginButton = document.getElementById("staff-passkey-login-button");
+                var pinInput = document.getElementById("teacher-login-pin");
+                if (pinInput) pinInput.value = "";
+                if (button) button.style.display = "none";
+                if (loginButton && window.isSecureContext && navigator.credentials?.get) {
+                  loginButton.style.display = "flex";
+                }
+                ashianaLoginMessage("A fingerprint/passkey is already registered for this staff account. Tap Sign In with Fingerprint instead. Your PIN login remains available.", "info");
+                return false;
+              }
+
               if (label) label.textContent = "Preparing secure registration…";
               var prepared = await client.functions.invoke("staff-passkeys", {
                 body: { action: "registration-options", current_pin: pin },
