@@ -12,6 +12,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'supabase/functions/portal-passkeys/**'
+      - 'supabase/functions/verify-attendance/**'
       - 'supabase/migrations/20261027000200_admin_student_portal_passkeys.sql'
       - 'supabase/config.toml'
       - '.github/workflows/portal-passkey-validation.yml'
@@ -51,6 +52,8 @@ jobs:
         run: python .github/scripts/check-inline-javascript.py
       - name: Type-check portal passkeys Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/portal-passkeys/index.ts
+      - name: Type-check staff login and attendance Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/verify-attendance/index.ts
       - name: Validate migration SQL syntax
         run: |
           python -m pip install --disable-pip-version-check pglast
