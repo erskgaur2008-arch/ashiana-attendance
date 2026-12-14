@@ -202,6 +202,27 @@
     return true;
   }
 
+  async function authenticateAdminPasswordUnlock(password) {
+    const before = currentRole();
+    const expectedEmail = String(before?.auth?.username || before?.auth?.email || "").trim().toLowerCase();
+    if (!expectedEmail) throw new Error("The current Admin account could not be identified. Sign in again.");
+    const value = String(password || "");
+    if (!value) throw new Error("Enter your Admin password to unlock the portal.");
+    const client = await authClient();
+    const { data, error } = await client.auth.signInWithPassword({ email: expectedEmail, password: value });
+    if (error || !data?.user) throw new Error("Admin password verification failed. Check the password and try again.");
+    const verified = await client.auth.getUser();
+    const email = String(verified.data?.user?.email || data.user.email || "").trim().toLowerCase();
+    const { data: authorization, error: authorizationError } = await client.rpc("authorize_admin_login");
+    if (verified.error || authorizationError || !authorization?.authorized || email !== expectedEmail) {
+      await client.auth.signOut({ scope: "local" });
+      throw new Error(authorizationError?.message || "This account is not authorized to unlock the current Admin portal.");
+    }
+    unlockOverlay();
+    toast("Admin identity verified. Portal unlocked.", "success");
+    return true;
+  }
+
   async function authenticateStudentPasskey(purpose) {
     const extra = {};
     if (purpose === "unlock") {
@@ -283,8 +304,14 @@
     title.textContent = "Portal locked";
     title.style.cssText = "font-size:24px;font-weight:800;margin:0 0 8px";
     const desc = document.createElement("p");
-    desc.textContent = "Verify your account passkey to continue.";
+    desc.textContent = role === "admin"
+      ? "Verify your Admin passkey or re-enter your Admin password to continue."
+      : "Verify your account passkey to continue.";
     desc.style.cssText = "font-size:14px;opacity:.9;margin:0 0 22px";
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.style.cssText = "font-size:12px;color:#fecaca;min-height:18px;margin:12px 0 0";
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = "Unlock with Passkey";
@@ -295,12 +322,42 @@
       try {
         await authenticatePasskey(role, "unlock");
       } catch (error) {
-        toast(error.message || "Passkey verification failed.", "error");
+        status.textContent = error.message || "Passkey verification failed.";
         button.disabled = false;
         button.textContent = "Unlock with Passkey";
       }
     });
     card.append(title, desc, button);
+    if (role === "admin") {
+      const password = document.createElement("input");
+      password.type = "password";
+      password.autocomplete = "current-password";
+      password.placeholder = "Admin account password";
+      password.setAttribute("aria-label", "Admin account password");
+      password.style.cssText = "box-sizing:border-box;width:100%;margin-top:14px;padding:13px 14px;border-radius:10px;border:1px solid #a7f3d0;background:white;color:#064e3b;font-size:15px";
+      const passwordButton = document.createElement("button");
+      passwordButton.type = "button";
+      passwordButton.textContent = "Unlock with Admin Password";
+      passwordButton.style.cssText = "width:100%;margin-top:9px;padding:13px;border-radius:12px;background:#d1fae5;color:#064e3b;font-weight:800";
+      passwordButton.addEventListener("click", async () => {
+        passwordButton.disabled = true;
+        passwordButton.textContent = "Verifying Admin account...";
+        status.textContent = "";
+        try {
+          await authenticateAdminPasswordUnlock(password.value);
+          password.value = "";
+        } catch (error) {
+          status.textContent = error.message || "Admin password verification failed.";
+          passwordButton.disabled = false;
+          passwordButton.textContent = "Unlock with Admin Password";
+        }
+      });
+      password.addEventListener("keydown", event => {
+        if (event.key === "Enter") passwordButton.click();
+      });
+      card.append(password, passwordButton);
+    }
+    card.append(status);
     overlay.append(card);
     document.body.append(overlay);
   }
