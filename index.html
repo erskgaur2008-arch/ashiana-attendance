@@ -3388,6 +3388,38 @@ body.admin-menu-open{overflow:visible;touch-action:pan-y}
                 throw new Error(verifyMessage);
               }
               var accessToken = String(verified.data.session.access_token);
+
+              // Never ask the browser to create a second credential when this staff
+              // account already has one. The authenticator may reject duplicates
+              // before the server receives registration-verify.
+              var passkeyStatus = await client.functions.invoke("staff-passkeys", {
+                body: { action: "status" },
+                headers: { Authorization: "Bearer " + accessToken }
+              });
+              if (passkeyStatus.error || !passkeyStatus.data) {
+                var statusMessage = passkeyStatus.data?.error || passkeyStatus.error?.message || "Could not check existing fingerprint registration.";
+                try {
+                  var statusContext = passkeyStatus.error?.context;
+                  if (statusContext?.clone) {
+                    var statusPayload = await statusContext.clone().json();
+                    statusMessage = statusPayload?.error || statusPayload?.message || statusMessage;
+                  }
+                } catch (_) {}
+                throw new Error(statusMessage);
+              }
+              if (Number(passkeyStatus.data.credential_count || 0) > 0) {
+                pendingLoginStaffPasskeyRegistration = null;
+                var loginButton = document.getElementById("staff-passkey-login-button");
+                var pinInput = document.getElementById("teacher-login-pin");
+                if (pinInput) pinInput.value = "";
+                if (button) button.style.display = "none";
+                if (loginButton && window.isSecureContext && navigator.credentials?.get) {
+                  loginButton.style.display = "flex";
+                }
+                ashianaLoginMessage("A fingerprint/passkey is already registered for this staff account. Tap Sign In with Fingerprint instead. Your PIN login remains available.", "info");
+                return false;
+              }
+
               if (label) label.textContent = "Preparing secure registration…";
               var prepared = await client.functions.invoke("staff-passkeys", {
                 body: { action: "registration-options", current_pin: pin },
