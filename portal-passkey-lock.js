@@ -698,7 +698,7 @@
     installStudentFingerprintLoginControls().catch(error => console.warn("Student fingerprint controls unavailable:", error?.message || error));
     // Browser/PWA passkey login is separate from the native Android biometric
     // bridge. It is offered on HTTPS wherever WebAuthn is available.
-    if (!isNative()) installStudentLoginButton();
+    if (!isNative() && window.isSecureContext && navigator.credentials?.get) installStudentLoginButton();
     const current = currentRole();
     if (!current) {
       setupPrompted = { admin: false, student: false };
