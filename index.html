@@ -7717,8 +7717,18 @@ const REPORT_CARD_PROFILES={
     subjects:['English','Hindi','Mathematics','Science','Social Science'],
     gradeSubjects:['Computer','Art & Craft','G.K.'],
     terms:[
-      {label:'TERM 1',components:[{type:'Unit Test-I',label:'Unit Test I',max:30},{type:'Internal Assessment-I',label:'Internal Ass. I',max:20},{type:'Half-Yearly',label:'Half Yearly',max:50}]},
-      {label:'TERM 2',components:[{type:'Unit Test-II',label:'Unit Test II',max:30},{type:'Internal Assessment-II',label:'Internal Ass. II',max:20},{type:'Annual',label:'Annual',max:50}]}
+      {label:'TERM 1',components:[{type:'Unit Test-I',label:'Unit Test I',max:30},{type:'Internal Assessment-I',label:'Internal Ass. I',max:20}]},
+      {label:'TERM 2',components:[{type:'Unit Test-II',label:'Unit Test II',max:30},{type:'Internal Assessment-II',label:'Internal Ass. II',max:20}]}
+    ]
+  },
+  class_ix_result_cum_marksheet:{
+    title:'Class IX',
+    gradeAssessmentType:'Annual',
+    subjects:['English','Hindi','Mathematics','Science','Social Science'],
+    gradeSubjects:['Computer','Art & Craft','G.K.'],
+    terms:[
+      {label:'TERM 1',components:[{type:'Half-Yearly',label:'Half Yearly',max:80},{type:'Internal Assessment-I',label:'Internal Ass. I',max:20}]},
+      {label:'TERM 2',components:[{type:'Annual',label:'Annual',max:80},{type:'Internal Assessment-II',label:'Internal Ass. II',max:20}]}
     ]
   },
   class_vi_viii_result_cum_marksheet:{
@@ -7733,8 +7743,9 @@ const REPORT_CARD_PROFILES={
   }
 };
 function reportCardProfileForClass(className,format){
-  const explicit=REPORT_CARD_PROFILES[String(format||'').trim()];if(explicit)return explicit;
   const level=reportCardClassLevel(className);
+  if(level===9)return REPORT_CARD_PROFILES.class_ix_result_cum_marksheet;
+  const explicit=REPORT_CARD_PROFILES[String(format||'').trim()];if(explicit)return explicit;
   return level===3||level===4?REPORT_CARD_PROFILES.class_iii_iv_result_cum_marksheet:level===5?REPORT_CARD_PROFILES.class_v_result_cum_marksheet:level>=6&&level<=8?REPORT_CARD_PROFILES.class_vi_viii_result_cum_marksheet:null;
 }
 function reportCardClassLevel(className){
@@ -7743,7 +7754,7 @@ function reportCardClassLevel(className){
 }
 function reportCardPromotedClass(className){
   const level=reportCardClassLevel(className);
-  return ({3:'IV',4:'V',5:'VI',6:'VII',7:'VIII',8:'IX'})[level]||'—';
+  return ({3:'IV',4:'V',5:'VI',6:'VII',7:'VIII',8:'IX',9:'X'})[level]||'—';
 }
 function reportCardDateLabel(value){
   if(!value)return '—';
@@ -8516,7 +8527,7 @@ function reportCardGradeForPercent(percent){
 function renderCumulativeStudentReportCard(data,cards,profile,session){
   const studentData={...(currentAuthUser?.studentRecord||{}),...(data||{})};
   const classLevel=reportCardClassLevel(studentData.class_name);
-  const usesCompactGradeSection=classLevel>=5&&classLevel<=8;
+  const usesCompactGradeSection=classLevel>=5&&classLevel<=9;
   const configuredSubjects=new Map();
   (Array.isArray(cards)?cards:[]).forEach(card=>(Array.isArray(card?.subjects)?card.subjects:[]).forEach(subject=>{
     const name=String(subject?.name||subject?.code||'').trim(),key=reportCardNormalizeAssessment(name);
@@ -8539,8 +8550,9 @@ function renderCumulativeStudentReportCard(data,cards,profile,session){
     const points=Number(subject.marks);
     return {complete:true,points,label:formatMark(points)};
   };
+  const grandMax=profile.terms.reduce((sum,term)=>sum+term.components.reduce((termSum,component)=>termSum+Number(component.max||0),0),0);
   const termHeaders=profile.terms.map(term=>'<th colspan="'+(term.components.length+1)+'" class="border border-slate-300 bg-slate-100 px-2 py-2 text-center">'+studentEscape(term.label)+'</th>').join('');
-  const componentHeaders=profile.terms.map(term=>term.components.map(component=>'<th class="min-w-[78px] border border-slate-300 px-2 py-2 text-center font-semibold">'+studentEscape(component.label)+'<span class="block text-[9px] text-slate-500">('+component.max+')</span></th>').join('')+'<th class="min-w-[82px] border border-slate-300 bg-slate-50 px-2 py-2 text-center font-extrabold">Total Marks<span class="block text-[9px] text-slate-500">(100)</span></th>').join('');
+  const componentHeaders=profile.terms.map(term=>{const termMax=term.components.reduce((sum,component)=>sum+Number(component.max||0),0);return term.components.map(component=>'<th class="min-w-[78px] border border-slate-300 px-2 py-2 text-center font-semibold">'+studentEscape(component.label)+'<span class="block text-[9px] text-slate-500">('+component.max+')</span></th>').join('')+'<th class="min-w-[82px] border border-slate-300 bg-slate-50 px-2 py-2 text-center font-extrabold">Total Marks<span class="block text-[9px] text-slate-500">('+termMax+')</span></th>';}).join('');
   const rows=scholasticSubjects.map((name,index)=>{
     const termResults=profile.terms.map(term=>{
       const cells=term.components.map(component=>markResult(findCard(component.type),name));
@@ -8549,7 +8561,7 @@ function renderCumulativeStudentReportCard(data,cards,profile,session){
     });
     const grandComplete=termResults.every(term=>term.complete),grandTotal=termResults.reduce((sum,term)=>sum+term.total,0);
     const cells=termResults.map(term=>term.cells.map(cell=>'<td class="border border-slate-300 px-2 py-2 text-center">'+studentEscape(cell.label)+'</td>').join('')+'<td class="border border-slate-300 bg-slate-50 px-2 py-2 text-center font-bold">'+(term.complete?formatMark(term.total):'—')+'</td>').join('');
-    const grand=grandComplete?formatMark(grandTotal):'—',grade=grandComplete?reportCardGradeForPercent(grandTotal/2):'-';
+    const grand=grandComplete?formatMark(grandTotal):'—',grade=grandComplete?reportCardGradeForPercent(grandMax>0?grandTotal*100/grandMax:null):'-';
     return '<tr><td class="border border-slate-300 px-2 py-2 text-center">'+(index+1)+'</td><th class="min-w-[135px] border border-slate-300 px-2 py-2 text-left font-semibold">'+studentEscape(name)+'</th>'+cells+'<td class="border border-slate-300 bg-indigo-50 px-2 py-2 text-center font-bold">'+studentEscape(grand)+'</td><td class="border border-slate-300 bg-indigo-50 px-2 py-2 text-center font-extrabold text-indigo-800">'+studentEscape(grade)+'</td></tr>';
   }).join('');
   const gradeCard=findCard(profile.gradeAssessmentType);
@@ -8574,7 +8586,7 @@ function renderCumulativeStudentReportCard(data,cards,profile,session){
   const schoolLogo=studentEscape(schoolIdentity.logo_url||new URL('logo 2.png',window.location.href).href);
   const schoolHeader='<header class="border-b-4 border-rose-600 bg-white px-3 py-3 sm:px-5 sm:py-4"><div class="report-card-school-brand"><img src="./assets/report-card-cbse-emblem.png" alt="School affiliation emblem" width="88" height="92"><div class="min-w-0 text-center"><h3 class="font-black tracking-wide text-slate-900">'+schoolName+'</h3>'+(schoolAffiliation?'<p class="mt-1 text-[10px] font-bold text-rose-700 sm:text-xs">'+schoolAffiliation+'</p>':'')+(schoolAddress?'<p class="text-[9px] text-slate-700 sm:text-[11px]">'+schoolAddress+'</p>':'')+(schoolEmail?'<p class="text-[9px] text-emerald-700 sm:text-[11px]">Email Id: '+schoolEmail+'</p>':'')+(schoolWebsite?'<p class="text-[9px] text-emerald-700 sm:text-[11px]">School Website: '+schoolWebsite+'</p>':'')+(schoolPhone?'<p class="text-[9px] text-slate-700 sm:text-[11px]">'+schoolPhone+'</p>':'')+'</div><img src="'+schoolLogo+'" alt="'+schoolName+' logo" width="96" height="96"></div><div class="mt-3 grid grid-cols-1 gap-x-8 gap-y-1 rounded-md border border-slate-300 p-2 text-[10px] text-slate-800 sm:grid-cols-2 sm:text-xs"><div><b>STUDENT&#39;S NAME:</b> '+studentEscape(studentData.student_name||'—')+'</div><div><b>ADMISSION NUMBER:</b> '+studentEscape(studentData.enroll_no||'—')+'</div><div><b>CLASS:</b> '+studentEscape(classLabel||'—')+'</div><div><b>DATE OF BIRTH:</b> '+studentEscape(reportCardDateLabel(studentData.dob))+'</div><div><b>FATHER&#39;S NAME:</b> '+studentEscape(studentData.father_name||'—')+'</div><div><b>MOTHER&#39;S NAME:</b> '+studentEscape(studentData.mother_name||'—')+'</div></div><p class="mt-3 rounded bg-slate-500 px-3 py-1 text-center text-xs font-bold text-white">Academic Session: '+studentEscape(session||'')+'</p><p class="mt-3 text-center text-sm font-extrabold tracking-wide text-slate-900">RESULT CUM MARKSHEET</p></header>';
   const promotionSection='<section class="grid grid-cols-1 gap-2 rounded-md border border-slate-300 bg-slate-50 p-3 text-xs font-bold text-slate-800 sm:grid-cols-3"><div>Promoted to Class: '+studentEscape(reportCardPromotedClass(studentData.class_name))+'</div><div>Place: Chandigarh</div><div>Date: '+studentEscape(reportDate)+'</div></section>';
-  const reportTable='<section><h4 class="mb-2 text-sm font-extrabold text-slate-900">'+scholasticHeading+'</h4><div class="overflow-x-auto rounded-lg"><table class="w-full min-w-[990px] border-collapse text-[10px] sm:text-[11px]"><thead><tr><th rowspan="2" class="min-w-[42px] border border-slate-300 bg-slate-50 px-2 py-2">S.No.</th><th rowspan="2" class="min-w-[135px] border border-slate-300 bg-slate-50 px-2 py-2 text-left">Subject</th>'+termHeaders+'<th rowspan="2" class="min-w-[78px] border border-slate-300 bg-indigo-50 px-2 py-2 text-center">Grand Total<span class="block text-[9px] text-slate-500">(200)</span></th><th rowspan="2" class="min-w-[55px] border border-slate-300 bg-indigo-50 px-2 py-2 text-center">Grade</th></tr><tr>'+componentHeaders+'</tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+  const reportTable='<section><h4 class="mb-2 text-sm font-extrabold text-slate-900">'+scholasticHeading+'</h4><div class="overflow-x-auto rounded-lg"><table class="w-full min-w-[990px] border-collapse text-[10px] sm:text-[11px]"><thead><tr><th rowspan="2" class="min-w-[42px] border border-slate-300 bg-slate-50 px-2 py-2">S.No.</th><th rowspan="2" class="min-w-[135px] border border-slate-300 bg-slate-50 px-2 py-2 text-left">Subject</th>'+termHeaders+'<th rowspan="2" class="min-w-[78px] border border-slate-300 bg-indigo-50 px-2 py-2 text-center">Grand Total<span class="block text-[9px] text-slate-500">('+grandMax+')</span></th><th rowspan="2" class="min-w-[55px] border border-slate-300 bg-indigo-50 px-2 py-2 text-center">Grade</th></tr><tr>'+componentHeaders+'</tr></thead><tbody>'+rows+'</tbody></table></div></section>';
   return '<div class="student-report-card-wrap"><div class="student-report-card-print-button mb-2 flex justify-end"><button type="button" onclick="printStudentReportCard(this)" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">Print Report Card</button></div><article class="student-report-card overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">'+schoolHeader+'<div class="space-y-4 p-3 sm:p-4">'+reportTable+gradeSection+promotionSection+'<p class="text-[10px] text-slate-500">Only admin-approved results are shown. A dash means that assessment has not been published yet.</p><footer class="flex justify-between border-t border-slate-200 pt-6 text-[10px] font-semibold text-slate-700"><span>Class Teacher</span><span class="text-right">Principal<br>Ashiana Public School</span></footer></div></article></div>';
 }
 function studentPortalAvatarMarkup(name,photoUrl,sizeClass="w-11 h-11"){
