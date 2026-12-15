@@ -20720,51 +20720,70 @@ body.admin-utility-page-open{overflow:hidden!important}
       showToast('Could not print the visiting card: '+message,'error');
     }
   };
+  let schoolVCardPreparedShareFile=null;
   window.shareSchoolVCardImage=async function(){
     if(!schoolVCardPayload){showToast('Wait for the school contact card to finish loading.','info');return;}
     const status=document.getElementById('school-vcard-status');
     const flipped=Boolean(document.getElementById('school-vcard-flip')?.classList.contains('is-flipped'));
     const face=document.getElementById(flipped?'school-vcard-back':'school-vcard-front');
-    let stage=null;
+    const fileName=schoolVCardFileBaseName()+'-Visiting-Card-'+(flipped?'Back':'Front')+'.png';
     try{
-      if(status)status.textContent='Preparing a high-quality image of the '+(flipped?'back':'front')+' of the visiting card…';
+      // A prepared file must be shared directly from the next button gesture.
+      // Calling navigator.share after html2canvas/toBlob awaits loses transient user activation.
+      if(schoolVCardPreparedShareFile?.name===fileName){
+        const readyFile=schoolVCardPreparedShareFile;
+        if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.saveBlob==='function'){
+          await window.AshianaNative.saveBlob(readyFile,fileName,'image/png');
+          schoolVCardPreparedShareFile=null;
+          if(status)status.textContent='The visiting card image was sent to the Android share/save sheet.';
+          return;
+        }
+        if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[readyFile]}))){
+          const shareRequest=navigator.share({title:'Ashiana Public School Visiting Card',files:[readyFile]});
+          await shareRequest;
+          schoolVCardPreparedShareFile=null;
+          if(status)status.textContent='The visiting card image was shared.';
+          return;
+        }
+        const url=URL.createObjectURL(readyFile),link=document.createElement('a');
+        link.href=url;link.download=fileName;document.body.appendChild(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1500);
+        schoolVCardPreparedShareFile=null;
+        if(status)status.textContent='The visiting card PNG has been downloaded. You can share it from your gallery.';
+        return;
+      }
+      if(status)status.textContent='Preparing the '+(flipped?'back':'front')+' image. When it is ready, tap Share as Image once more to open the share sheet.';
       await ensureSchoolVCardCaptureLibrary();
       const clone=cloneSchoolVCardFace(face);
-      stage=document.createElement('div');
+      const stage=document.createElement('div');
       stage.setAttribute('aria-hidden','true');
       stage.id='school-vcard-image-export-stage';
       stage.style.cssText='position:fixed;left:0;top:0;width:1200px;height:686px;overflow:visible;background:#fff;visibility:hidden;z-index:-1;pointer-events:none;';
       stage.appendChild(clone);
       document.body.appendChild(stage);
-      await Promise.all(Array.from(clone.querySelectorAll('img')).map(img=>{
-        if(img.complete&&img.naturalWidth>0)return Promise.resolve();
-        return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
-      }));
-      const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,width:1200,height:686,windowWidth:1200,windowHeight:686,onclone:clonedDocument=>{const exportStage=clonedDocument.getElementById('school-vcard-image-export-stage');if(exportStage){exportStage.style.visibility='visible';exportStage.style.zIndex='1';}}});
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-      if(!blob)throw new Error('The visiting card image could not be created. Please retry.');
-      const fileName=schoolVCardFileBaseName()+'-Visiting-Card-'+(flipped?'Back':'Front')+'.png';
-      if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.saveBlob==='function'){
-        await window.AshianaNative.saveBlob(blob,fileName,'image/png');
-        if(status)status.textContent='The visiting card image is ready to save or share from the Android sharing menu.';
-        return;
-      }
-      const file=new File([blob],fileName,{type:'image/png'});
-      if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
-        await navigator.share({title:'Ashiana Public School Visiting Card',files:[file]});
-        if(status)status.textContent='The visiting card image was shared.';
-      }else{
-        const url=URL.createObjectURL(blob),link=document.createElement('a');
-        link.href=url;link.download=fileName;document.body.appendChild(link);link.click();link.remove();
-        setTimeout(()=>URL.revokeObjectURL(url),1500);
-        if(status)status.textContent='The visiting card PNG image has been downloaded. You can now share it from your gallery.';
+      try{
+        await Promise.all(Array.from(clone.querySelectorAll('img')).map(img=>{
+          if(img.complete&&img.naturalWidth>0)return Promise.resolve();
+          return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
+        }));
+        const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,width:1200,height:686,windowWidth:1200,windowHeight:686,onclone:clonedDocument=>{const exportStage=clonedDocument.getElementById('school-vcard-image-export-stage');if(exportStage){exportStage.style.visibility='visible';exportStage.style.zIndex='1';}}});
+        const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error('The visiting card PNG could not be created.')),'image/png'));
+        const file=new File([blob],fileName,{type:'image/png'});
+        if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.saveBlob==='function'){
+          await window.AshianaNative.saveBlob(blob,fileName,'image/png');
+          if(status)status.textContent='The visiting card image was sent to the Android share/save sheet.';
+          return;
+        }
+        schoolVCardPreparedShareFile=file;
+        if(status)status.textContent='Image ready. Tap Share as Image again to open Android sharing, or save the PNG if sharing is unavailable.';
+        showToast('Visiting card image is ready. Tap Share as Image once more to share it.','success');
+      }finally{
+        stage.remove();
       }
     }catch(error){
       const message=String(error?.message||error||'Unknown image sharing error');
       if(status)status.textContent='Could not prepare the visiting card image: '+message;
-      showToast('Could not share the visiting card image: '+message,'error');
-    }finally{
-      stage?.remove();
+      showToast('Could not prepare the visiting card image: '+message,'error');
     }
   };
   window.addEventListener('ashiana:school-profile-updated',event=>{
