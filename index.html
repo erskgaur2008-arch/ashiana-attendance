@@ -20818,9 +20818,6 @@ body.admin-utility-page-open{overflow:hidden!important}
         schoolVCardPreparedShareFile=file;
         if(status)status.textContent='Image ready. Tap Share as Image again to open Android sharing, or save the PNG if sharing is unavailable.';
         showToast('Visiting card image is ready. Tap Share as Image once more to share it.','success');
-      }finally{
-        stage.remove();
-      }
     }catch(error){
       const message=String(error?.message||error||'Unknown image sharing error');
       if(status)status.textContent='Could not prepare the visiting card image: '+message;
