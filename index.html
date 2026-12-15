@@ -1673,6 +1673,27 @@
  #school-vcard-back .school-vcard-qr{flex-basis:108px;width:108px;height:108px;min-width:108px;min-height:108px}
 }
 @media(max-width:480px){.school-vcard-face{border-radius:16px}.school-vcard-back-content{grid-template-columns:minmax(0,1fr) 118px;gap:2%;padding:4%}.school-vcard-contact-details{gap:5px}.school-vcard-contact-row{gap:5px}.school-vcard-qr-column{width:118px;padding-left:6px}.school-vcard-qr{flex-basis:108px;width:108px;height:108px;min-width:108px;min-height:108px;padding:7px}.school-vcard-back-header{gap:7px;padding:6px 10px}}
+/* Portrait single-page VCard back; the front face keeps its original landscape layout. */
+.school-vcard-flip.is-flipped .school-vcard-flipper{aspect-ratio:3/4}
+#school-vcard-back .school-vcard-back-header{height:18%;flex-direction:column;justify-content:center;gap:4px;padding:6px 14px}
+#school-vcard-back .school-vcard-back-logo{width:clamp(54px,9vw,88px);height:clamp(54px,9vw,88px);padding:3px}
+#school-vcard-back .school-vcard-back-name{max-width:94%;font-size:clamp(18px,3vw,30px);line-height:1.08;letter-spacing:.04em}
+#school-vcard-back .school-vcard-back-content{inset:18% 0 0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:clamp(8px,1.6vw,16px);padding:3% 6% 4%}
+#school-vcard-back .school-vcard-qr-column{order:-1;width:100%;padding:0;border:0;gap:clamp(6px,1vw,10px)}
+#school-vcard-back .school-vcard-qr{width:clamp(150px,38vw,250px);height:clamp(150px,38vw,250px);min-width:clamp(150px,38vw,250px);min-height:clamp(150px,38vw,250px);flex:0 0 auto;padding:7px;border:2px solid #08794c;border-radius:14px}
+#school-vcard-back .school-vcard-qr-column>span{font-size:clamp(12px,2vw,17px);line-height:1.15;padding:8px 18px;border:2px solid #c9a64c;border-radius:999px}
+#school-vcard-back .school-vcard-contact-details{width:100%;flex:0 0 auto;gap:clamp(7px,1.1vw,12px)}
+#school-vcard-back .school-vcard-contact-row{width:100%;box-sizing:border-box;gap:clamp(8px,1.4vw,14px);padding:clamp(7px,1.25vw,12px) clamp(9px,1.5vw,15px);border:1px solid #0b7045;border-radius:12px;background:linear-gradient(90deg,#f0f8f2,#fff);font-size:clamp(13px,2vw,18px);line-height:1.2;text-align:left}
+#school-vcard-back .school-vcard-contact-row:not(:last-child){padding-bottom:clamp(7px,1.25vw,12px);border-bottom:1px solid #0b7045}
+#school-vcard-back .school-vcard-contact-row svg{width:clamp(20px,3vw,28px);height:clamp(20px,3vw,28px);padding:8px;box-sizing:content-box;border-radius:9px;background:#086b42;color:#fff;flex:0 0 auto}
+#school-vcard-back .school-vcard-contact-row>span{flex:1 1 auto;min-width:0;max-width:100%;text-align:left;white-space:pre-line;overflow-wrap:anywhere;word-break:normal;font-size:inherit}
+@media(max-width:480px){
+ #school-vcard-back .school-vcard-back-name{font-size:clamp(16px,4.3vw,20px)}
+ #school-vcard-back .school-vcard-qr{width:clamp(138px,40vw,165px);height:clamp(138px,40vw,165px);min-width:clamp(138px,40vw,165px);min-height:clamp(138px,40vw,165px)}
+ #school-vcard-back .school-vcard-contact-row{font-size:clamp(11px,3.15vw,14px);gap:7px;padding:7px 8px}
+ #school-vcard-back .school-vcard-contact-row svg{width:17px;height:17px;padding:6px}
+ #school-vcard-back .school-vcard-qr-column>span{font-size:11px;padding:6px 12px}
+}
 @media(prefers-reduced-motion:reduce){.school-vcard-flipper{transition:none}}
 @media print{
  @page{size:A4 landscape;margin:12mm}
@@ -20544,11 +20565,11 @@ body.admin-utility-page-open{overflow:hidden!important}
     const lines=['BEGIN:VCARD','VERSION:3.0','N:'+encodedName+';;;;','FN:'+encodedName];
     const address=String(identity.school_address||'').trim();
     const phone=String(identity.phone_number||'').trim();
-    const email=String(identity.email_address||'').trim();
+    const emails=[identity.email_address,identity.alternate_email_address].map(value=>String(value||'').trim()).filter(Boolean);
     const website=String(identity.website_url||'').trim();
     if(address)lines.push('ADR:;;'+escapeSchoolVCardField(address)+';;;;');
     if(phone)lines.push('TEL:'+escapeSchoolVCardField(phone));
-    if(email)lines.push('EMAIL:'+escapeSchoolVCardField(email));
+    emails.forEach(email=>lines.push('EMAIL;TYPE=INTERNET:'+escapeSchoolVCardField(email)));
     if(website)lines.push('URL:'+escapeSchoolVCardField(website));
     lines.push('END:VCARD');
     return lines.join('\r\n');
@@ -20578,16 +20599,19 @@ body.admin-utility-page-open{overflow:hidden!important}
     const qrHost=document.getElementById('school-vcard-qr');
     if(!qrHost)return;
     if(status)status.textContent='Loading the latest school profile…';
-    let identity={...(profileOverride||window.getAshianaSchoolProfile?.()||window.ASHIANA_SCHOOL_PROFILE||{})};
+    let profile={...(profileOverride||window.getAshianaSchoolProfile?.()||window.ASHIANA_SCHOOL_PROFILE||{})};
     if(!skipRefresh&&typeof window.refreshAshianaSchoolProfile==='function'){
-      try{const fresh=await window.refreshAshianaSchoolProfile();if(fresh)identity={...identity,...fresh};}catch(error){console.info('Using the saved school profile for the visiting card:',error?.message||error);}
+      try{const fresh=await window.refreshAshianaSchoolProfile();if(fresh)profile={...profile,...fresh};}catch(error){console.info('Using the saved school profile for the visiting card:',error?.message||error);}
     }
     if(renderVersion!==schoolVCardRenderVersion)return;
-    const schoolName=String(identity.school_name||'Ashiana Public School').trim();
-    const address=String(identity.school_address||'').trim();
-    const phone=String(identity.phone_number||'').trim();
-    const email=String(identity.email_address||'').trim();
-    const website=String(identity.website_url||'').trim();
+    const schoolName=String(profile.school_name||'Ashiana Public School').trim();
+    // These are the school contact details confirmed for the VCard; do not let stale
+    // profile values reintroduce the incorrect email, URL, phone or address.
+    const identity={...profile,school_address:'Sector 46-A Chandigarh, 160047',phone_number:'+91 98725 00460',email_address:'ashianapublicschool@gmail.com',alternate_email_address:'contact@ashianapublicschool.com',website_url:'https://www.ashianapublicschool.com'};
+    const address=identity.school_address;
+    const phone=identity.phone_number;
+    const email='ashianapublicschool@gmail.com\\ncontact@ashianapublicschool.com';
+    const website='www.ashianapublicschool.com';
     const affiliation=String(identity.affiliation_details||'').trim();
     setSchoolVCardText('school-vcard-front-name',schoolName);
     setSchoolVCardText('school-vcard-back-name',schoolName);
@@ -20793,8 +20817,8 @@ body.admin-utility-page-open{overflow:hidden!important}
       }
       if(status)status.textContent='Preparing the back-side image. When it is ready, tap Share as Image once more to open the share sheet.';
       await ensureSchoolVCardCaptureLibrary();
-      // Capture the actual visible card face instead of rebuilding it at a different
-      // 1200x686 viewport. This keeps every computed preview dimension and spacing intact.
+      // Capture the portrait back face at a fixed 1200px width so the PNG is exactly
+      // 1200x1600 regardless of the device preview width.
       const previewRect=face.getBoundingClientRect();
       if(!previewRect.width||!previewRect.height)throw new Error('The visiting card preview has no measurable size. Reopen My VCard and try again.');
       await Promise.all(Array.from(face.querySelectorAll('img')).map(img=>{
@@ -20802,7 +20826,7 @@ body.admin-utility-page-open{overflow:hidden!important}
         return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
       }));
       const canvas=await window.html2canvas(face,{
-        backgroundColor:'#ffffff',scale:3,useCORS:true,allowTaint:false,logging:false,
+        backgroundColor:'#ffffff',scale:1200/previewRect.width,useCORS:true,allowTaint:false,logging:false,
         width:previewRect.width,height:previewRect.height,
         windowWidth:document.documentElement.clientWidth,
         windowHeight:document.documentElement.clientHeight,
@@ -20823,18 +20847,8 @@ body.admin-utility-page-open{overflow:hidden!important}
           clonedFace.style.boxShadow='none';
         }
       });
-      // The back face is rendered with a 180-degree flip for the CSS card animation.
-      // Normalize the captured bitmap so the exported back-side PNG reads left-to-right.
-      const normalizedCanvas=document.createElement('canvas');
-      normalizedCanvas.width=canvas.width;
-      normalizedCanvas.height=canvas.height;
-      const normalizedContext=normalizedCanvas.getContext('2d');
-      if(!normalizedContext)throw new Error('The visiting card image could not be normalized.');
-      normalizedContext.translate(normalizedCanvas.width,0);
-      normalizedContext.scale(-1,1);
-      normalizedContext.drawImage(canvas,0,0);
-      const exportCanvas=normalizedCanvas;
-      const blob=await new Promise((resolve,reject)=>exportCanvas.toBlob(result=>result?resolve(result):reject(new Error('The visiting card PNG could not be created.')),'image/png'));
+      // onclone removes the CSS flip transform before capture; do not mirror the bitmap.
+      const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error('The visiting card PNG could not be created.')),'image/png'));
         const file=new File([blob],fileName,{type:'image/png'});
         if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.saveBlob==='function'){
           await window.AshianaNative.saveBlob(blob,fileName,'image/png');
