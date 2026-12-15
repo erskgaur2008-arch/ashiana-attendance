@@ -4686,6 +4686,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <p id="school-vcard-status" class="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">Loading the school profile and contact QR…</p>
           <div class="school-vcard-toolbar mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
             <button type="button" onclick="window.downloadSchoolVCard?.()" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="contact" class="h-4 w-4"></i>Download Contact (.vcf)</button>
+            <button type="button" onclick="window.shareSchoolVCardImage?.()" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="share-2" class="h-4 w-4"></i>Share as Image</button>
             <button type="button" onclick="window.printSchoolVCard?.()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-900"><i data-lucide="printer" class="h-4 w-4"></i>Print / Save as PDF</button>
           </div>
         </section>
@@ -20615,7 +20616,146 @@ body.admin-utility-page-open{overflow:hidden!important}
     const blob=new Blob(['\uFEFF',schoolVCardPayload],{type:'text/vcard;charset=utf-8'});
     const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=safeName+'.vcf';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   };
-  window.printSchoolVCard=function(){if(!schoolVCardPayload){showToast('Wait for the school contact card to finish loading.','info');return;}window.print();};
+  let schoolVCardCaptureLibraryPromise=null;
+  async function ensureSchoolVCardCaptureLibrary(){
+    if(typeof window.html2canvas==='function')return;
+    if(!schoolVCardCaptureLibraryPromise){
+      schoolVCardCaptureLibraryPromise=new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+        script.async=true;
+        script.onload=()=>typeof window.html2canvas==='function'?resolve():reject(new Error('Image capture library did not initialize.'));
+        script.onerror=()=>reject(new Error('Could not load the image capture library. Please check the internet connection and retry.'));
+        document.head.appendChild(script);
+      }).catch(error=>{schoolVCardCaptureLibraryPromise=null;throw error;});
+    }
+    return schoolVCardCaptureLibraryPromise;
+  }
+  function schoolVCardFileBaseName(){
+    const identity=window.getAshianaSchoolProfile?.()||{};
+    return String(identity.school_name||'Ashiana-Public-School').normalize('NFKD').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'Ashiana-Public-School';
+  }
+  function cloneSchoolVCardFace(face){
+    if(!face)throw new Error('The visiting card is not ready. Reopen My VCard and try again.');
+    const clone=face.cloneNode(true);
+    clone.classList.add('school-vcard-export-face');
+    clone.removeAttribute('aria-hidden');
+    clone.style.position='relative';
+    clone.style.inset='auto';
+    clone.style.width='1200px';
+    clone.style.height='686px';
+    clone.style.maxWidth='none';
+    clone.style.transform='none';
+    clone.style.backfaceVisibility='visible';
+    clone.style.webkitBackfaceVisibility='visible';
+    clone.style.borderRadius='28px';
+    clone.style.boxShadow='none';
+    clone.querySelectorAll('img').forEach(img=>{
+      const raw=img.getAttribute('src');
+      if(raw){try{img.src=new URL(raw,document.baseURI).href;}catch(_){}}
+      if(/^https?:/i.test(img.src))img.crossOrigin='anonymous';
+    });
+    clone.querySelectorAll('canvas').forEach(canvas=>{
+      try{
+        const image=document.createElement('img');
+        image.src=canvas.toDataURL('image/png');
+        image.alt='Contact QR code';
+        image.style.width='100%';
+        image.style.height='100%';
+        image.style.objectFit='contain';
+        canvas.replaceWith(image);
+      }catch(error){throw new Error('The contact QR code could not be prepared for export.');}
+    });
+    const backContent=clone.querySelector('.school-vcard-back-content');
+    if(backContent){backContent.style.gridTemplateColumns='minmax(0,1fr) 260px';backContent.style.gap='3%';backContent.style.padding='5% 5% 6%';}
+    const qrColumn=clone.querySelector('.school-vcard-qr-column');
+    if(qrColumn){qrColumn.style.width='260px';qrColumn.style.paddingLeft='12px';}
+    const qr=clone.querySelector('.school-vcard-qr');
+    if(qr){qr.style.width='220px';qr.style.height='220px';qr.style.minWidth='220px';qr.style.minHeight='220px';qr.style.flexBasis='220px';}
+    return clone;
+  }
+  function schoolVCardNativePrintHtml(){
+    const style=document.getElementById('school-vcard-preview-style')?.textContent||'';
+    const screenCss=style.split('@media print{')[0];
+    const front=cloneSchoolVCardFace(document.getElementById('school-vcard-front'));
+    const back=cloneSchoolVCardFace(document.getElementById('school-vcard-back'));
+    front.style.cssText+=';width:89mm;height:51mm;max-width:none;transform:none;';
+    back.style.cssText+=';width:89mm;height:51mm;max-width:none;transform:none;';
+    const printCss=[
+      '@page{size:A4 landscape;margin:12mm}',
+      'html,body{margin:0;padding:0;background:#fff!important}',
+      '.school-vcard-print-grid{display:grid;grid-template-columns:89mm 89mm;gap:8mm;justify-content:center;align-items:start}',
+      '.school-vcard-print-face{position:relative!important;inset:auto!important;width:89mm!important;height:51mm!important;max-width:none!important;aspect-ratio:auto!important;transform:none!important;backface-visibility:visible!important;-webkit-backface-visibility:visible!important;box-shadow:none!important;border-radius:3mm!important;break-inside:avoid;page-break-inside:avoid}',
+      '#school-vcard-back{transform:none!important}',
+      '.school-vcard-back-content{grid-template-columns:minmax(0,1fr) 34mm!important;gap:1mm!important;padding:1mm 3mm!important}',
+      '.school-vcard-qr-column{width:34mm!important;padding-left:2mm!important}',
+      '.school-vcard-qr{flex-basis:28mm!important;width:28mm!important;height:28mm!important;min-width:28mm!important;min-height:28mm!important;padding:2mm!important}'
+    ].join('');
+    front.classList.add('school-vcard-print-face');
+    back.classList.add('school-vcard-print-face');
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ashiana School Visiting Card</title><style>'+screenCss+'\n'+printCss+'</style></head><body><main class="school-vcard-print-grid">'+front.outerHTML+back.outerHTML+'</main></body></html>';
+  }
+  window.printSchoolVCard=async function(){
+    if(!schoolVCardPayload){showToast('Wait for the school contact card to finish loading.','info');return;}
+    try{
+      if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.printHtml==='function'){
+        await window.AshianaNative.printHtml(schoolVCardNativePrintHtml(),'Ashiana School Visiting Card');
+        const status=document.getElementById('school-vcard-status');if(status)status.textContent='The Android print dialog has been opened for the front and back of the visiting card.';
+        return;
+      }
+      window.print();
+    }catch(error){
+      const message=String(error?.message||error||'Unknown printing error');
+      const status=document.getElementById('school-vcard-status');if(status)status.textContent='Could not open the print dialog: '+message;
+      showToast('Could not print the visiting card: '+message,'error');
+    }
+  };
+  window.shareSchoolVCardImage=async function(){
+    if(!schoolVCardPayload){showToast('Wait for the school contact card to finish loading.','info');return;}
+    const status=document.getElementById('school-vcard-status');
+    const flipped=Boolean(document.getElementById('school-vcard-flip')?.classList.contains('is-flipped'));
+    const face=document.getElementById(flipped?'school-vcard-back':'school-vcard-front');
+    let stage=null;
+    try{
+      if(status)status.textContent='Preparing a high-quality image of the '+(flipped?'back':'front')+' of the visiting card…';
+      await ensureSchoolVCardCaptureLibrary();
+      const clone=cloneSchoolVCardFace(face);
+      stage=document.createElement('div');
+      stage.setAttribute('aria-hidden','true');
+      stage.style.cssText='position:fixed;left:-15000px;top:0;width:1200px;height:686px;overflow:visible;background:#fff;z-index:-1;pointer-events:none;';
+      stage.appendChild(clone);
+      document.body.appendChild(stage);
+      await Promise.all(Array.from(clone.querySelectorAll('img')).map(img=>{
+        if(img.complete&&img.naturalWidth>0)return Promise.resolve();
+        return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
+      }));
+      const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,width:1200,height:686,windowWidth:1200,windowHeight:686});
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!blob)throw new Error('The visiting card image could not be created. Please retry.');
+      const fileName=schoolVCardFileBaseName()+'-Visiting-Card-'+(flipped?'Back':'Front')+'.png';
+      if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.saveBlob==='function'){
+        await window.AshianaNative.saveBlob(blob,fileName,'image/png');
+        if(status)status.textContent='The visiting card image is ready to save or share from the Android sharing menu.';
+        return;
+      }
+      const file=new File([blob],fileName,{type:'image/png'});
+      if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+        await navigator.share({title:'Ashiana Public School Visiting Card',files:[file]});
+        if(status)status.textContent='The visiting card image was shared.';
+      }else{
+        const url=URL.createObjectURL(blob),link=document.createElement('a');
+        link.href=url;link.download=fileName;document.body.appendChild(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1500);
+        if(status)status.textContent='The visiting card PNG image has been downloaded. You can now share it from your gallery.';
+      }
+    }catch(error){
+      const message=String(error?.message||error||'Unknown image sharing error');
+      if(status)status.textContent='Could not prepare the visiting card image: '+message;
+      showToast('Could not share the visiting card image: '+message,'error');
+    }finally{
+      stage?.remove();
+    }
+  };
   window.addEventListener('ashiana:school-profile-updated',event=>{
     if(document.body.dataset.adminUtilityPage==='my-vcard')void window.renderSchoolVCard?.(event.detail,true);
   });
