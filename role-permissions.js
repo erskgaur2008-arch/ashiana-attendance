@@ -79,6 +79,7 @@
         { page: "leaves", key: "admin_leaves", label: "Leaves", icon: "calendar-check" },
         { page: "corrections", key: "admin_corrections", label: "Corrections", icon: "file-pen" },
         { page: "fees-management", key: "admin_fees_management", label: "Fees Management", icon: "wallet" },
+        { page: "payroll", key: "admin_payroll", label: "Payroll", icon: "wallet-cards" },
         { page: "transport", key: "admin_transport", label: "Transport Tracking", icon: "bus-front" },
         { page: "school-settings", key: "admin_school_settings", label: "School Settings", icon: "school" },
         { page: "my-vcard", key: "admin_my_vcard", label: "My VCard", icon: "contact-round" }
@@ -133,6 +134,17 @@
     ...Object.fromEntries(SCHOOL_STAFF_ROLES.map(role => [role.key, role.label])),
     STUDENT: "Student"
   };
+  const PAYROLL_ACTIONS = [
+    ["payroll_view", "View payroll and payslips", "Read employee payroll totals and line items."],
+    ["payroll_manage_settings", "Manage payroll rules", "Edit components, leave treatment, and reviewed statutory rules."],
+    ["payroll_manage_salary", "Manage salary and adjustments", "Manage structures, employee payroll profiles, and one-time earnings or deductions."],
+    ["payroll_manage_overtime", "Manage overtime entries", "Record overtime requests for approval."],
+    ["payroll_calculate", "Create and calculate runs", "Build or recalculate draft payroll runs."],
+    ["payroll_resolve_exceptions", "Resolve payroll exceptions", "Record a reason for reviewing a flagged item."],
+    ["payroll_approve", "Approve runs and pay items", "Approve calculated runs, overtime entries, and one-time adjustments."],
+    ["payroll_lock", "Lock payroll runs", "Finalize an approved run; the approver cannot lock their own run."],
+    ["payroll_export", "Export payslips and reports", "Download payslips and statutory worksheets from locked runs."]
+  ];
 
   function isSchoolStaffRole(role) {
     return SCHOOL_STAFF_ROLE_KEYS.includes(String(role || "").toUpperCase());
@@ -151,6 +163,8 @@
   let adminClient = null;
   let adminUser = null;
   let adminPermissions = {};
+  let adminPayrollActions = {};
+  let adminPayrollSchemaReady = false;
   let selectedAdminRole = "TEACHER";
 
   function cloneDefaults(role) {
@@ -281,13 +295,24 @@
 
   function selectedRoleRows() {
     const role = selectedAdminRole;
-    const inputs = [...document.querySelectorAll("[data-role-permission-key]")];
+    const inputs = [...document.querySelectorAll("[data-role-permission-key]")].filter(input => adminPayrollSchemaReady || input.dataset.rolePermissionKey !== "admin_payroll");
     return inputs.map(input => ({
       role,
       module_key: input.dataset.rolePermissionKey,
       enabled: (input.dataset.rolePermissionKey === "students" && role !== "TEACHER") ||
         (input.dataset.rolePermissionKey === "tasks" && !["STAFF", "TEACHER"].includes(role))
         ? false : input.checked,
+      updated_by: String(adminUser?.username || adminUser?.email || "ADMIN"),
+      updated_at: new Date().toISOString()
+    }));
+  }
+
+  function selectedPayrollActionRows() {
+    if (!isSchoolStaffRole(selectedAdminRole)) return [];
+    return [...document.querySelectorAll("[data-payroll-action-key]")].map(input => ({
+      role: selectedAdminRole,
+      action_key: input.dataset.payrollActionKey,
+      enabled: input.checked,
       updated_by: String(adminUser?.username || adminUser?.email || "ADMIN"),
       updated_at: new Date().toISOString()
     }));
@@ -319,7 +344,7 @@
     const adminPages = isSchoolStaffRole(role)
       ? `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><h4 class="text-sm font-extrabold text-slate-800">Admin Portal page access</h4><p class="mt-1 text-xs text-slate-500">Grant access to individual Admin Portal pages for ${ROLE_LABELS[role]}. Data and actions remain subject to the existing database permissions.</p></div>` +
         ADMIN_PAGE_GROUPS.map(group => `<div class="col-span-full mt-2"><h5 class="text-xs font-extrabold uppercase tracking-wide text-emerald-800">${group.group}</h5></div>` +
-          group.items.map(item => {
+        group.items.filter(item => adminPayrollSchemaReady || item.key !== "admin_payroll").map(item => {
             const locked = item.locked === true;
             const checked = !locked && current[item.key] === true;
             const lockNote = item.note ? `<span class="block text-[11px] text-slate-500">${item.note}</span>` : "";
@@ -331,8 +356,15 @@
         ).join("")
       : `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><p class="text-xs text-slate-500">Admin Portal page access is available for school staff roles.</p></div>`;
     const heading = role === "STUDENT" ? "Student portal access" : `${ROLE_LABELS[role]} access`;
-    list.innerHTML = `<div class="col-span-full"><h4 class="text-sm font-extrabold text-slate-800">${heading}</h4><p class="mt-1 text-xs text-slate-500">${roleDescription(role)}</p></div>${portalModules}${adminPages}`;
+    const payrollActions = isSchoolStaffRole(role) && adminPayrollSchemaReady
+      ? `<div class="col-span-full mt-3 border-t border-slate-200 pt-4"><h4 class="text-sm font-extrabold text-slate-800">Payroll actions</h4><p class="mt-1 mb-3 text-xs text-slate-500">An employee must have both the Payroll page enabled and the action permission below. Every action defaults to off.</p></div>` +
+        PAYROLL_ACTIONS.map(([key,label,note]) => `<label class="flex items-center justify-between gap-4 rounded-xl border border-amber-100 bg-amber-50/40 px-4 py-3 cursor-pointer"><span class="min-w-0"><strong class="block text-sm text-slate-800">${label}</strong><span class="block text-[11px] text-slate-500">${note}</span></span><input type="checkbox" class="h-5 w-5 shrink-0 accent-emerald-700" data-payroll-action-key="${key}" ${adminPayrollActions[role]?.[key] === true ? "checked" : ""} aria-label="Allow ${label} for ${ROLE_LABELS[role]}"></label>`).join("")
+      : "";
+    list.innerHTML = `<div class="col-span-full"><h4 class="text-sm font-extrabold text-slate-800">${heading}</h4><p class="mt-1 text-xs text-slate-500">${roleDescription(role)}</p></div>${portalModules}${adminPages}${payrollActions}`;
     list.querySelectorAll("[data-role-permission-key]").forEach(input => {
+      input.addEventListener("change", () => setStatus("Unsaved changes"));
+    });
+    list.querySelectorAll("[data-payroll-action-key]").forEach(input => {
       input.addEventListener("change", () => setStatus("Unsaved changes"));
     });
     setStatus("Changes apply the next time a user signs in.");
@@ -352,14 +384,25 @@
       if (!adminClient) throw new Error("The portal data connection is unavailable.");
       const { data, error } = await adminClient.from(TABLE).select("role,module_key,enabled");
       if (error) throw error;
+      const { data: payrollRows, error: payrollError } = await adminClient.from("payroll_role_action_permissions").select("role,action_key,enabled");
+      adminPayrollSchemaReady = !payrollError;
+      if (payrollError && !/42P01|PGRST205|schema cache/i.test(`${payrollError.code || ""} ${payrollError.message || ""}`)) throw payrollError;
       adminPermissions = {};
+      adminPayrollActions = {};
       for (const role of Object.keys(MODULES)) adminPermissions[role] = cloneDefaults(role);
+      for (const role of SCHOOL_STAFF_ROLE_KEYS) adminPayrollActions[role] = Object.fromEntries(PAYROLL_ACTIONS.map(([key]) => [key, false]));
       for (const row of Array.isArray(data) ? data : []) {
         if (adminPermissions[row.role] && Object.prototype.hasOwnProperty.call(adminPermissions[row.role], row.module_key)) {
           adminPermissions[row.role][row.module_key] = row.enabled === true;
         }
       }
+      for (const row of Array.isArray(payrollRows) ? payrollRows : []) {
+        if (adminPayrollActions[row.role] && Object.prototype.hasOwnProperty.call(adminPayrollActions[row.role], row.action_key)) {
+          adminPayrollActions[row.role][row.action_key] = row.enabled === true;
+        }
+      }
       renderRolePermissions();
+      if (!adminPayrollSchemaReady) setStatus("Payroll permissions appear after the payroll database migration is applied.");
     } catch (error) {
       list.innerHTML = '<p class="text-sm text-rose-600">Could not load saved permissions. Please retry.</p>';
       setStatus(String(error?.message || error), true);
@@ -372,6 +415,7 @@
       return;
     }
     const rows = selectedRoleRows();
+    const payrollRows = selectedPayrollActionRows();
     if (!rows.some(row => row.enabled)) {
       setStatus("Keep at least one module enabled for this role.", true);
       return;
@@ -382,7 +426,12 @@
     try {
       const { error } = await adminClient.from(TABLE).upsert(rows, { onConflict: "role,module_key" });
       if (error) throw error;
+      if (payrollRows.length && adminPayrollSchemaReady) {
+        const { error: payrollError } = await adminClient.from("payroll_role_action_permissions").upsert(payrollRows, { onConflict: "role,action_key" });
+        if (payrollError) throw payrollError;
+      }
       adminPermissions[selectedAdminRole] = Object.fromEntries(rows.map(row => [row.module_key, row.enabled]));
+      if (payrollRows.length) adminPayrollActions[selectedAdminRole] = Object.fromEntries(payrollRows.map(row => [row.action_key, row.enabled]));
       if (activeRole === selectedAdminRole) {
         activePermissions = { ...cloneDefaults(activeRole), ...adminPermissions[selectedAdminRole] };
         activeReady = true;
@@ -399,6 +448,7 @@
   function restoreSelectedRoleDefaults() {
     if (!Object.prototype.hasOwnProperty.call(DEFAULTS, selectedAdminRole)) return;
     adminPermissions[selectedAdminRole] = cloneDefaults(selectedAdminRole);
+    if (adminPayrollActions[selectedAdminRole]) adminPayrollActions[selectedAdminRole] = Object.fromEntries(PAYROLL_ACTIONS.map(([key]) => [key, false]));
     renderRolePermissions();
     setStatus("Defaults restored in this form. Save to apply them.");
   }

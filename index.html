@@ -77,7 +77,7 @@
   <!-- Supabase JS Client (v2) for PostgreSQL Cloud Sync -->
   <script src="./assets/vendor/supabase.js" defer></script>
   <script src="./dark-mode.js?v=10" defer></script>
-  <script src="./role-permissions.js?v=3" defer></script>
+  <script src="./role-permissions.js?v=5" defer></script>
 
   <script>
     tailwind.config = {
@@ -3871,6 +3871,9 @@ id="student-dashboard-panel-body" class="space-y-3 text-xs"></div>
             <button id="staff-drawer-fees" type="button" onclick="selectStaffDrawerFees()" class="staff-drawer-item hidden">
               <i data-lucide="wallet"></i><span>Fee Confirmations</span>
             </button>
+            <button id="staff-drawer-payslips" type="button" onclick="window.openMyPayrollPayslips?.()" class="staff-drawer-item">
+              <i data-lucide="wallet-cards"></i><span>My Payslips</span>
+            </button>
             <div id="staff-drawer-admin-pages-divider" class="hidden my-3 border-t border-slate-200"></div>
             <button id="staff-drawer-admin-pages" type="button" onclick="window.openStaffAdminPages?.()" class="staff-drawer-item hidden">
               <i data-lucide="shield-check"></i><span>Admin Portal Pages</span>
@@ -4446,11 +4449,12 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         </details>
 
         <details class="admin-menu-group">
-          <summary><i data-lucide="building-2" aria-hidden="true"></i><span>School Services</span><span class="admin-menu-group-count">3</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+          <summary><i data-lucide="building-2" aria-hidden="true"></i><span>School Services</span><span class="admin-menu-group-count">4</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
           <div class="admin-menu-group-links">
             <button type="button" id="admin-nav-session-rollover" data-admin-page="session-rollover" onclick="window.openAdminMenuPage('session-rollover')" title="Prepare the next academic session and promote students"><i data-lucide="calendar-sync"></i><span>Academic Year Rollover</span></button>
             <button type="button" id="admin-nav-attendance-rules" data-admin-page="attendance-rules" onclick="window.openAdminMenuPage('attendance-rules')" title="Manage staff attendance calculation rules"><i data-lucide="sliders-horizontal"></i><span>Attendance Rules</span></button>
             <button type="button" id="admin-nav-fees" data-admin-page="fees-management" onclick="window.openAdminMenuPage('fees-management')" title="Review fee payments and Principal confirmations"><i data-lucide="wallet"></i><span>Fees Management</span></button>
+            <button type="button" id="admin-nav-payroll" data-admin-page="payroll" onclick="window.openAdminMenuPage('payroll')" title="Manage staff salary structures and payroll runs"><i data-lucide="wallet-cards"></i><span>Payroll</span></button>
           </div>
         </details>
 
@@ -5306,6 +5310,154 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           </div>
           <div id="attendance-rule-validation" class="hidden mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert"></div>
           <div id="attendance-rule-preview" class="hidden mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <div id="admin-tab-payroll" class="hidden space-y-4">
+        <section class="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><h2 class="text-base font-extrabold text-slate-900">Payroll</h2><p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Build a reviewed payroll run from staff attendance, approved leave, the working-day calendar, salary assignments, and versioned rules. Locked runs cannot be edited.</p></div>
+            <span id="payroll-status-badge" class="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-extrabold text-slate-600">Loading</span>
+          </div>
+          <div id="payroll-status" class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700" role="status" aria-live="polite">Payroll is loading…</div>
+          <div id="payroll-alert" class="hidden mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="alert"></div>
+        </section>
+
+        <div class="grid gap-4 xl:grid-cols-2">
+          <section id="payroll-settings-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div><h3 class="text-sm font-extrabold text-slate-900">Payroll rules</h3><p class="mt-1 text-[11px] text-slate-500">Calculation stays disabled until the school explicitly chooses how to prorate salary and treat recorded absences.</p></div>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <label class="text-[11px] font-bold text-slate-700">Jurisdiction code<input id="payroll-jurisdiction" maxlength="20" value="IN-CH" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Proration basis<select id="payroll-proration" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">Choose a rule</option><option value="scheduled_workdays">Scheduled working days</option><option value="calendar_days">Calendar days</option></select></label>
+              <label class="text-[11px] font-bold text-slate-700">Recorded absence treatment<select id="payroll-absence-treatment" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">Choose a rule</option><option value="unpaid">Deduct as unpaid</option><option value="paid">Treat as paid</option><option value="manual_review">Stop for manual review</option></select></label>
+              <label class="text-[11px] font-bold text-slate-700">Overtime rate (₹ / hour)<input id="payroll-overtime-rate" type="number" min="0" step="0.01" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" placeholder="Leave blank until approved"></label>
+              <label class="text-[11px] font-bold text-slate-700">Overtime review limit (minutes per pay period)<input id="payroll-overtime-limit" type="number" min="0" step="1" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" placeholder="Optional limit"></label>
+              <label class="text-[11px] font-bold text-slate-700 sm:col-span-2">Gross change warning (%)<input id="payroll-salary-jump" type="number" min="0.01" max="1000" step="0.01" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs" placeholder="Optional"></label>
+            </div>
+            <div class="mt-3 flex justify-end"><button id="payroll-save-settings" type="button" onclick="window.savePayrollSettings?.()" class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save payroll rules</button></div>
+          </section>
+
+          <section id="payroll-component-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div><h3 class="text-sm font-extrabold text-slate-900">Salary components</h3><p class="mt-1 text-[11px] text-slate-500">Rates and ceilings must be entered from the applicable reviewed rules. No statutory figures are prefilled.</p></div>
+            <form id="payroll-component-form" class="mt-3 grid gap-2 sm:grid-cols-2" onsubmit="window.createPayrollComponent?.(event)">
+              <input id="payroll-component-code" required maxlength="40" pattern="[A-Z][A-Z0-9_]{1,39}" placeholder="Code (e.g. BASIC)" class="rounded-xl border border-slate-300 p-2.5 text-xs uppercase">
+              <input id="payroll-component-label" required maxlength="80" placeholder="Component name" class="rounded-xl border border-slate-300 p-2.5 text-xs">
+              <select id="payroll-component-kind" class="rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="earning">Earning</option><option value="employee_deduction">Employee deduction</option><option value="employer_contribution">Employer contribution</option></select>
+              <select id="payroll-component-method" class="rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="fixed_monthly">Fixed monthly</option><option value="percentage">Percentage of a component</option><option value="statutory">Statutory rule</option><option value="overtime">Approved overtime</option><option value="late_deduction">Per late mark deduction</option></select>
+              <input id="payroll-component-base" maxlength="40" placeholder="Base component code (for %)" class="rounded-xl border border-slate-300 p-2.5 text-xs uppercase">
+              <input id="payroll-component-statutory" maxlength="40" placeholder="Statutory rule code (if applicable)" class="rounded-xl border border-slate-300 p-2.5 text-xs uppercase">
+              <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-700"><input id="payroll-component-taxable" type="checkbox" class="accent-emerald-700">Taxable earning</label>
+              <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-700"><input id="payroll-component-wage" type="checkbox" class="accent-emerald-700">Included in statutory wage base</label>
+              <label class="flex items-center gap-2 text-[11px] font-semibold text-slate-700 sm:col-span-2"><input id="payroll-component-prorate" type="checkbox" checked class="accent-emerald-700">Prorate fixed amount when attendance reduces payable units</label>
+              <div class="sm:col-span-2 flex justify-end"><button type="submit" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800">Add component</button></div>
+            </form>
+            <div id="payroll-component-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading components…</div>
+          </section>
+        </div>
+
+        <section id="payroll-structure-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div><h3 class="text-sm font-extrabold text-slate-900">Salary structures and assignments</h3><p class="mt-1 text-[11px] text-slate-500">Create a dated structure, add components and assign it to eligible staff. Salary changes create a new effective date; locked runs retain snapshots.</p></div>
+          <form id="payroll-structure-form" class="mt-3 grid gap-2 sm:grid-cols-4" onsubmit="window.createPayrollStructure?.(event)">
+            <input id="payroll-structure-name" required maxlength="100" placeholder="Structure name" class="rounded-xl border border-slate-300 p-2.5 text-xs">
+            <input id="payroll-structure-start" type="date" required class="rounded-xl border border-slate-300 p-2.5 text-xs">
+            <input id="payroll-structure-end" type="date" class="rounded-xl border border-slate-300 p-2.5 text-xs">
+            <button type="submit" class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Create structure</button>
+          </form>
+          <div id="payroll-structure-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading salary structures…</div>
+          <div class="mt-4 border-t border-slate-100 pt-4">
+            <h4 class="text-xs font-extrabold text-slate-800">Assign a structure to staff</h4>
+            <form id="payroll-assignment-form" class="mt-2 grid gap-2 sm:grid-cols-4" onsubmit="window.assignPayrollStructure?.(event)">
+              <select id="payroll-assignment-staff" required class="rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">Loading staff…</option></select>
+              <select id="payroll-assignment-structure" required class="rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">Create a salary structure first</option></select>
+              <input id="payroll-assignment-start" type="date" required class="rounded-xl border border-slate-300 p-2.5 text-xs">
+              <button type="submit" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800">Assign salary</button>
+            </form>
+            <div id="payroll-assignment-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading assignments…</div>
+          </div>
+        </section>
+
+        <div class="grid gap-4 xl:grid-cols-2">
+          <section id="payroll-profile-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">Employee payroll profile</h3><p class="mt-1 text-[11px] text-slate-500">Store eligibility dates and bank verification metadata. Only the last four digits are stored here; do not enter a full account number.</p>
+            <form id="payroll-profile-form" class="mt-3 grid gap-2 sm:grid-cols-2" onsubmit="window.savePayrollProfile?.(event)">
+              <select id="payroll-profile-staff" required class="rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">Choose staff</option></select>
+              <label class="flex items-center gap-2 text-[11px] font-semibold"><input id="payroll-profile-enabled" type="checkbox" checked class="accent-emerald-700">Include in payroll</label>
+              <label class="text-[11px] font-bold text-slate-700">Employment starts<input id="payroll-employment-start" type="date" class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Employment ends<input id="payroll-employment-end" type="date" class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Bank account last 4 digits<input id="payroll-bank-last4" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">IFSC<input id="payroll-bank-ifsc" maxlength="20" class="mt-1 w-full rounded-xl border p-2.5 text-xs uppercase"></label>
+              <label class="sm:col-span-2 flex items-center gap-2 text-[11px] font-semibold"><input id="payroll-bank-verified" type="checkbox" class="accent-emerald-700">I verified these bank details against the original document</label>
+              <div class="sm:col-span-2 flex justify-end"><button class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save employee profile</button></div>
+            </form>
+          </section>
+
+          <section id="payroll-leave-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">Approved leave treatment</h3><p class="mt-1 text-[11px] text-slate-500">Map the exact leave type text used by the leave records to paid, unpaid, half-paid, or manual review.</p>
+            <form id="payroll-leave-form" class="mt-3 grid gap-2 sm:grid-cols-3" onsubmit="window.savePayrollLeaveTreatment?.(event)">
+              <input id="payroll-leave-type" required maxlength="80" placeholder="Leave type as shown in records" class="rounded-xl border p-2.5 text-xs">
+              <select id="payroll-leave-treatment" class="rounded-xl border bg-white p-2.5 text-xs"><option value="paid">Paid</option><option value="unpaid">Unpaid</option><option value="half_paid">Half paid</option><option value="manual_review">Manual review</option></select>
+              <button class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-extrabold text-emerald-800">Save mapping</button>
+            </form>
+            <div id="payroll-leave-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading leave mappings…</div>
+          </section>
+
+          <section id="payroll-statutory-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">Statutory rules</h3><p class="mt-1 text-[11px] text-slate-500">Enter effective dates, reviewed rates, optional wage ceiling, and a source reference. The app does not guess statutory values.</p>
+            <form id="payroll-statutory-form" class="mt-3 grid gap-2 sm:grid-cols-2" onsubmit="window.savePayrollStatutoryRule?.(event)">
+              <input id="payroll-statutory-code" required maxlength="40" placeholder="Rule code (e.g. PF)" class="rounded-xl border p-2.5 text-xs uppercase">
+              <input id="payroll-statutory-source" required maxlength="300" placeholder="Source / circular reference" class="rounded-xl border p-2.5 text-xs">
+              <label class="text-[11px] font-bold text-slate-700">Effective from<input id="payroll-statutory-from" type="date" required class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Effective to (optional)<input id="payroll-statutory-to" type="date" class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Employee rate (%)<input id="payroll-statutory-employee-rate" type="number" min="0" max="1000" step="0.01" required class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Employer rate (%)<input id="payroll-statutory-employer-rate" type="number" min="0" max="1000" step="0.01" required class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="text-[11px] font-bold text-slate-700">Wage ceiling (₹, optional)<input id="payroll-statutory-ceiling" type="number" min="0" step="0.01" class="mt-1 w-full rounded-xl border p-2.5 text-xs"></label>
+              <label class="flex items-center gap-2 text-[11px] font-semibold"><input id="payroll-statutory-reviewed" type="checkbox" required class="accent-emerald-700">I reviewed this rule and source</label>
+              <div class="sm:col-span-2 flex justify-end"><button class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save statutory rule</button></div>
+            </form>
+            <div id="payroll-statutory-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading statutory rules…</div>
+          </section>
+
+          <section id="payroll-overtime-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">Overtime entries</h3><p class="mt-1 text-[11px] text-slate-500">Managers submit entries; an authorized approver must approve them before they affect pay.</p>
+            <form id="payroll-overtime-form" class="mt-3 grid gap-2 sm:grid-cols-2" onsubmit="window.createPayrollOvertime?.(event)">
+              <select id="payroll-overtime-staff" required class="rounded-xl border bg-white p-2.5 text-xs"><option value="">Choose staff</option></select>
+              <input id="payroll-overtime-date" type="date" required class="rounded-xl border p-2.5 text-xs">
+              <input id="payroll-overtime-minutes" type="number" min="1" max="1440" required placeholder="Minutes" class="rounded-xl border p-2.5 text-xs">
+              <input id="payroll-overtime-reason" required maxlength="300" placeholder="Reason / approval reference" class="rounded-xl border p-2.5 text-xs">
+              <div class="sm:col-span-2 flex justify-end"><button class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800">Submit overtime</button></div>
+            </form>
+            <div id="payroll-overtime-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading overtime entries…</div>
+          </section>
+
+          <section id="payroll-adjustment-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h3 class="text-sm font-extrabold text-slate-900">One-time pay adjustments</h3><p class="mt-1 text-[11px] text-slate-500">Record bonuses, loan or advance repayments, penalties, and other approved one-off earnings or deductions. An approver must review each item.</p>
+            <form id="payroll-adjustment-form" class="mt-3 grid gap-2 sm:grid-cols-2" onsubmit="window.createPayrollAdjustment?.(event)">
+              <select id="payroll-adjustment-staff" required class="rounded-xl border bg-white p-2.5 text-xs"><option value="">Choose staff</option></select>
+              <select id="payroll-adjustment-component" required class="rounded-xl border bg-white p-2.5 text-xs"><option value="">Choose fixed component</option></select>
+              <input id="payroll-adjustment-date" type="date" required class="rounded-xl border p-2.5 text-xs">
+              <input id="payroll-adjustment-amount" type="number" min="0.01" step="0.01" required placeholder="Amount ₹" class="rounded-xl border p-2.5 text-xs">
+              <input id="payroll-adjustment-reason" required maxlength="300" placeholder="Reason / source reference" class="rounded-xl border p-2.5 text-xs sm:col-span-2">
+              <div class="sm:col-span-2 flex justify-end"><button class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800">Submit adjustment</button></div>
+            </form>
+            <div id="payroll-adjustment-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading pay adjustments…</div>
+          </section>
+        </div>
+
+        <section id="payroll-run-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div><h3 class="text-sm font-extrabold text-slate-900">Pay run</h3><p class="mt-1 text-[11px] text-slate-500">Review flags, approve, then lock. Locking is immutable and requires a different user from the approver.</p></div>
+          <form id="payroll-run-form" class="mt-3 grid gap-2 sm:grid-cols-4" onsubmit="window.createPayrollRun?.(event)">
+            <label class="text-[10px] font-bold text-slate-600">Period starts<input id="payroll-period-start" required type="date" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+            <label class="text-[10px] font-bold text-slate-600">Period ends<input id="payroll-period-end" required type="date" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+            <label class="text-[10px] font-bold text-slate-600">Pay date<input id="payroll-pay-date" required type="date" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+            <button type="submit" class="self-end rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Create draft run</button>
+          </form>
+          <div id="payroll-run-list" class="mt-4 space-y-2 text-xs text-slate-500">Loading runs…</div>
+          <div id="payroll-run-detail" class="mt-4"></div>
+        </section>
+        <section id="payroll-audit-card" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h3 class="text-sm font-extrabold text-slate-900">Payroll audit trail</h3>
+          <p class="mt-1 text-[11px] text-slate-500">Salary edits, rule changes, adjustments, recalculations, approvals, and locks are recorded with the acting account and timestamp.</p>
+          <div id="payroll-audit-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading audit events…</div>
         </section>
       </div>
 
@@ -19666,6 +19818,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 <script src="./portal-passkey-lock.js?v=4" defer></script>
 <script src="./transport-tracking.js?v=17" defer></script>
 <script src="./academic-session-rollover.js?v=1" defer></script>
+<script src="./payroll.js?v=2" defer></script>
 
 <style id="driver-app-only-layout">
 html[data-ashiana-driver-session="active"] #staff-side-drawer [data-role-module],
@@ -20360,6 +20513,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'working-days':{title:'Monthly Working Days',modalId:'monthly-working-days-modal',open:()=>window.openMonthlyWorkingDaysCalendar(),close:()=>window.closeMonthlyWorkingDaysCalendar()},
     'push-monitor':{title:'Push Monitor',modalId:'admin-push-monitor-modal',open:()=>window.openAdminPushMonitor(),close:()=>window.closeAdminPushMonitor()},
     'attendance-rules':{title:'Attendance Rules',tab:'attendance-rules'},
+    'payroll':{title:'Payroll',tab:'payroll',onOpen:()=>window.loadPayrollPage?.()},
     'leaves':{title:'Leaves',tab:'leave'},
     'corrections':{title:'Corrections',tab:'corrections'},
     'event-gallery':{title:'Event Photo Gallery',modalId:'admin-event-gallery-overlay',open:()=>window.openAdminEventPhotoGallery(),close:()=>window.closeAdminEventPhotoGallery()}
