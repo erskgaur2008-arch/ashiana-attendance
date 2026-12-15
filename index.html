@@ -20723,14 +20723,15 @@ body.admin-utility-page-open{overflow:hidden!important}
       const clone=cloneSchoolVCardFace(face);
       stage=document.createElement('div');
       stage.setAttribute('aria-hidden','true');
-      stage.style.cssText='position:fixed;left:-15000px;top:0;width:1200px;height:686px;overflow:visible;background:#fff;z-index:-1;pointer-events:none;';
+      stage.id='school-vcard-image-export-stage';
+      stage.style.cssText='position:fixed;left:0;top:0;width:1200px;height:686px;overflow:visible;background:#fff;visibility:hidden;z-index:-1;pointer-events:none;';
       stage.appendChild(clone);
       document.body.appendChild(stage);
       await Promise.all(Array.from(clone.querySelectorAll('img')).map(img=>{
         if(img.complete&&img.naturalWidth>0)return Promise.resolve();
         return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
       }));
-      const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,width:1200,height:686,windowWidth:1200,windowHeight:686});
+      const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,width:1200,height:686,windowWidth:1200,windowHeight:686,onclone:clonedDocument=>{const exportStage=clonedDocument.getElementById('school-vcard-image-export-stage');if(exportStage){exportStage.style.visibility='visible';exportStage.style.zIndex='1';}}});
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw new Error('The visiting card image could not be created. Please retry.');
       const fileName=schoolVCardFileBaseName()+'-Visiting-Card-'+(flipped?'Back':'Front')+'.png';
