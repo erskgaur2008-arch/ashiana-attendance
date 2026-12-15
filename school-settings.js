@@ -282,7 +282,7 @@ function replaceIdentityText(value){
   ['Sector 46-A, Chandigarh (U.T.)',address],[current.school_address,address],[DEFAULTS.school_address,address],
   ['SECTOR 46-A, CHANDIGARH',address],
   [current.phone_number,profile.phone_number],[current.email_address,profile.email_address],[current.website_url,profile.website_url],
-  ['ashianapublicschool@gmail.com',profile.email_address],['+91-9872500460',profile.phone_number],['9872500460',profile.phone_number],['ashianapublicschool.com',profile.website_url]
+  ['ashianapublicschool@gmail.com',profile.email_address],['+91-9872500460',profile.phone_number],['9872500460',profile.phone_number]
  ];
  pairs.push(['Affiliated to CBSE, Affiliation No. 2630065',profile.affiliation_details||'']);pairs.push(['Official CBSE Affiliation',profile.affiliation_details||'']);
  for(const pair of pairs)if(pair[0]&&pair[1]!==null&&pair[1]!==undefined&&String(pair[0]).trim()!==String(pair[1]).trim())result=replaceInsensitive(result,pair[0],pair[1]);
