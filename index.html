@@ -20652,8 +20652,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     clone.style.boxShadow='none';
     clone.querySelectorAll('img').forEach(img=>{
       const raw=img.getAttribute('src');
-      if(raw){try{img.src=new URL(raw,document.baseURI).href;}catch(_){}}
-      if(/^https?:/i.test(img.src))img.crossOrigin='anonymous';
+      if(raw){try{const resolved=new URL(raw,document.baseURI).href;if(/^https?:/i.test(resolved))img.crossOrigin='anonymous';img.src=resolved;}catch(_){}}
     });
     const sourceCanvases=Array.from(face.querySelectorAll('canvas'));
     clone.querySelectorAll('canvas').forEach((canvas,index)=>{
