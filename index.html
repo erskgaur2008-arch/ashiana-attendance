@@ -20655,10 +20655,12 @@ body.admin-utility-page-open{overflow:hidden!important}
       if(raw){try{img.src=new URL(raw,document.baseURI).href;}catch(_){}}
       if(/^https?:/i.test(img.src))img.crossOrigin='anonymous';
     });
-    clone.querySelectorAll('canvas').forEach(canvas=>{
+    const sourceCanvases=Array.from(face.querySelectorAll('canvas'));
+    clone.querySelectorAll('canvas').forEach((canvas,index)=>{
       try{
+        const sourceCanvas=sourceCanvases[index]||canvas;
         const image=document.createElement('img');
-        image.src=canvas.toDataURL('image/png');
+        image.src=sourceCanvas.toDataURL('image/png');
         image.alt='Contact QR code';
         image.style.width='100%';
         image.style.height='100%';
