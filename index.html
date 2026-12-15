@@ -1657,6 +1657,20 @@
 .school-vcard-qr{box-sizing:border-box;display:block;flex:0 0 136px;width:136px;height:136px;min-width:136px;min-height:136px;overflow:hidden;border:1px solid #dce9e1;border-radius:8px;background:#fff;padding:8px;image-rendering:pixelated}
 .school-vcard-qr canvas,.school-vcard-qr img{width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;aspect-ratio:1/1;object-fit:contain;image-rendering:pixelated}
 .school-vcard-qr-column>span{border-radius:7px;background:#064e3b;padding:4px 7px;color:#fff;font-size:clamp(8px,1vw,10px);font-weight:900;line-height:1.1;text-align:center}
+/* Back-side VCard readability: larger contact typography, icons and QR caption. */
+#school-vcard-back .school-vcard-back-name{font-size:clamp(18px,2.2vw,25px)}
+#school-vcard-back .school-vcard-contact-details{gap:clamp(9px,1.35vw,15px)}
+#school-vcard-back .school-vcard-contact-row{font-size:clamp(15px,1.8vw,21px);line-height:1.22;gap:12px}
+#school-vcard-back .school-vcard-contact-row svg{width:clamp(20px,2.2vw,27px);height:clamp(20px,2.2vw,27px)}
+#school-vcard-back .school-vcard-qr-column>span{font-size:clamp(10px,1.15vw,13px);padding:6px 9px}
+#school-vcard-back .school-vcard-qr{flex-basis:148px;width:148px;height:148px;min-width:148px;min-height:148px}
+@media(max-width:480px){
+ #school-vcard-back .school-vcard-back-name{font-size:clamp(16px,4.2vw,20px)}
+ #school-vcard-back .school-vcard-contact-row{font-size:clamp(14px,3.8vw,17px);gap:6px}
+ #school-vcard-back .school-vcard-contact-row svg{width:18px;height:18px}
+ #school-vcard-back .school-vcard-qr-column>span{font-size:10px}
+ #school-vcard-back .school-vcard-qr{flex-basis:108px;width:108px;height:108px;min-width:108px;min-height:108px}
+}
 @media(max-width:480px){.school-vcard-face{border-radius:16px}.school-vcard-back-content{grid-template-columns:minmax(0,1fr) 118px;gap:2%;padding:4%}.school-vcard-contact-details{gap:5px}.school-vcard-contact-row{gap:5px}.school-vcard-qr-column{width:118px;padding-left:6px}.school-vcard-qr{flex-basis:108px;width:108px;height:108px;min-width:108px;min-height:108px;padding:7px}.school-vcard-back-header{gap:7px;padding:6px 10px}}
 @media(prefers-reduced-motion:reduce){.school-vcard-flipper{transition:none}}
 @media print{
@@ -20748,9 +20762,9 @@ body.admin-utility-page-open{overflow:hidden!important}
   window.shareSchoolVCardImage=async function(){
     if(!schoolVCardPayload){showToast('Wait for the school contact card to finish loading.','info');return;}
     const status=document.getElementById('school-vcard-status');
-    const flipped=Boolean(document.getElementById('school-vcard-flip')?.classList.contains('is-flipped'));
-    const face=document.getElementById(flipped?'school-vcard-back':'school-vcard-front');
-    const fileName=schoolVCardFileBaseName()+'-Visiting-Card-'+(flipped?'Back':'Front')+'.png';
+    const flipped=true; // The Share as Image action exports the back side only.
+    const face=document.getElementById('school-vcard-back');
+    const fileName=schoolVCardFileBaseName()+'-Visiting-Card-Back.png';
     try{
       // A prepared file must be shared directly from the next button gesture.
       // Calling navigator.share after html2canvas/toBlob awaits loses transient user activation.
@@ -20776,7 +20790,7 @@ body.admin-utility-page-open{overflow:hidden!important}
         if(status)status.textContent='The visiting card PNG has been downloaded. You can share it from your gallery.';
         return;
       }
-      if(status)status.textContent='Preparing the '+(flipped?'back':'front')+' image. When it is ready, tap Share as Image once more to open the share sheet.';
+      if(status)status.textContent='Preparing the back-side image. When it is ready, tap Share as Image once more to open the share sheet.';
       await ensureSchoolVCardCaptureLibrary();
       // Capture the actual visible card face instead of rebuilding it at a different
       // 1200x686 viewport. This keeps every computed preview dimension and spacing intact.
