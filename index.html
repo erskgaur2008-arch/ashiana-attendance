@@ -1641,17 +1641,17 @@
 .school-vcard-back-header{position:absolute;inset:0 0 auto;z-index:1;display:flex;height:25%;align-items:center;justify-content:center;gap:12px;padding:8px 16px;background:linear-gradient(105deg,#064e3b,#07804c);border-bottom:3px solid #c9a64c;color:#fff}
 .school-vcard-back-logo{width:clamp(28px,4vw,42px);height:clamp(28px,4vw,42px);object-fit:contain;border-radius:50%;background:#fff;padding:2px}
 .school-vcard-back-name{max-width:84%;font-size:clamp(14px,2vw,21px);font-weight:950;letter-spacing:.06em;line-height:1.05;text-align:center;text-transform:uppercase}
-.school-vcard-back-content{position:absolute;inset:25% 0 0;display:flex;align-items:center;justify-content:space-between;gap:3%;padding:5% 5% 6%}
+.school-vcard-back-content{position:absolute;inset:25% 0 0;display:grid;grid-template-columns:minmax(0,1fr) 176px;align-items:center;gap:3%;padding:5% 5% 6%}
 .school-vcard-contact-details{display:flex;min-width:0;flex:1;flex-direction:column;justify-content:center;gap:clamp(7px,1.3vw,13px)}
 .school-vcard-contact-row{display:flex;min-width:0;align-items:center;gap:8px;color:#23352f;font-size:clamp(9px,1.25vw,13px);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .school-vcard-contact-row>span{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .school-vcard-contact-row:not(:last-child){padding-bottom:clamp(5px,1vw,9px);border-bottom:1px solid #dfc878}
 .school-vcard-contact-row svg{width:clamp(14px,2vw,20px);height:clamp(14px,2vw,20px);flex:0 0 auto;color:#d92d31;stroke-width:2.4}
-.school-vcard-qr-column{display:flex;flex:0 0 30%;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-left:1px solid #dfc878;padding-left:3%}
-.school-vcard-qr{display:flex;width:clamp(82px,14vw,126px);height:clamp(82px,14vw,126px);align-items:center;justify-content:center;padding:5px;border-radius:8px;background:#fff;image-rendering:pixelated}
-.school-vcard-qr canvas,.school-vcard-qr img{display:block!important;width:100%!important;height:100%!important;object-fit:contain;image-rendering:pixelated}
+.school-vcard-qr-column{display:flex;width:100%;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-left:1px solid #dfc878;padding-left:12px}
+.school-vcard-qr{box-sizing:border-box;display:block;flex:0 0 160px;width:160px;height:160px;min-width:160px;min-height:160px;overflow:hidden;border:1px solid #dce9e1;border-radius:8px;background:#fff;padding:10px;image-rendering:pixelated}
+.school-vcard-qr canvas,.school-vcard-qr img{display:block!important;width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;aspect-ratio:1/1;object-fit:contain;image-rendering:pixelated}
 .school-vcard-qr-column>span{border-radius:7px;background:#064e3b;padding:4px 7px;color:#fff;font-size:clamp(8px,1vw,10px);font-weight:900;line-height:1.1;text-align:center}
-@media(max-width:480px){.school-vcard-face{border-radius:16px}.school-vcard-back-content{gap:2%;padding:4%}.school-vcard-contact-details{gap:5px}.school-vcard-contact-row{gap:5px}.school-vcard-qr-column{flex-basis:32%}.school-vcard-back-header{gap:7px;padding:6px 10px}}
+@media(max-width:480px){.school-vcard-face{border-radius:16px}.school-vcard-back-content{grid-template-columns:minmax(0,1fr) 118px;gap:2%;padding:4%}.school-vcard-contact-details{gap:5px}.school-vcard-contact-row{gap:5px}.school-vcard-qr-column{width:118px;padding-left:6px}.school-vcard-qr{flex-basis:108px;width:108px;height:108px;min-width:108px;min-height:108px;padding:7px}.school-vcard-back-header{gap:7px;padding:6px 10px}}
 @media print{
  @page{size:A4 landscape;margin:12mm}
  body *{visibility:hidden!important}
@@ -1659,9 +1659,11 @@
  #school-vcard-print-area,#school-vcard-print-area *{visibility:visible!important}
  #school-vcard-print-area{position:absolute!important;inset:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:14mm!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
  #school-vcard-preview{display:grid!important;grid-template-columns:repeat(2,89mm)!important;justify-content:center!important;gap:8mm!important;margin-top:18mm!important}
+ .school-vcard-back-content{grid-template-columns:minmax(0,1fr) 34mm!important;gap:1mm!important;padding:1mm 3mm!important}
+ .school-vcard-qr-column{width:34mm!important;padding-left:2mm!important}
  .school-vcard-face{width:89mm!important;height:51mm!important;max-width:none!important;aspect-ratio:auto!important;border-radius:3mm!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
  .school-vcard-toolbar,#school-vcard-status,.admin-tab-page-header,#school-vcard-print-area>div:first-child{display:none!important}
- .school-vcard-qr{width:25mm!important;height:25mm!important}
+ .school-vcard-qr{flex-basis:28mm!important;width:28mm!important;height:28mm!important;min-width:28mm!important;min-height:28mm!important;padding:2mm!important}
 }
 </style>
 
@@ -20355,17 +20357,15 @@ body.admin-utility-page-open{overflow:hidden!important}
   function makeSchoolVCard(identity){
     const name=String(identity.school_name||'Ashiana Public School').trim();
     const encodedName=escapeSchoolVCardField(name);
-    const lines=['BEGIN:VCARD','VERSION:3.0','N:'+encodedName+';;;;','FN:'+encodedName,'ORG:'+encodedName];
+    const lines=['BEGIN:VCARD','VERSION:3.0','N:'+encodedName+';;;;','FN:'+encodedName];
     const address=String(identity.school_address||'').trim();
     const phone=String(identity.phone_number||'').trim();
     const email=String(identity.email_address||'').trim();
     const website=String(identity.website_url||'').trim();
-    const affiliation=String(identity.affiliation_details||'').trim();
-    if(address)lines.push('ADR;TYPE=WORK:;;'+escapeSchoolVCardField(address)+';;;;');
-    if(phone)lines.push('TEL;TYPE=WORK,VOICE:'+escapeSchoolVCardField(phone));
-    if(email)lines.push('EMAIL;TYPE=INTERNET:'+escapeSchoolVCardField(email));
+    if(address)lines.push('ADR:;;'+escapeSchoolVCardField(address)+';;;;');
+    if(phone)lines.push('TEL:'+escapeSchoolVCardField(phone));
+    if(email)lines.push('EMAIL:'+escapeSchoolVCardField(email));
     if(website)lines.push('URL:'+escapeSchoolVCardField(website));
-    if(affiliation)lines.push('NOTE:'+escapeSchoolVCardField(affiliation));
     lines.push('END:VCARD');
     return lines.join('\r\n');
   }
@@ -20421,8 +20421,10 @@ body.admin-utility-page-open{overflow:hidden!important}
     try{
       await ensureSchoolVCardQrLibrary();
       if(renderVersion!==schoolVCardRenderVersion)return;
+      const qrOptions={text:schoolVCardPayload,width:512,height:512,colorDark:'#000000',colorLight:'#ffffff'};
       const correctLevel=window.QRCode.CorrectLevel?.M;
-      new window.QRCode(qrHost,{text:schoolVCardPayload,width:280,height:280,colorDark:'#064e3b',colorLight:'#ffffff',...(correctLevel?{correctLevel}:{})});
+      if(correctLevel!==undefined)qrOptions.correctLevel=correctLevel;
+      new window.QRCode(qrHost,qrOptions);
       if(status)status.textContent='Ready. Scan the QR with a phone camera to save the school contact.';
     }catch(error){if(status)status.textContent='School details are ready, but the QR code could not be generated: '+String(error?.message||error);}
     try{if(window.lucide)window.lucide.createIcons();}catch(_){}
