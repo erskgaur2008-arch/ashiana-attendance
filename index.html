@@ -20778,20 +20778,37 @@ body.admin-utility-page-open{overflow:hidden!important}
       }
       if(status)status.textContent='Preparing the '+(flipped?'back':'front')+' image. When it is ready, tap Share as Image once more to open the share sheet.';
       await ensureSchoolVCardCaptureLibrary();
-      const clone=cloneSchoolVCardFace(face);
-      const stage=document.createElement('div');
-      stage.setAttribute('aria-hidden','true');
-      stage.id='school-vcard-image-export-stage';
-      stage.style.cssText='position:fixed;left:0;top:0;width:1200px;height:686px;overflow:visible;background:#fff;visibility:hidden;z-index:-1;pointer-events:none;';
-      stage.appendChild(clone);
-      document.body.appendChild(stage);
-      try{
-        await Promise.all(Array.from(clone.querySelectorAll('img')).map(img=>{
-          if(img.complete&&img.naturalWidth>0)return Promise.resolve();
-          return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
-        }));
-        const canvas=await window.html2canvas(clone,{backgroundColor:'#ffffff',scale:2,useCORS:true,allowTaint:false,logging:false,width:1200,height:686,windowWidth:1200,windowHeight:686,onclone:clonedDocument=>{const exportStage=clonedDocument.getElementById('school-vcard-image-export-stage');if(exportStage){exportStage.style.visibility='visible';exportStage.style.zIndex='1';}}});
-        const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error('The visiting card PNG could not be created.')),'image/png'));
+      // Capture the actual visible card face instead of rebuilding it at a different
+      // 1200x686 viewport. This keeps every computed preview dimension and spacing intact.
+      const previewRect=face.getBoundingClientRect();
+      if(!previewRect.width||!previewRect.height)throw new Error('The visiting card preview has no measurable size. Reopen My VCard and try again.');
+      await Promise.all(Array.from(face.querySelectorAll('img')).map(img=>{
+        if(img.complete&&img.naturalWidth>0)return img.decode?img.decode().catch(()=>{}):Promise.resolve();
+        return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
+      }));
+      const canvas=await window.html2canvas(face,{
+        backgroundColor:'#ffffff',scale:3,useCORS:true,allowTaint:false,logging:false,
+        width:previewRect.width,height:previewRect.height,
+        windowWidth:document.documentElement.clientWidth,
+        windowHeight:document.documentElement.clientHeight,
+        onclone:clonedDocument=>{
+          const clonedFace=clonedDocument.getElementById(face.id);
+          if(!clonedFace)return;
+          clonedFace.style.position='relative';
+          clonedFace.style.inset='auto';
+          clonedFace.style.left='auto';
+          clonedFace.style.top='auto';
+          clonedFace.style.width=previewRect.width+'px';
+          clonedFace.style.height=previewRect.height+'px';
+          clonedFace.style.maxWidth='none';
+          clonedFace.style.margin='0';
+          clonedFace.style.transform='none';
+          clonedFace.style.backfaceVisibility='visible';
+          clonedFace.style.webkitBackfaceVisibility='visible';
+          clonedFace.style.boxShadow='none';
+        }
+      });
+      const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error('The visiting card PNG could not be created.')),'image/png'));
         const file=new File([blob],fileName,{type:'image/png'});
         if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.saveBlob==='function'){
           await window.AshianaNative.saveBlob(blob,fileName,'image/png');
