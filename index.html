@@ -20673,6 +20673,18 @@ body.admin-utility-page-open{overflow:hidden!important}
     clone.style.aspectRatio='1200 / 686';
     clone.style.overflow='hidden';
     clone.querySelectorAll('.school-vcard-front-content,.school-vcard-back-content').forEach(node=>{node.style.boxSizing='border-box';});
+    // Keep front branding readable in the fixed-size PNG export; viewport-based clamp() values
+    // otherwise make the logo and school name appear undersized on a 1200px capture surface.
+    const frontContent=clone.querySelector('.school-vcard-front-content');
+    if(frontContent){frontContent.style.inset='16% 0 10%';frontContent.style.padding='2% 6%';}
+    const frontLogo=clone.querySelector('.school-vcard-front-logo');
+    if(frontLogo){frontLogo.style.width='132px';frontLogo.style.height='132px';frontLogo.style.padding='5px';}
+    const frontName=clone.querySelector('.school-vcard-name');
+    if(frontName){frontName.style.fontSize='34px';frontName.style.marginTop='10px';frontName.style.lineHeight='1.12';frontName.style.letterSpacing='.045em';}
+    const frontRule=clone.querySelector('.school-vcard-red-line');
+    if(frontRule){frontRule.style.width='48%';frontRule.style.height='4px';frontRule.style.margin='10px auto 8px';}
+    const frontAffiliation=clone.querySelector('.school-vcard-affiliation');
+    if(frontAffiliation){frontAffiliation.style.fontSize='16px';frontAffiliation.style.lineHeight='1.3';}
     const backHeader=clone.querySelector('.school-vcard-back-header');
     if(backHeader){backHeader.style.height='19%';}
     const backContent=clone.querySelector('.school-vcard-back-content');
