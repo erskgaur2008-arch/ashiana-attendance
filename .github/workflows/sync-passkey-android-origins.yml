@@ -76,6 +76,8 @@ jobs:
               value = raw.strip()
               if value and value not in values:
                   values.append(value)
+          if len(values) > 5:
+              raise SystemExit("Merged RP origin list exceeds the five-origin limit; no change applied.")
           print(",".join(values))
           PY
           )"
