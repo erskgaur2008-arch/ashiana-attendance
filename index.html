@@ -20833,6 +20833,18 @@ body.admin-utility-page-open{overflow:hidden!important}
         onclone:clonedDocument=>{
           const clonedFace=clonedDocument.getElementById(face.id);
           if(!clonedFace)return;
+          // The parent flipper is still rotated 180deg when the preview shows its back.
+          // Reset BOTH transforms in the cloned document before rasterizing; resetting
+          // only the face leaves the parent's 3D rotation and mirrors all exported text.
+          const clonedFlipper=clonedFace.closest('.school-vcard-flipper');
+          if(clonedFlipper){
+            clonedFlipper.style.transform='none';
+            clonedFlipper.style.webkitTransform='none';
+            clonedFlipper.style.transformStyle='flat';
+            clonedFlipper.style.webkitTransformStyle='flat';
+          }
+          clonedFace.style.transform='none';
+          clonedFace.style.webkitTransform='none';
           clonedFace.style.position='relative';
           clonedFace.style.inset='auto';
           clonedFace.style.left='auto';
