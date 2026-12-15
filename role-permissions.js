@@ -80,14 +80,16 @@
         { page: "corrections", key: "admin_corrections", label: "Corrections", icon: "file-pen" },
         { page: "fees-management", key: "admin_fees_management", label: "Fees Management", icon: "wallet" },
         { page: "transport", key: "admin_transport", label: "Transport Tracking", icon: "bus-front" },
-        { page: "school-settings", key: "admin_school_settings", label: "School Settings", icon: "school" }
+        { page: "school-settings", key: "admin_school_settings", label: "School Settings", icon: "school" },
+        { page: "my-vcard", key: "admin_my_vcard", label: "My VCard", icon: "contact-round" }
       ]
     },
     {
       group: "Communications & Parents",
       items: [
         { page: "communication", key: "admin_communication", label: "Communication", icon: "messages-square" },
-        { page: "parent-messages", key: "admin_parent_messages", label: "Parent Messages", icon: "message-square-text" }
+        { page: "parent-messages", key: "admin_parent_messages", label: "Parent Messages", icon: "message-square-text" },
+        { page: "event-gallery", key: "admin_event_gallery", label: "Event Photo Gallery", icon: "images" }
       ]
     }
   ];

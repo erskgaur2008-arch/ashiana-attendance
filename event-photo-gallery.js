@@ -64,24 +64,13 @@ async function upload(eventId,file,caption){if(file.size>1*1024*1024)throw Error
 $("epg-publish").onclick=async()=>{const status=$("epg-status"),a=$("epg-audience").value,t=parseTarget();try{status.textContent="Saving event…";const d=await api("create-event",{title:$("epg-title").value,description:$("epg-description").value,event_date:$("epg-date").value,audience_type:a,class_name:a==="ALL"?"":t.cls,section:a==="SECTION"?$("epg-section").value:"",status:"DRAFT"});const files=Array.from($("epg-files").files||[]);for(const f of files){status.textContent="Uploading "+f.name+"…";await upload(d.id,f,"");}if(files.length){await api("update-event",{id:d.id,title:$("epg-title").value,description:$("epg-description").value,event_date:$("epg-date").value,audience_type:a,class_name:a==="ALL"?"":t.cls,section:a==="SECTION"?$("epg-section").value:"",status:"PUBLISHED"});}status.textContent=files.length?"Event published with photos.":"Event saved as draft; add photos before publishing.";await refresh();}catch(e){status.textContent=e.message||"Could not save event.";status.className="text-xs text-rose-700";}};
 $("epg-refresh").onclick=refresh;refresh();}
 
-function installAdminDashboardCard(){
+function installAdminGalleryMenuPage(){
  const section=$("admin-event-gallery");
  const portal=$("admin-portal-view");
- if(!section||!portal||$("admin-event-gallery-dashboard-card"))return;
- // The live Admin dashboard uses .admin-quick-actions (not .admin-dashboard-card).
- const grid=portal.querySelector(".admin-quick-actions");
- const firstCard=grid&&grid.querySelector("button");
- if(!grid||!firstCard)return;
- const card=document.createElement("button");
- card.id="admin-event-gallery-dashboard-card";
- card.type="button";
- card.className=firstCard.className;
- card.dataset.adminPage="event-gallery";
- card.setAttribute("aria-label","Open Event Photo Gallery");
- card.innerHTML='<i data-lucide="images"></i><span>Event Photo Gallery</span>';
- grid.appendChild(card);
+ const menuButton=$("admin-nav-event-gallery");
+ if(!section||!portal||!menuButton||$("admin-event-gallery-overlay"))return;
  // Keep the gallery out of Student Portal Management from initial render onward.
- const placeholder=document.createComment("Event Photo Gallery is opened from the Admin dashboard card");
+ const placeholder=document.createComment("Event Photo Gallery is opened from Communications & Parents");
  if(section.parentNode)section.parentNode.insertBefore(placeholder,section);
  const overlay=document.createElement("div");
  overlay.id="admin-event-gallery-overlay";
@@ -97,13 +86,12 @@ function installAdminDashboardCard(){
  window.closeAdminEventPhotoGallery=close;
  overlay.querySelector("[data-close-gallery]").addEventListener("click",close);
  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
- card.addEventListener("click",()=>window.openAdminEventPhotoGallery());
  if(window.lucide)window.lucide.createIcons();
 }
 
 function boot(){
  let queued=false;
- const run=()=>{queued=false;installStudent();installAdmin();installAdminDashboardCard();};
+ const run=()=>{queued=false;installStudent();installAdmin();installAdminGalleryMenuPage();};
  const schedule=()=>{if(queued)return;queued=true;window.requestAnimationFrame(run);};
  run();
  if(!window.MutationObserver)return;

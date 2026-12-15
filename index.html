@@ -1628,6 +1628,42 @@
 }
 </style>
 
+<style id="school-vcard-preview-style">
+.school-vcard-face{position:relative;isolation:isolate;aspect-ratio:1.75;width:100%;max-width:660px;margin-inline:auto;overflow:hidden;border:1px solid #d8e8df;border-radius:22px;background:#fff;box-shadow:0 12px 28px rgba(6,78,59,.13);color:#132b24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.school-vcard-front-content{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8% 6%;text-align:center}
+.school-vcard-accent-top{position:absolute;z-index:0;inset:0 auto auto 0;width:38%;height:24%;background:linear-gradient(125deg,#064e3b,#07804c);clip-path:polygon(0 0,100% 0,0 100%)}
+.school-vcard-accent-bottom{position:absolute;z-index:0;inset:auto 0 0;width:100%;height:15%;background:linear-gradient(165deg,transparent 0 26%,#d92d31 27% 37%,#c9a64c 38% 48%,#08794c 49%);clip-path:polygon(0 100%,100% 0,100% 100%)}
+.school-vcard-front-logo{width:clamp(66px,10vw,92px);height:clamp(66px,10vw,92px);object-fit:contain;border-radius:50%;background:#fff;padding:4px}
+.school-vcard-name{max-width:92%;margin-top:5px;color:#064e3b;font-size:clamp(16px,2.5vw,24px);font-weight:950;letter-spacing:.045em;text-transform:uppercase;line-height:1.1}
+.school-vcard-red-line{width:42%;height:3px;margin:7px auto 5px;border-radius:99px;background:#d92d31}
+.school-vcard-affiliation{max-width:92%;color:#334155;font-size:clamp(9px,1.25vw,13px);font-weight:750;line-height:1.25}
+.school-vcard-back{background:linear-gradient(180deg,#fff 0%,#fff 79%,#f1faf5 100%)}
+.school-vcard-back-header{position:absolute;inset:0 0 auto;z-index:1;display:flex;height:25%;align-items:center;justify-content:center;gap:12px;padding:8px 16px;background:linear-gradient(105deg,#064e3b,#07804c);border-bottom:3px solid #c9a64c;color:#fff}
+.school-vcard-back-logo{width:clamp(28px,4vw,42px);height:clamp(28px,4vw,42px);object-fit:contain;border-radius:50%;background:#fff;padding:2px}
+.school-vcard-back-name{max-width:84%;font-size:clamp(14px,2vw,21px);font-weight:950;letter-spacing:.06em;line-height:1.05;text-align:center;text-transform:uppercase}
+.school-vcard-back-content{position:absolute;inset:25% 0 0;display:flex;align-items:center;justify-content:space-between;gap:3%;padding:5% 5% 6%}
+.school-vcard-contact-details{display:flex;min-width:0;flex:1;flex-direction:column;justify-content:center;gap:clamp(7px,1.3vw,13px)}
+.school-vcard-contact-row{display:flex;min-width:0;align-items:center;gap:8px;color:#23352f;font-size:clamp(9px,1.25vw,13px);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.school-vcard-contact-row:not(:last-child){padding-bottom:clamp(5px,1vw,9px);border-bottom:1px solid #dfc878}
+.school-vcard-contact-row svg{width:clamp(14px,2vw,20px);height:clamp(14px,2vw,20px);flex:0 0 auto;color:#d92d31;stroke-width:2.4}
+.school-vcard-qr-column{display:flex;flex:0 0 30%;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-left:1px solid #dfc878;padding-left:3%}
+.school-vcard-qr{display:flex;width:clamp(82px,14vw,126px);height:clamp(82px,14vw,126px);align-items:center;justify-content:center;padding:5px;border-radius:8px;background:#fff;image-rendering:pixelated}
+.school-vcard-qr canvas,.school-vcard-qr img{display:block!important;width:100%!important;height:100%!important;object-fit:contain;image-rendering:pixelated}
+.school-vcard-qr-column>span{border-radius:7px;background:#064e3b;padding:4px 7px;color:#fff;font-size:clamp(8px,1vw,10px);font-weight:900;line-height:1.1;text-align:center}
+@media(max-width:480px){.school-vcard-face{border-radius:16px}.school-vcard-back-content{gap:2%;padding:4%}.school-vcard-contact-details{gap:5px}.school-vcard-contact-row{gap:5px}.school-vcard-qr-column{flex-basis:32%}.school-vcard-back-header{gap:7px;padding:6px 10px}}
+@media print{
+ @page{size:A4 landscape;margin:12mm}
+ body *{visibility:hidden!important}
+ #admin-portal-view #admin-tab-my-vcard{position:fixed!important;inset:0!important;z-index:99999!important;display:block!important;overflow:visible!important;padding:0!important;background:#fff!important}
+ #school-vcard-print-area,#school-vcard-print-area *{visibility:visible!important}
+ #school-vcard-print-area{position:absolute!important;inset:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:14mm!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#fff!important}
+ #school-vcard-preview{display:grid!important;grid-template-columns:repeat(2,89mm)!important;justify-content:center!important;gap:8mm!important;margin-top:18mm!important}
+ .school-vcard-face{width:89mm!important;height:51mm!important;max-width:none!important;aspect-ratio:auto!important;border-radius:3mm!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
+ .school-vcard-toolbar,#school-vcard-status,.admin-tab-page-header,#school-vcard-print-area>div:first-child{display:none!important}
+ .school-vcard-qr{width:25mm!important;height:25mm!important}
+}
+</style>
+
 <style id="ashiana-student-dashboard-green-v1">
     /* Ashiana green identity: clean emerald header, pale green canvas, readable green-tinted cards. CSS-only. */
     #student-portal-view{color:#12352b;max-width:48rem}
@@ -4407,15 +4443,17 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         </details>
 
         <details class="admin-menu-group">
-          <summary><i data-lucide="messages-square" aria-hidden="true"></i><span>Communications &amp; Parents</span><span class="admin-menu-group-count">2</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+          <summary><i data-lucide="messages-square" aria-hidden="true"></i><span>Communications &amp; Parents</span><span class="admin-menu-group-count">3</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
           <div class="admin-menu-group-links">
             <button type="button" data-admin-page="communication" onclick="window.openAdminMenuPage('communication')" title="Staff ↔ Administration Communication"><i data-lucide="messages-square"></i><span>Communication</span></button>
             <button type="button" data-admin-page="parent-messages" onclick="window.openAdminMenuPage('parent-messages')" title="Messages from parents and guardians"><i data-lucide="message-square-text"></i><span>Parent Messages</span></button>
+            <button type="button" id="admin-nav-event-gallery" data-admin-page="event-gallery" onclick="window.openAdminMenuPage('event-gallery')" title="Create and manage school event photo galleries"><i data-lucide="images"></i><span>Event Photo Gallery</span></button>
           </div>
         </details>
 
         <button type="button" id="admin-nav-transport" data-admin-page="transport" onclick="window.openAdminMenuPage('transport')" title="Manage buses, routes, drivers and family live tracking"><i data-lucide="bus-front"></i><span>Transport Tracking</span></button>
         <button type="button" id="admin-nav-school-settings" data-admin-page="school-settings" onclick="window.openAdminMenuPage('school-settings')" title="Manage official school identity"><i data-lucide="school"></i><span>School Settings</span></button>
+        <button type="button" id="admin-nav-my-vcard" data-admin-page="my-vcard" onclick="window.openAdminMenuPage('my-vcard')" title="View, print, and share the school's contact card"><i data-lucide="contact-round"></i><span>My VCard</span></button>
       </div>
 </nav>
 <div class="admin-side-menu-footer">
@@ -4583,6 +4621,53 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
             </button>
           </div>
         </div>
+      </div>
+
+      <div id="admin-tab-my-vcard" class="hidden space-y-4">
+        <section id="school-vcard-print-area" class="mx-auto max-w-5xl rounded-3xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-6">
+          <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">School Visiting Card</h2>
+              <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-600">Scan the QR code with a phone camera to save the school's contact details. The card always uses the profile saved in School Settings.</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-800"><i data-lucide="qr-code" class="h-3.5 w-3.5"></i>Contact QR</span>
+          </div>
+          <div id="school-vcard-preview" class="grid items-center gap-5 xl:grid-cols-2">
+            <article id="school-vcard-front" class="school-vcard-face school-vcard-front">
+              <div class="school-vcard-accent-top" aria-hidden="true"></div>
+              <div class="school-vcard-front-content">
+                <img id="school-vcard-front-logo" src="logo 2.png" alt="School logo" class="school-vcard-front-logo">
+                <h2 id="school-vcard-front-name" class="school-vcard-name">Ashiana Public School</h2>
+                <div class="school-vcard-red-line" aria-hidden="true"></div>
+                <p id="school-vcard-affiliation" class="school-vcard-affiliation"></p>
+              </div>
+              <div class="school-vcard-accent-bottom" aria-hidden="true"></div>
+            </article>
+            <article id="school-vcard-back" class="school-vcard-face school-vcard-back">
+              <header class="school-vcard-back-header">
+                <img id="school-vcard-back-logo" src="logo 2.png" alt="" class="school-vcard-back-logo">
+                <h2 id="school-vcard-back-name" class="school-vcard-back-name">Ashiana Public School</h2>
+              </header>
+              <div class="school-vcard-back-content">
+                <div id="school-vcard-contact-details" class="school-vcard-contact-details">
+                  <div id="school-vcard-address-row" class="school-vcard-contact-row"><i data-lucide="map-pin" aria-hidden="true"></i><span id="school-vcard-address"></span></div>
+                  <div id="school-vcard-phone-row" class="school-vcard-contact-row"><i data-lucide="phone" aria-hidden="true"></i><span id="school-vcard-phone"></span></div>
+                  <div id="school-vcard-email-row" class="school-vcard-contact-row"><i data-lucide="mail" aria-hidden="true"></i><span id="school-vcard-email"></span></div>
+                  <div id="school-vcard-website-row" class="school-vcard-contact-row"><i data-lucide="globe-2" aria-hidden="true"></i><span id="school-vcard-website"></span></div>
+                </div>
+                <div class="school-vcard-qr-column">
+                  <div id="school-vcard-qr" class="school-vcard-qr" role="img" aria-label="QR code for saving the school contact"></div>
+                  <span>SCAN TO SAVE<br>CONTACT</span>
+                </div>
+              </div>
+            </article>
+          </div>
+          <p id="school-vcard-status" class="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">Loading the school profile and contact QR…</p>
+          <div class="school-vcard-toolbar mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+            <button type="button" onclick="window.downloadSchoolVCard?.()" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="contact" class="h-4 w-4"></i>Download Contact (.vcf)</button>
+            <button type="button" onclick="window.printSchoolVCard?.()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-900"><i data-lucide="printer" class="h-4 w-4"></i>Print / Save as PDF</button>
+          </div>
+        </section>
       </div>
 
       <!-- TAB 3: FACULTY DIRECTORY -->
@@ -13634,7 +13719,7 @@ window.addEventListener('load',async function(){
     }
 
     function switchAdminTab(tab) {
-      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive', 'session-rollover'];
+      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive', 'session-rollover', 'my-vcard'];
       if (!allowedTabs.includes(tab)) return;
       if (tab === "attendance-rules") loadStaffAttendanceRules();
 
@@ -20253,6 +20338,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'fees-management':{title:'Fees Management',modalId:'fees-admin-console',open:()=>window.openFeesAdminConsole(),close:()=>window.closeFeesAdminConsole()},
     'live-attendance':{title:'Live Attendance',tab:'live'},
     'daily-qr':{title:'Daily QR',tab:'qr',close:()=>window.closeAdminDailyQRPage()},
+    'my-vcard':{title:'My VCard',tab:'my-vcard',onOpen:()=>window.renderSchoolVCard?.()},
     'report':{title:'Report',tab:'reports'},
     'working-days':{title:'Monthly Working Days',modalId:'monthly-working-days-modal',open:()=>window.openMonthlyWorkingDaysCalendar(),close:()=>window.closeMonthlyWorkingDaysCalendar()},
     'push-monitor':{title:'Push Monitor',modalId:'admin-push-monitor-modal',open:()=>window.openAdminPushMonitor(),close:()=>window.closeAdminPushMonitor()},
@@ -20261,6 +20347,96 @@ body.admin-utility-page-open{overflow:hidden!important}
     'corrections':{title:'Corrections',tab:'corrections'},
     'event-gallery':{title:'Event Photo Gallery',modalId:'admin-event-gallery-overlay',open:()=>window.openAdminEventPhotoGallery(),close:()=>window.closeAdminEventPhotoGallery()}
   };
+  let schoolVCardPayload='';
+  let schoolVCardRenderVersion=0;
+  let schoolVCardQrLibraryPromise=null;
+  const escapeSchoolVCardField=value=>String(value??'').trim().replace(/\\/g,'\\\\').replace(/\r\n?/g,'\n').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+  function makeSchoolVCard(identity){
+    const name=String(identity.school_name||'Ashiana Public School').trim();
+    const encodedName=escapeSchoolVCardField(name);
+    const lines=['BEGIN:VCARD','VERSION:3.0','N:'+encodedName+';;;;','FN:'+encodedName,'ORG:'+encodedName];
+    const address=String(identity.school_address||'').trim();
+    const phone=String(identity.phone_number||'').trim();
+    const email=String(identity.email_address||'').trim();
+    const website=String(identity.website_url||'').trim();
+    const affiliation=String(identity.affiliation_details||'').trim();
+    if(address)lines.push('ADR;TYPE=WORK:;;'+escapeSchoolVCardField(address)+';;;;');
+    if(phone)lines.push('TEL;TYPE=WORK,VOICE:'+escapeSchoolVCardField(phone));
+    if(email)lines.push('EMAIL;TYPE=INTERNET:'+escapeSchoolVCardField(email));
+    if(website)lines.push('URL:'+escapeSchoolVCardField(website));
+    if(affiliation)lines.push('NOTE:'+escapeSchoolVCardField(affiliation));
+    lines.push('END:VCARD');
+    return lines.join('\r\n');
+  }
+  async function ensureSchoolVCardQrLibrary(){
+    if(typeof window.QRCode==='function')return;
+    if(!schoolVCardQrLibraryPromise){
+      schoolVCardQrLibraryPromise=(async()=>{
+        if(typeof ensureQRCodeLibrary==='function')await ensureQRCodeLibrary();
+        else if(typeof window.ensureQRCodeLibrary==='function')await window.ensureQRCodeLibrary();
+        else await new Promise((resolve,reject)=>{
+          const script=document.createElement('script');
+          script.src=new URL('./assets/vendor/qrcode.min.js',document.baseURI).href;
+          script.onload=resolve;script.onerror=()=>reject(new Error('QR code library could not be loaded.'));
+          document.head.appendChild(script);
+        });
+        if(typeof window.QRCode!=='function')throw new Error('QR code library is unavailable.');
+      })();
+    }
+    return schoolVCardQrLibraryPromise;
+  }
+  const setSchoolVCardText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=String(value||'');};
+  function setSchoolVCardRow(id,value){const row=document.getElementById(id);if(row)row.classList.toggle('hidden',!String(value||'').trim());}
+  window.renderSchoolVCard=async function(profileOverride,skipRefresh=false){
+    const renderVersion=++schoolVCardRenderVersion;
+    const status=document.getElementById('school-vcard-status');
+    const qrHost=document.getElementById('school-vcard-qr');
+    if(!qrHost)return;
+    if(status)status.textContent='Loading the latest school profile…';
+    let identity={...(profileOverride||window.getAshianaSchoolProfile?.()||window.ASHIANA_SCHOOL_PROFILE||{})};
+    if(!skipRefresh&&typeof window.refreshAshianaSchoolProfile==='function'){
+      try{const fresh=await window.refreshAshianaSchoolProfile();if(fresh)identity={...identity,...fresh};}catch(error){console.info('Using the saved school profile for the visiting card:',error?.message||error);}
+    }
+    if(renderVersion!==schoolVCardRenderVersion)return;
+    const schoolName=String(identity.school_name||'Ashiana Public School').trim();
+    const address=String(identity.school_address||'').trim();
+    const phone=String(identity.phone_number||'').trim();
+    const email=String(identity.email_address||'').trim();
+    const website=String(identity.website_url||'').trim();
+    const affiliation=String(identity.affiliation_details||'').trim();
+    setSchoolVCardText('school-vcard-front-name',schoolName);
+    setSchoolVCardText('school-vcard-back-name',schoolName);
+    setSchoolVCardText('school-vcard-affiliation',affiliation);
+    const affiliationEl=document.getElementById('school-vcard-affiliation');if(affiliationEl)affiliationEl.classList.toggle('hidden',!affiliation);
+    setSchoolVCardText('school-vcard-address',address);setSchoolVCardRow('school-vcard-address-row',address);
+    setSchoolVCardText('school-vcard-phone',phone);setSchoolVCardRow('school-vcard-phone-row',phone);
+    setSchoolVCardText('school-vcard-email',email);setSchoolVCardRow('school-vcard-email-row',email);
+    setSchoolVCardText('school-vcard-website',website);setSchoolVCardRow('school-vcard-website-row',website);
+    const logoUrl=String(identity.logo_url||'./logo%202.png');
+    ['school-vcard-front-logo','school-vcard-back-logo'].forEach(id=>{const img=document.getElementById(id);if(img){img.src=logoUrl;img.alt=id==='school-vcard-front-logo'?schoolName+' logo':'';img.onerror=()=>{img.src='./logo%202.png';};}});
+    schoolVCardPayload=makeSchoolVCard({...identity,school_name:schoolName});
+    qrHost.replaceChildren();
+    if(status)status.textContent='Creating the contact QR code…';
+    try{
+      await ensureSchoolVCardQrLibrary();
+      if(renderVersion!==schoolVCardRenderVersion)return;
+      const correctLevel=window.QRCode.CorrectLevel?.M;
+      new window.QRCode(qrHost,{text:schoolVCardPayload,width:280,height:280,colorDark:'#064e3b',colorLight:'#ffffff',...(correctLevel?{correctLevel}:{})});
+      if(status)status.textContent='Ready. Scan the QR with a phone camera to save the school contact.';
+    }catch(error){if(status)status.textContent='School details are ready, but the QR code could not be generated: '+String(error?.message||error);}
+    try{if(window.lucide)window.lucide.createIcons();}catch(_){}
+  };
+  window.downloadSchoolVCard=function(){
+    if(!schoolVCardPayload){showToast('Open My VCard and wait for the contact card to load.','info');return;}
+    const identity=window.getAshianaSchoolProfile?.()||{};
+    const safeName=String(identity.school_name||'Ashiana-Public-School').normalize('NFKD').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'')||'School';
+    const blob=new Blob(['\uFEFF',schoolVCardPayload],{type:'text/vcard;charset=utf-8'});
+    const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=safeName+'.vcf';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  window.printSchoolVCard=function(){if(!schoolVCardPayload){showToast('Wait for the school contact card to finish loading.','info');return;}window.print();};
+  window.addEventListener('ashiana:school-profile-updated',event=>{
+    if(document.body.dataset.adminUtilityPage==='my-vcard')void window.renderSchoolVCard?.(event.detail,true);
+  });
   const targetIdFor=page=>{const config=pages[page];return config?.tab?'admin-tab-'+config.tab:config?.modalId||'';};
   const canOpenAdminPageForCurrentUser=page=>currentAuthUser?.type==='ADMIN'||(
     ['STAFF','TEACHER'].includes(currentAuthUser?.type)&&window.AshianaRolePermissions?.canOpenAdminPage?.(page)===true
