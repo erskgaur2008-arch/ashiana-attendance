@@ -4342,10 +4342,10 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <h1><span id="admin-dashboard-title">Dashboard</span> <span class="admin-dashboard-session-context"><span>Academic session</span><strong id="admin-selected-academic-session" data-school-setting="session">2026–2027</strong></span></h1>
         </div>
         <div class="admin-dashboard-actions admin-dashboard-compact-actions">
-          <div class="admin-dashboard-logo admin-dashboard-compact-logo" aria-label="Ashiana Public School logo">
+          <button type="button" id="admin-dashboard-daily-qr" class="admin-dashboard-logo admin-dashboard-compact-logo" onclick="window.openAdminMenuPage('daily-qr')" aria-label="Open Daily QR" title="Open Daily QR" style="border:0;padding:0;cursor:pointer">
             <img data-school-setting="logo" data-default-src="logo%202.png" src="logo%202.png" alt="Ashiana Public School" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');">
             <span class="hidden">A</span>
-          </div>
+          </button>
         </div>
       </div>
 
