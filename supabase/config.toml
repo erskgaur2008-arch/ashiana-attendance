@@ -26,4 +26,8 @@ enabled = true
 [auth.webauthn]
 rp_display_name = "Ashiana Public School"
 rp_id = "erskgaur2008-arch.github.io"
-rp_origins = ["https://erskgaur2008-arch.github.io"]
+rp_origins = [
+  "https://erskgaur2008-arch.github.io",
+  "android:apk-key-hash:wJFrlTXA3BdeypsjJvUb7nGgWTAJUgWEGUAX3Wy9aak",
+  "android:apk-key-hash:aCfxTye2_sTz9uBWaR1ZwTHcy5j7Svdlg2r79nkyYUE",
+]
