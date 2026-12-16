@@ -77,7 +77,7 @@
   <!-- Supabase JS Client (v2) for PostgreSQL Cloud Sync -->
   <script src="./assets/vendor/supabase.js" defer></script>
   <script src="./dark-mode.js?v=10" defer></script>
-  <script src="./role-permissions.js?v=5" defer></script>
+  <script src="./role-permissions.js?v=6" defer></script>
 
   <script>
     tailwind.config = {
@@ -4546,10 +4546,11 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
         </details>
 
         <details class="admin-menu-group">
-          <summary><i data-lucide="messages-square" aria-hidden="true"></i><span>Communications &amp; Parents</span><span class="admin-menu-group-count">3</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+          <summary><i data-lucide="messages-square" aria-hidden="true"></i><span>Communications &amp; Parents</span><span class="admin-menu-group-count">4</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
           <div class="admin-menu-group-links">
             <button type="button" data-admin-page="communication" onclick="window.openAdminMenuPage('communication')" title="Staff ↔ Administration Communication"><i data-lucide="messages-square"></i><span>Communication</span></button>
             <button type="button" data-admin-page="parent-messages" onclick="window.openAdminMenuPage('parent-messages')" title="Messages from parents and guardians"><i data-lucide="message-square-text"></i><span>Parent Messages</span></button>
+            <button type="button" id="admin-nav-admission-leads" data-admin-page="admission-leads" onclick="window.openAdminMenuPage('admission-leads')" title="Track admission enquiries and follow-ups"><i data-lucide="user-round-search"></i><span>Admission Leads</span></button>
             <button type="button" id="admin-nav-event-gallery" data-admin-page="event-gallery" onclick="window.openAdminMenuPage('event-gallery')" title="Create and manage school event photo galleries"><i data-lucide="images"></i><span>Event Photo Gallery</span></button>
           </div>
         </details>
@@ -5547,6 +5548,90 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <p class="mt-1 text-[11px] text-slate-500">Salary edits, rule changes, adjustments, recalculations, approvals, and locks are recorded with the acting account and timestamp.</p>
           <div id="payroll-audit-list" class="mt-3 space-y-2 text-xs text-slate-500">Loading audit events…</div>
         </section>
+      </div>
+
+      <div id="admin-tab-admission-leads" class="hidden space-y-4">
+        <section class="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><p class="text-[10px] font-extrabold uppercase tracking-[.15em] text-emerald-700">Admissions</p><h2 class="mt-1 text-base font-extrabold text-slate-900">Admission Leads</h2><p class="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">Collect admission enquiries from Facebook and Instagram campaigns, record manual enquiries, import a CSV, and keep follow-up history in one place.</p></div>
+            <button id="admission-leads-export" type="button" class="rounded-xl border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">Export CSV</button>
+          </div>
+          <div id="admission-leads-status" class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700" role="status" aria-live="polite">Loading admission leads…</div>
+          <div class="mt-3 grid gap-2 sm:grid-cols-4">
+            <div class="rounded-xl bg-emerald-50 p-3"><span class="text-[10px] font-bold uppercase text-emerald-700">Open</span><strong id="admission-leads-count-open" class="mt-1 block text-xl text-emerald-950">—</strong></div>
+            <div class="rounded-xl bg-sky-50 p-3"><span class="text-[10px] font-bold uppercase text-sky-700">Follow-up due</span><strong id="admission-leads-count-due" class="mt-1 block text-xl text-sky-950">—</strong></div>
+            <div class="rounded-xl bg-violet-50 p-3"><span class="text-[10px] font-bold uppercase text-violet-700">Visits scheduled</span><strong id="admission-leads-count-visits" class="mt-1 block text-xl text-violet-950">—</strong></div>
+            <div class="rounded-xl bg-amber-50 p-3"><span class="text-[10px] font-bold uppercase text-amber-700">Admitted</span><strong id="admission-leads-count-admitted" class="mt-1 block text-xl text-amber-950">—</strong></div>
+          </div>
+        </section>
+
+        <div class="grid items-start gap-4 xl:grid-cols-[minmax(280px,0.78fr)_minmax(0,1.6fr)]">
+          <div class="space-y-4">
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <h3 class="text-sm font-extrabold text-slate-900">Add an enquiry</h3>
+              <form id="admission-lead-form" class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-1" autocomplete="off">
+                <label class="text-[11px] font-bold text-slate-700">Parent / guardian name<input name="guardian_name" required maxlength="160" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Phone number<input name="phone" type="tel" required maxlength="40" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Email (optional)<input name="email" type="email" maxlength="254" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700 sm:col-span-2 xl:col-span-1">Home address (optional)<textarea name="guardian_address" maxlength="500" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea></label>
+                <label class="text-[11px] font-bold text-slate-700">Child name (optional)<input name="child_name" maxlength="160" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Class of interest<input name="requested_class" maxlength="80" placeholder="e.g. Class 1" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Academic session<input name="academic_session" maxlength="30" placeholder="e.g. 2027-2028" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Enquiry source<select name="source_platform" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="OTHER" selected>Other / not recorded</option><option value="INSTAGRAM">Instagram</option><option value="FACEBOOK">Facebook</option><option value="WHATSAPP">WhatsApp</option><option value="PHONE">Phone call</option><option value="WALK_IN">Walk-in</option><option value="REFERRAL">Referral</option><option value="WEBSITE">Website</option></select></label>
+                <label class="text-[11px] font-bold text-slate-700">Campaign / source detail<input name="source_detail" maxlength="500" placeholder="Campaign name or where they found us" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700 sm:col-span-2 xl:col-span-1">Initial notes<textarea name="inquiry_notes" maxlength="4000" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea></label>
+                <div class="sm:col-span-2 xl:col-span-1"><button type="submit" class="w-full rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save enquiry</button></div>
+              </form>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <h3 class="text-sm font-extrabold text-slate-900">Import enquiries</h3>
+              <p class="mt-1 text-[11px] leading-relaxed text-slate-500">CSV needs a guardian name and phone. Meta export headers such as <code>parent/guardian_name?</code>, <code>phone_number</code>, <code>child_name_</code>, <code>choose_class?</code>, <code>street_address</code>, and <code>created_time</code> are supported.</p>
+              <label class="mt-3 block text-[11px] font-bold text-slate-700">Choose CSV file<input id="admission-lead-csv" type="file" accept=".csv,text/csv" class="mt-1 block w-full text-xs"></label>
+              <button id="admission-lead-import" type="button" class="mt-3 w-full rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800">Import CSV</button>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <h3 class="text-sm font-extrabold text-slate-900">Facebook / Instagram form mapping</h3>
+              <p class="mt-1 text-[11px] leading-relaxed text-slate-500">Meta’s webhook does not always identify the placement. Map each Lead Form ID to the platform shown in Meta Ads Manager.</p>
+              <form id="admission-meta-form-mapping" class="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] xl:grid-cols-1">
+                <label class="text-[11px] font-bold text-slate-700">Meta Lead Form ID<input name="meta_form_id" required maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Platform<select name="source_platform" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="FACEBOOK">Facebook</option><option value="INSTAGRAM">Instagram</option></select></label>
+                <button type="submit" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-extrabold text-emerald-800">Save form mapping</button>
+              </form>
+              <div id="admission-meta-form-mapping-list" class="mt-3 space-y-2 text-[11px] text-slate-500">Loading form mappings…</div>
+              <p class="mt-3 rounded-xl bg-slate-50 p-3 text-[10px] leading-relaxed text-slate-500">To receive Meta leads, a technical admin must configure the Meta app webhook and server secrets. See <code>docs/ADMISSION-LEADS-SETUP.md</code>.</p>
+            </section>
+          </div>
+
+          <div class="space-y-4">
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+              <div class="grid gap-2 sm:grid-cols-[1fr_180px_180px]">
+                <label class="text-[11px] font-bold text-slate-700">Search enquiries<input id="admission-lead-search" type="search" placeholder="Parent, phone, child or campaign" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Status<select id="admission-lead-status-filter" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">All statuses</option><option value="NEW">New</option><option value="CONTACTED">Contacted</option><option value="FOLLOW_UP">Follow-up</option><option value="VISIT_SCHEDULED">Visit scheduled</option><option value="APPLIED">Applied</option><option value="ADMITTED">Admitted</option><option value="NOT_INTERESTED">Not interested</option><option value="INVALID">Invalid</option></select></label>
+                <label class="text-[11px] font-bold text-slate-700">Source<select id="admission-lead-source-filter" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">All sources</option><option value="INSTAGRAM">Instagram</option><option value="FACEBOOK">Facebook</option><option value="META">Meta (unmapped)</option><option value="WHATSAPP">WhatsApp</option><option value="PHONE">Phone</option><option value="WALK_IN">Walk-in</option><option value="REFERRAL">Referral</option><option value="WEBSITE">Website</option><option value="OTHER">Other</option></select></label>
+              </div>
+              <div id="admission-lead-list" class="mt-4 space-y-2"><p class="text-xs text-slate-500">Loading enquiries…</p></div>
+            </section>
+
+            <section id="admission-lead-detail" class="hidden rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-5">
+              <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">Selected enquiry</p><h3 id="admission-lead-detail-title" class="mt-1 text-sm font-extrabold text-slate-900"></h3><p id="admission-lead-detail-subtitle" class="mt-1 text-xs text-slate-500"></p></div><button id="admission-lead-detail-close" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Close</button></div>
+              <form id="admission-lead-update-form" class="mt-4 grid gap-2 sm:grid-cols-3">
+                <label class="text-[11px] font-bold text-slate-700">Status<select name="status" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="NEW">New</option><option value="CONTACTED">Contacted</option><option value="FOLLOW_UP">Follow-up</option><option value="VISIT_SCHEDULED">Visit scheduled</option><option value="APPLIED">Applied</option><option value="ADMITTED">Admitted</option><option value="NOT_INTERESTED">Not interested</option><option value="INVALID">Invalid</option></select></label>
+                <label class="text-[11px] font-bold text-slate-700">Assigned staff email<input name="assigned_to" type="email" maxlength="254" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">Next follow-up<input name="next_follow_up_at" type="datetime-local" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700 sm:col-span-3">Enquiry notes<textarea name="inquiry_notes" maxlength="4000" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea></label>
+                <label class="text-[11px] font-bold text-slate-700 sm:col-span-3">Home address<textarea name="guardian_address" maxlength="500" rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></textarea></label>
+                <div class="sm:col-span-3"><button type="submit" class="rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-extrabold text-white">Save follow-up details</button></div>
+              </form>
+              <form id="admission-lead-note-form" class="mt-4 flex flex-col gap-2 border-t border-slate-100 pt-4 sm:flex-row">
+                <label class="sr-only" for="admission-lead-new-note">Add a follow-up note</label><input id="admission-lead-new-note" name="note" maxlength="2000" required placeholder="Add a call or visit note…" class="min-w-0 flex-1 rounded-xl border border-slate-300 p-2.5 text-xs">
+                <button type="submit" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800">Add note</button>
+              </form>
+              <div><h4 class="mt-4 text-xs font-extrabold text-slate-800">Follow-up history</h4><div id="admission-lead-activity-list" class="mt-2 space-y-2 text-[11px] text-slate-500">Loading history…</div></div>
+            </section>
+          </div>
+        </div>
       </div>
 
       <div id="admin-tab-report-cards" class="hidden space-y-4" style="display:none">
@@ -13976,7 +14061,7 @@ window.addEventListener('load',async function(){
     }
 
     function switchAdminTab(tab) {
-      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive', 'session-rollover', 'my-vcard'];
+      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive', 'session-rollover', 'my-vcard', 'admission-leads'];
       if (!allowedTabs.includes(tab)) return;
       if (tab === "attendance-rules") loadStaffAttendanceRules();
 
@@ -14002,7 +14087,7 @@ window.addEventListener('load',async function(){
       });
 
       // Keep the selected quick-action visibly active.
-      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks","transfer-certificate","transfer-certificate-archive","session-rollover"].forEach(t => {
+      ["reports","leave","corrections","student-portal","attendance-rules","report-cards","permissions","tasks","transfer-certificate","transfer-certificate-archive","session-rollover","admission-leads"].forEach(t => {
         const quickBtn = document.getElementById(`admin-nav-${t}`);
         if (quickBtn) {
           quickBtn.style.borderColor = t === tab ? "#0A7E46" : "";
@@ -19907,6 +19992,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 <script src="./transport-tracking.js?v=17" defer></script>
 <script src="./academic-session-rollover.js?v=1" defer></script>
 <script src="./payroll.js?v=2" defer></script>
+<script src="./admission-leads.js?v=2" defer></script>
 
 <style id="driver-app-only-layout">
 html[data-ashiana-driver-session="active"] #staff-side-drawer [data-role-module],
@@ -20593,6 +20679,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'transport':{title:'Transport Tracking',modalId:'transport-admin-modal',open:()=>window.openTransportAdmin(),close:()=>window.closeTransportAdmin()},
     'communication':{title:'Communication',modalId:'staff-admin-communication-modal',open:()=>window.openStaffAdminCommunication(),close:()=>window.closeStaffAdminCommunication()},
     'parent-messages':{title:'Parent Messages',modalId:'parent-school-messages-modal',open:()=>window.openParentSchoolMessages(),close:()=>window.closeParentSchoolMessages()},
+    'admission-leads':{title:'Admission Leads',tab:'admission-leads',onOpen:()=>window.AdmissionLeads?.load({client:supabaseClient,user:currentAuthUser})},
     'fees-management':{title:'Fees Management',modalId:'fees-admin-console',open:()=>window.openFeesAdminConsole(),close:()=>window.closeFeesAdminConsole()},
     'live-attendance':{title:'Live Attendance',tab:'live'},
     'daily-qr':{title:'Daily QR',tab:'qr',close:()=>window.closeAdminDailyQRPage()},

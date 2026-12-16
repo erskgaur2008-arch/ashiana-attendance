@@ -17,6 +17,11 @@ verify_jwt = false
 [functions.transport-tracking]
 verify_jwt = false
 
+# Meta calls this public webhook without a Supabase JWT. The function verifies
+# Meta's HMAC signature itself before accepting or processing any lead event.
+[functions.meta-leadgen]
+verify_jwt = false
+
 # Admin users authenticate through Supabase Auth passkeys. The relying-party
 # origin for native Android builds must also include each app signing
 # certificate's android:apk-key-hash origin in the project Auth settings.

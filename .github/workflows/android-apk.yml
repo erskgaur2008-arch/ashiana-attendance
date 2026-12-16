@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/android-apk.yml"
       - "index.html"
+      - "admission-leads.js"
       - "dark-mode.js"
       - "event-photo-gallery.js"
       - "transport-tracking.js"
@@ -71,6 +72,7 @@ jobs:
           cp exam-admit-cards.js mobile/www/
           cp classes-subjects.js mobile/www/
           cp academic-session-rollover.js mobile/www/
+          cp admission-leads.js mobile/www/
           cp ios-pwa.css mobile/www/
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
@@ -123,6 +125,7 @@ jobs:
           test -s mobile/www/exam-admit-cards.js
           test -s mobile/www/classes-subjects.js
           test -s mobile/www/academic-session-rollover.js
+          test -s mobile/www/admission-leads.js
       - name: Install dependencies
         shell: bash
         run: |

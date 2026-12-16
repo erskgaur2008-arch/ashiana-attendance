@@ -2,3 +2,4 @@ node_modules/
 android/
 mobile/www/
 supabase/.temp/
+*.zip
