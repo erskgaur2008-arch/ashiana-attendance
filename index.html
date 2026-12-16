@@ -1710,6 +1710,57 @@
  .school-vcard-toolbar,#school-vcard-status,.admin-tab-page-header,#school-vcard-print-area>div:first-child{display:none!important}
  .school-vcard-qr{flex-basis:28mm!important;width:28mm!important;height:28mm!important;min-width:28mm!important;min-height:28mm!important;padding:2mm!important}
 }
+/* Approved green visiting card: keep both sides landscape and use the saved school logo/profile. */
+.school-vcard-face{border:1px solid #cda94f;border-radius:20px;background:#064e3b;box-shadow:0 14px 32px rgba(6,78,59,.2)}
+.school-vcard-front{background:radial-gradient(ellipse at 28% 12%,rgba(18,153,94,.58),transparent 48%),linear-gradient(135deg,#03452f 0%,#087b49 58%,#064e3b 100%)}
+.school-vcard-flip.is-flipped .school-vcard-flipper{aspect-ratio:1.75!important}
+.school-vcard-accent-top{height:27%;background:linear-gradient(130deg,#003e2b,#075b3b);clip-path:polygon(0 0,100% 0,100% 24%,0 100%);border-bottom:2px solid #d5b34f}
+.school-vcard-accent-bottom{height:12%;background:linear-gradient(165deg,#d5b34f 0 12%,#07804c 13% 64%,#034b32 65%);clip-path:polygon(0 42%,100% 0,100% 100%,0 100%)}
+.school-vcard-front-content{inset:3% 0 6%;padding:2% 5%}
+.school-vcard-front-logo{width:clamp(98px,18vw,148px);height:clamp(98px,18vw,148px);padding:3px;border:3px solid #d5b34f;box-shadow:0 5px 18px rgba(0,0,0,.2)}
+.school-vcard-name{margin-top:7px;color:#fff;font-size:clamp(16px,2.3vw,24px);letter-spacing:.035em}
+.school-vcard-red-line{width:48%;margin:7px auto 6px;background:#d5b34f}
+.school-vcard-affiliation{color:#f3fff7;font-size:clamp(9px,1.25vw,13px);font-weight:700}
+.school-vcard-back{background:linear-gradient(135deg,#03452f,#087b49 65%,#064e3b)}
+.school-vcard-back::before{content:"";position:absolute;z-index:0;inset:7% 0 8%;border:1px solid rgba(213,179,79,.9);border-radius:18px 38% 18px 38% / 18px 25% 18px 25%;background:linear-gradient(125deg,#efffe7,#d3f2c6)}
+.school-vcard-back-header{display:none!important}
+#school-vcard-back .school-vcard-back-content{z-index:1;inset:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(112px,27%,174px);flex-direction:initial;align-items:center;justify-content:initial;gap:2%;padding:8% 4%}
+#school-vcard-back .school-vcard-contact-details{width:auto;min-width:0;flex:1 1 auto;gap:clamp(8px,1.2vw,13px)}
+#school-vcard-back .school-vcard-contact-row{box-sizing:border-box;width:100%;gap:clamp(7px,1vw,11px);padding:0 0 clamp(5px,.8vw,9px);border:0;border-bottom:1px solid rgba(198,161,62,.75);border-radius:0;background:transparent;color:#153b2b;font-size:clamp(11px,1.4vw,16px);line-height:1.2;text-align:left}
+#school-vcard-back .school-vcard-contact-row>span{display:block;flex:1 1 auto;min-width:0;max-width:100%;text-align:left;white-space:pre-line;overflow-wrap:anywhere;word-break:normal}
+#school-vcard-back .school-vcard-contact-row svg{box-sizing:content-box;width:16px;height:16px;flex:0 0 auto;padding:5px;border-radius:50%;background:#08764a;color:#fff;stroke-width:2.3}
+#school-vcard-back .school-vcard-qr-column{box-sizing:border-box;order:initial;width:100%;min-width:0;gap:7px;padding:0 0 0 12px;border:0;border-left:1px solid #c9a64c}
+#school-vcard-back .school-vcard-qr{box-sizing:border-box;width:clamp(96px,22vw,154px);height:clamp(96px,22vw,154px);min-width:0;min-height:0;flex:0 0 auto;padding:7px;border:1px solid #d5b34f;border-radius:5px;background:#fff}
+#school-vcard-back .school-vcard-qr-column>span{border:0;border-radius:6px;background:#075b3b;padding:6px 9px;color:#fff;font-size:clamp(8px,.95vw,12px);line-height:1.1}
+@media(max-width:520px){
+ .school-vcard-flipper,.school-vcard-flip.is-flipped .school-vcard-flipper{aspect-ratio:1.75!important}
+ .school-vcard-face{border-radius:14px}
+ .school-vcard-front-content{inset:3% 0 7%;padding:1% 4%}
+ .school-vcard-front-logo{width:clamp(88px,27vw,112px);height:clamp(88px,27vw,112px);padding:2px;border-width:2px}
+ .school-vcard-name{margin-top:4px;font-size:clamp(14px,4.2vw,18px)}
+ .school-vcard-red-line{height:2px;margin:4px auto}
+ .school-vcard-affiliation{font-size:clamp(8px,2.6vw,10px)}
+ #school-vcard-back .school-vcard-back-content{grid-template-columns:minmax(0,1fr) 112px;gap:1%;padding:7% 3%}
+ #school-vcard-back .school-vcard-contact-details{gap:6px}
+ #school-vcard-back .school-vcard-contact-row{gap:5px;padding-bottom:4px;font-size:clamp(9px,2.9vw,12px)}
+ #school-vcard-back .school-vcard-contact-row svg{width:13px;height:13px;padding:4px}
+ #school-vcard-back .school-vcard-qr-column{gap:5px;padding-left:6px}
+ #school-vcard-back .school-vcard-qr{width:clamp(84px,26vw,104px);height:clamp(84px,26vw,104px);padding:5px}
+ #school-vcard-back .school-vcard-qr-column>span{padding:4px 6px;font-size:8px}
+}
+@media print{
+ #school-vcard-back .school-vcard-back-header{display:none!important}
+ #school-vcard-back .school-vcard-back-content{inset:0!important;display:grid!important;grid-template-columns:minmax(0,1fr) 34mm!important;flex-direction:initial!important;gap:1mm!important;padding:5mm 3mm!important}
+ #school-vcard-back .school-vcard-contact-details{width:auto!important;gap:2mm!important}
+ #school-vcard-back .school-vcard-contact-row{font-size:9pt!important;gap:2mm!important;padding:0 0 1mm!important}
+ #school-vcard-back .school-vcard-contact-row svg{width:4mm!important;height:4mm!important;padding:1mm!important}
+ #school-vcard-back .school-vcard-qr-column{order:initial!important;width:34mm!important;padding:0 0 0 2mm!important;border-left:1px solid #c9a64c!important}
+ #school-vcard-back .school-vcard-qr{width:26mm!important;height:26mm!important;min-width:26mm!important;min-height:26mm!important;padding:1mm!important}
+ #school-vcard-back .school-vcard-qr-column>span{font-size:7pt!important}
+ .school-vcard-front-logo{width:25mm!important;height:25mm!important;padding:1mm!important}
+ .school-vcard-name{font-size:15pt!important}
+ .school-vcard-affiliation{font-size:8pt!important}
+}
 </style>
 
 <style id="ashiana-student-dashboard-green-v1">
@@ -20566,7 +20617,8 @@ body.admin-utility-page-open{overflow:hidden!important}
     const address=String(identity.school_address||'').trim();
     const phone=String(identity.phone_number||'').trim();
     const emails=[identity.email_address,identity.alternate_email_address].map(value=>String(value||'').trim()).filter(Boolean);
-    const website=String(identity.website_url||'').trim();
+    const configuredWebsite=String(identity.website_url||'').trim();
+    const website=configuredWebsite&&!/^[a-z][a-z0-9+.-]*:/i.test(configuredWebsite)?'https://'+configuredWebsite:configuredWebsite;
     if(address)lines.push('ADR:;;'+escapeSchoolVCardField(address)+';;;;');
     if(phone)lines.push('TEL:'+escapeSchoolVCardField(phone));
     emails.forEach(email=>lines.push('EMAIL;TYPE=INTERNET:'+escapeSchoolVCardField(email)));
@@ -20605,13 +20657,12 @@ body.admin-utility-page-open{overflow:hidden!important}
     }
     if(renderVersion!==schoolVCardRenderVersion)return;
     const schoolName=String(profile.school_name||'Ashiana Public School').trim();
-    // These are the school contact details confirmed for the VCard; do not let stale
-    // profile values reintroduce the incorrect email, URL, phone or address.
-    const identity={...profile,school_address:'Sector 46-A Chandigarh, 160047',phone_number:'+91 98725 00460',email_address:'ashianapublicschool@gmail.com',alternate_email_address:'contact@ashianapublicschool.com',website_url:'https://www.ashianapublicschool.com'};
-    const address=identity.school_address;
-    const phone=identity.phone_number;
-    const email='ashianapublicschool@gmail.com\ncontact@ashianapublicschool.com';
-    const website='www.ashianapublicschool.com';
+    // Keep the card, downloaded contact, and QR payload synchronized with School Settings.
+    const identity={...profile};
+    const address=String(identity.school_address||'').trim();
+    const phone=String(identity.phone_number||'').trim();
+    const email=[identity.email_address,identity.alternate_email_address].map(value=>String(value||'').trim()).filter(Boolean).join('\n');
+    const website=String(identity.website_url||'').trim().replace(/^https?:\/\//i,'').replace(/\/$/,'');
     const affiliation=String(identity.affiliation_details||'').trim();
     setSchoolVCardText('school-vcard-front-name',schoolName);
     setSchoolVCardText('school-vcard-back-name',schoolName);
@@ -20621,7 +20672,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     setSchoolVCardText('school-vcard-phone',phone);setSchoolVCardRow('school-vcard-phone-row',phone);
     setSchoolVCardText('school-vcard-email',email);setSchoolVCardRow('school-vcard-email-row',email);
     setSchoolVCardText('school-vcard-website',website);setSchoolVCardRow('school-vcard-website-row',website);
-    const logoUrl=String(identity.logo_url||'./logo%202.png');
+    const logoUrl=String(identity.logo_url||new URL('./logo%202.png',document.baseURI).href);
     ['school-vcard-front-logo','school-vcard-back-logo'].forEach(id=>{const img=document.getElementById(id);if(img){img.src=logoUrl;img.alt=id==='school-vcard-front-logo'?schoolName+' logo':'';img.onerror=()=>{img.src='./logo%202.png';};}});
     schoolVCardPayload=makeSchoolVCard({...identity,school_name:schoolName});
     qrHost.replaceChildren();
@@ -20760,9 +20811,11 @@ body.admin-utility-page-open{overflow:hidden!important}
       '.school-vcard-print-grid{display:grid;grid-template-columns:89mm 89mm;gap:8mm;justify-content:center;align-items:start}',
       '.school-vcard-print-face{position:relative!important;inset:auto!important;width:89mm!important;height:51mm!important;max-width:none!important;aspect-ratio:auto!important;transform:none!important;backface-visibility:visible!important;-webkit-backface-visibility:visible!important;box-shadow:none!important;border-radius:3mm!important;break-inside:avoid;page-break-inside:avoid}',
       '#school-vcard-back{transform:none!important}',
-      '.school-vcard-back-content{grid-template-columns:minmax(0,1fr) 34mm!important;gap:1mm!important;padding:1mm 3mm!important}',
-      '.school-vcard-qr-column{width:34mm!important;padding-left:2mm!important}',
-      '.school-vcard-qr{flex-basis:28mm!important;width:28mm!important;height:28mm!important;min-width:28mm!important;min-height:28mm!important;padding:2mm!important}'
+      '#school-vcard-back .school-vcard-back-header{display:none!important}',
+      '#school-vcard-back .school-vcard-back-content{inset:0!important;display:grid!important;grid-template-columns:minmax(0,1fr) 34mm!important;flex-direction:initial!important;gap:1mm!important;padding:5mm 3mm!important}',
+      '#school-vcard-back .school-vcard-qr-column{order:initial!important;width:34mm!important;padding:0 0 0 2mm!important}',
+      '#school-vcard-back .school-vcard-qr{flex-basis:26mm!important;width:26mm!important;height:26mm!important;min-width:26mm!important;min-height:26mm!important;padding:1mm!important}',
+      '.school-vcard-front-logo{width:25mm!important;height:25mm!important;padding:1mm!important}'
     ].join('');
     front.classList.add('school-vcard-print-face');
     back.classList.add('school-vcard-print-face');
@@ -20817,8 +20870,7 @@ body.admin-utility-page-open{overflow:hidden!important}
       }
       if(status)status.textContent='Preparing the back-side image. When it is ready, tap Share as Image once more to open the share sheet.';
       await ensureSchoolVCardCaptureLibrary();
-      // Capture the portrait back face at a fixed 1200px width so the PNG is exactly
-      // 1200x1600 regardless of the device preview width.
+      // Capture the landscape back face at a fixed 1200px width regardless of the device preview width.
       const previewRect=face.getBoundingClientRect();
       if(!previewRect.width||!previewRect.height)throw new Error('The visiting card preview has no measurable size. Reopen My VCard and try again.');
       await Promise.all(Array.from(face.querySelectorAll('img')).map(img=>{
