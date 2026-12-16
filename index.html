@@ -4773,8 +4773,8 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <p id="school-vcard-status" class="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">Loading the school profile and contact QR…</p>
           <div class="school-vcard-toolbar mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
             <button type="button" onclick="window.downloadSchoolVCard?.()" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="contact" class="h-4 w-4"></i>Download Contact (.vcf)</button>
+            <button type="button" id="school-vcard-download-image" title="Download front and back together as a PNG image" onclick="window.downloadSchoolVCardImage?.()" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="download" class="h-4 w-4"></i>Download Image (.png)</button>
             <button type="button" onclick="window.shareSchoolVCardImage?.()" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50"><i data-lucide="share-2" class="h-4 w-4"></i>Share as Image</button>
-            <button type="button" onclick="window.printSchoolVCard?.()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-900"><i data-lucide="printer" class="h-4 w-4"></i>Print / Save as PDF</button>
           </div>
         </section>
       </div>
@@ -20798,6 +20798,57 @@ body.admin-utility-page-open{overflow:hidden!important}
     });
     return clone;
   }
+  window.downloadSchoolVCardImage=async function(){
+    if(!schoolVCardPayload){showToast('Wait for the school contact card to finish loading.','info');return;}
+    const status=document.getElementById('school-vcard-status');
+    const button=document.getElementById('school-vcard-download-image');
+    let sheet=null;
+    if(button)button.disabled=true;
+    if(status)status.textContent='Preparing the front and back of the visiting card image…';
+    try{
+      await ensureSchoolVCardCaptureLibrary();
+      const front=cloneSchoolVCardFace(document.getElementById('school-vcard-front'));
+      const back=cloneSchoolVCardFace(document.getElementById('school-vcard-back'));
+      front.style.cssText+=';width:1200px;height:686px;flex:0 0 1200px;';
+      back.style.cssText+=';width:1200px;height:686px;flex:0 0 1200px;';
+      const backHeader=back.querySelector('.school-vcard-back-header');if(backHeader)backHeader.style.display='none';
+      const backContent=back.querySelector('.school-vcard-back-content');
+      if(backContent){backContent.style.inset='0';backContent.style.display='grid';backContent.style.flexDirection='initial';backContent.style.gridTemplateColumns='minmax(0,1fr) 210px';backContent.style.padding='3.5% 5% 4%';}
+      const qrColumn=back.querySelector('.school-vcard-qr-column');if(qrColumn){qrColumn.style.order='initial';qrColumn.style.width='210px';qrColumn.style.paddingLeft='16px';qrColumn.style.borderLeft='1px solid #c9a64c';}
+      sheet=document.createElement('div');
+      sheet.id='school-vcard-download-sheet';
+      sheet.setAttribute('aria-hidden','true');
+      sheet.style.cssText='position:fixed;left:0;top:0;z-index:-1;display:flex;align-items:flex-start;gap:50px;width:2450px;height:686px;overflow:hidden;padding:0;background:#fff;opacity:0;pointer-events:none;';
+      sheet.append(front,back);
+      document.body.appendChild(sheet);
+      await Promise.all(Array.from(sheet.querySelectorAll('img')).map(img=>{
+        if(img.complete&&img.naturalWidth>0)return img.decode?img.decode().catch(()=>{}):Promise.resolve();
+        return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,5000);});
+      }));
+      const canvas=await window.html2canvas(sheet,{
+        backgroundColor:'#ffffff',scale:1,useCORS:true,allowTaint:false,logging:false,width:2450,height:686,windowWidth:2450,windowHeight:686,
+        onclone:clonedDocument=>{const clonedSheet=clonedDocument.getElementById('school-vcard-download-sheet');if(clonedSheet){clonedSheet.style.opacity='1';clonedSheet.style.zIndex='1';}}
+      });
+      const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error('The visiting card image could not be created.')),'image/png'));
+      const fileName=schoolVCardFileBaseName()+'-Visiting-Card.png';
+      if(window.AshianaNative?.isAndroid?.()&&typeof window.AshianaNative.saveBlob==='function'){
+        await window.AshianaNative.saveBlob(blob,fileName,'image/png');
+        if(status)status.textContent='The front-and-back visiting card image was sent to the Android save sheet.';
+      }else{
+        const url=URL.createObjectURL(blob),link=document.createElement('a');
+        link.href=url;link.download=fileName;document.body.appendChild(link);link.click();link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),1500);
+        if(status)status.textContent='The front and back of the visiting card were downloaded as one PNG image.';
+      }
+    }catch(error){
+      const message=String(error?.message||error||'Unknown image download error');
+      if(status)status.textContent='Could not download the visiting card image: '+message;
+      showToast('Could not download the visiting card image: '+message,'error');
+    }finally{
+      sheet?.remove();
+      if(button)button.disabled=false;
+    }
+  };
   function schoolVCardScreenCss(style){
     let output='',cursor=0;
     const printRule=/@media\s+print\s*\{/gi;
