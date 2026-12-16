@@ -20798,9 +20798,22 @@ body.admin-utility-page-open{overflow:hidden!important}
     });
     return clone;
   }
+  function schoolVCardScreenCss(style){
+    let output='',cursor=0;
+    const printRule=/@media\s+print\s*\{/gi;
+    let match;
+    while((match=printRule.exec(style))){
+      output+=style.slice(cursor,match.index);
+      let depth=1,index=printRule.lastIndex;
+      for(;index<style.length&&depth>0;index++){if(style[index]==='{')depth++;else if(style[index]==='}')depth--;}
+      cursor=index;
+      printRule.lastIndex=index;
+    }
+    return output+style.slice(cursor);
+  }
   function schoolVCardNativePrintHtml(){
     const style=document.getElementById('school-vcard-preview-style')?.textContent||'';
-    const screenCss=style.split('@media print{')[0];
+    const screenCss=schoolVCardScreenCss(style);
     const front=cloneSchoolVCardFace(document.getElementById('school-vcard-front'));
     const back=cloneSchoolVCardFace(document.getElementById('school-vcard-back'));
     front.style.cssText+=';width:89mm;height:51mm;max-width:none;transform:none;';
@@ -20829,7 +20842,26 @@ body.admin-utility-page-open{overflow:hidden!important}
         const status=document.getElementById('school-vcard-status');if(status)status.textContent='The Android print dialog has been opened for the front and back of the visiting card.';
         return;
       }
-      window.print();
+      const printWindow=window.open('','_blank','width=1000,height=760');
+      if(!printWindow)throw new Error('Your browser blocked the print window. Allow pop-ups for this school site and try again.');
+      printWindow.document.open();
+      printWindow.document.write(schoolVCardNativePrintHtml());
+      printWindow.document.close();
+      const printWhenReady=async()=>{
+        const images=Array.from(printWindow.document.images);
+        await Promise.all(images.map(img=>{
+          if(img.complete)return img.decode?img.decode().catch(()=>{}):Promise.resolve();
+          return new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;setTimeout(resolve,4000);});
+        }));
+        if(printWindow.closed)return;
+        printWindow.focus();
+        printWindow.print();
+      };
+      if(printWindow.document.readyState==='complete')await printWhenReady();
+      else await new Promise((resolve,reject)=>{
+        printWindow.addEventListener('load',()=>{printWhenReady().then(resolve,reject);},{once:true});
+        setTimeout(()=>reject(new Error('The visiting card print page took too long to load.')),8000);
+      });
     }catch(error){
       const message=String(error?.message||error||'Unknown printing error');
       const status=document.getElementById('school-vcard-status');if(status)status.textContent='Could not open the print dialog: '+message;
