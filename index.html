@@ -4497,12 +4497,13 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 </div><nav class="admin-side-menu-items" aria-label="Admin menu">
 <div class="admin-quick-actions">
         <details class="admin-menu-group">
-          <summary><i data-lucide="graduation-cap" aria-hidden="true"></i><span>Students &amp; Academics</span><span class="admin-menu-group-count">7</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+          <summary><i data-lucide="graduation-cap" aria-hidden="true"></i><span>Students &amp; Academics</span><span class="admin-menu-group-count">8</span><i class="admin-menu-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
           <div class="admin-menu-group-links">
             <button type="button" data-admin-page="student-portal" onclick="window.openAdminMenuPage('student-portal')" title="Student Portal Management"><i data-lucide="panels-top-left"></i><span>Student Portal</span></button>
             <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
             <button type="button" id="admin-nav-exam-admit-cards" data-admin-page="exam-admit-cards" onclick="window.openAdminMenuPage('exam-admit-cards')" title="Create and print examination admit cards"><i data-lucide="ticket-check"></i><span>Admit Cards</span></button>
             <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
+            <button type="button" id="admin-nav-generate-reports" onclick="window.openAdminGenerateReports()" title="Generate student information and attendance reports"><i data-lucide="file-spreadsheet"></i><span>Generate Report</span></button>
             <button type="button" id="admin-nav-classes-subjects" data-admin-page="classes-subjects" onclick="window.openAdminMenuPage('classes-subjects')" title="Create classes, sections, and class subjects"><i data-lucide="book-open"></i><span>Classes &amp; Subjects</span></button>
             <button type="button" id="admin-nav-transfer-certificate" data-admin-page="transfer-certificate" onclick="window.openAdminMenuPage('transfer-certificate')" title="Issue a Transfer Certificate"><i data-lucide="file-check-2"></i><span>Issue Certificate</span></button>
             <button type="button" id="admin-nav-transfer-certificate-archive" data-admin-page="transfer-certificate-archive" onclick="window.openAdminMenuPage('transfer-certificate-archive')" title="View and download certificates"><i data-lucide="archive"></i><span>Issued Certificate Archive</span></button>
@@ -21417,6 +21418,7 @@ body.admin-utility-page-open{overflow:hidden!important}
   </section>
 </div>
 <script src="./exam-admit-cards.js?v=2"></script>
+<script src="./generate-reports.js?v=1" defer></script>
 <script src="./school-settings.js?v=4" defer></script>
 
 <script src="./classes-subjects.js?v=1" defer></script>
