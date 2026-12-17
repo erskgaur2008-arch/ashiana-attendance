@@ -144,7 +144,6 @@
         </div>
       </article>`;
     }).join("");
-    list.querySelectorAll("[data-admission-open-lead]").forEach(button => button.addEventListener("click", () => selectLead(button.dataset.admissionOpenLead)));
     list.querySelectorAll("[data-admission-quick-followup]").forEach(button => button.addEventListener("click", () => {
       const panel = Array.from(list.querySelectorAll("[data-admission-quick-panel]")).find(item => item.dataset.admissionQuickPanel === button.dataset.admissionQuickFollowup);
       if (!panel) return;
@@ -221,6 +220,7 @@
     const form = byId("admission-lead-update-form");
     if (!panel || !form || !lead) return;
     panel.classList.remove("hidden");
+    panel.style.removeProperty("display");
     byId("admission-lead-detail-title").textContent = `${lead.guardian_name}${lead.child_name ? ` · ${lead.child_name}` : ""}`;
     byId("admission-lead-detail-subtitle").textContent = `${lead.phone}${lead.email ? ` · ${lead.email}` : ""}${lead.requested_class ? ` · ${lead.requested_class}` : ""} · ${labelFor(SOURCE_LABELS, lead.source_platform)}`;
     form.elements.status.value = lead.status || "NEW";
@@ -236,6 +236,7 @@
     const lead = leads.find(item => item.id === selectedLeadId);
     if (!lead) return;
     fillLeadDetail(lead);
+    byId("admission-lead-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
     const list = byId("admission-lead-activity-list");
     list.textContent = "Loading history…";
     const { data, error } = await client.from(ACTIVITY_TABLE).select("id,action,details,actor_label,created_at").eq("lead_id", selectedLeadId).order("created_at", { ascending: false }).limit(100);
@@ -480,6 +481,17 @@
   }
 
   function bindUi() {
+    const leadList = byId("admission-lead-list");
+    if (leadList && !leadList.dataset.manageHandlerBound) {
+      leadList.dataset.manageHandlerBound = "true";
+      leadList.addEventListener("click", event => {
+        const button = event.target.closest("[data-admission-open-lead]");
+        if (!button || !leadList.contains(button)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        selectLead(button.dataset.admissionOpenLead);
+      });
+    }
     byId("admission-lead-form")?.addEventListener("submit", saveLead);
     byId("admission-lead-update-form")?.addEventListener("submit", updateLead);
     byId("admission-lead-note-form")?.addEventListener("submit", addNote);
