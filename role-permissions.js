@@ -91,7 +91,8 @@
         { page: "communication", key: "admin_communication", label: "Communication", icon: "messages-square" },
         { page: "parent-messages", key: "admin_parent_messages", label: "Parent Messages", icon: "message-square-text" },
         { page: "admission-leads", key: "admin_admission_leads", label: "Admission Leads", icon: "user-round-search" },
-        { page: "event-gallery", key: "admin_event_gallery", label: "Event Photo Gallery", icon: "images" }
+        { page: "event-gallery", key: "admin_event_gallery", label: "Event Photo Gallery", icon: "images" },
+        { page: "qr-print", key: "admin_qr_print", label: "QR se Print", icon: "printer" }
       ]
     }
   ];

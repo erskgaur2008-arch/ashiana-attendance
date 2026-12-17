@@ -17,6 +17,11 @@ verify_jwt = false
 [functions.transport-tracking]
 verify_jwt = false
 
+# QR se Print: public customers upload without a Supabase session. The function
+# rate-limits and validates every public action and requires SUPER_ADMIN for admin actions.
+[functions.qr-print]
+verify_jwt = false
+
 # Meta calls this public webhook without a Supabase JWT. The function verifies
 # Meta's HMAC signature itself before accepting or processing any lead event.
 [functions.meta-leadgen]

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QR se Print - Ashiana Public School</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+:root{--g:#065f46;--bd:#e2e8f0;--mut:#64748b}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a}
+header{background:var(--g);color:#fff;padding:16px 18px}
+header b{font-size:20px;display:block}header span{font-size:13px;opacity:.85}
+main{max-width:560px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px;font-weight:600}
+input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-radius:12px;font:inherit;background:#fff}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.drop{border:2px dashed #94a3b8;border-radius:14px;padding:22px;text-align:center;color:var(--mut);cursor:pointer}
+.drop.on{background:#ecfdf5;border-color:var(--g)}
+.file{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:6px 0;border-top:1px solid var(--bd)}
+.file button{background:none;border:0;color:#be123c;font-weight:700;cursor:pointer}
+#send{width:100%;margin-top:16px;background:var(--g);color:#fff;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:800;cursor:pointer}
+#send:disabled{opacity:.55}
+.msg{margin-top:12px;padding:12px;border-radius:12px;font-size:14px}
+.err{background:#ffe4e6;color:#9f1239}.ok{background:#d1fae5;color:#065f46}.info{background:#e0f2fe;color:#075985}
+.mut{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<header><b>🖨️ QR se Print</b><span>Ashiana Public School · Office print service</span></header>
+<main>
+  <div class="card mut">File chunein, details bharein aur bhej dein. Office se print ke baad apna naam batakar le lein.</div>
+  <div class="card">
+    <div class="drop" id="drop">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></div>
+    <input type="file" id="file" multiple hidden accept=".pdf,image/jpeg,image/png,image/webp,.txt,.doc,.docx,.ppt,.pptx">
+    <div id="flist"></div>
+    <label for="nm">Aapka naam *</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Naam (student ho to class bhi likhein)">
+    <label for="ph">Phone (optional)</label><input id="ph" type="tel" maxlength="20" autocomplete="tel">
+    <div class="row">
+      <div><label for="cp">Copies</label><input id="cp" type="number" min="1" max="200" value="1" inputmode="numeric"></div>
+      <div><label for="pp">Paper</label><select id="pp"><option>A4</option><option>A3</option><option>Legal</option><option>Photo 4x6</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="cl">Rang</label><select id="cl"><option value="0">Black &amp; White</option><option value="1">Colour</option></select></div>
+      <div><label for="dx">Side</label><select id="dx"><option value="0">Single side</option><option value="1">Dono side</option></select></div>
+    </div>
+    <label for="nt">Note (optional)</label><textarea id="nt" rows="2" maxlength="500" placeholder="Jaise: sirf page 1 se 5"></textarea>
+    <button id="send" type="button">Print ke liye bhejein</button>
+    <div id="out" role="status"></div>
+  </div>
+  <p class="mut" style="text-align:center">Aapki file sirf school office dekh sakta hai aur print ke baad hata di jati hai.</p>
+</main>
+<script src="./assets/vendor/supabase.js"></script>
+<script>
+(()=>{"use strict";
+const URL_="https://oalfzgluqroqbbrulhpr.supabase.co",KEY="sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg",BUCKET="qr-print-files";
+const MAX=15*1024*1024,OK_TYPES=["application/pdf","image/jpeg","image/png","image/webp","text/plain","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation"];
+const EXT={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",txt:"text/plain",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"};
+const $=id=>document.getElementById(id);
+const client=window.supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false}});
+let files=[];
+const typeOf=f=>f.type&&OK_TYPES.includes(f.type)?f.type:(EXT[(f.name.split(".").pop()||"").toLowerCase()]||"");
+function say(text,cls){const d=document.createElement("div");d.className="msg "+cls;d.textContent=text;$("out").replaceChildren(d);}
+function draw(){
+ const box=$("flist");box.replaceChildren();
+ files.forEach((f,i)=>{const r=document.createElement("div");r.className="file";const s=document.createElement("span");s.textContent=f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";const b=document.createElement("button");b.type="button";b.textContent="✕";b.setAttribute("aria-label","Remove "+f.name);b.onclick=()=>{files.splice(i,1);draw();};r.append(s,b);box.appendChild(r);});
+}
+function add(list){
+ for(const f of list){
+  if(!typeOf(f)){say("\""+f.name+"\" ka type allowed nahi hai.","err");continue;}
+  if(f.size>MAX||f.size<1){say("\""+f.name+"\" 15 MB se chhoti honi chahiye.","err");continue;}
+  files.push(f);
+ }
+ draw();
+}
+const drop=$("drop"),inp=$("file");
+drop.onclick=()=>inp.click();
+inp.onchange=()=>{add([...inp.files]);inp.value="";};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add("on");};
+drop.ondragleave=()=>drop.classList.remove("on");
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");add([...e.dataTransfer.files]);};
+async function call(body){
+ const {data,error}=await client.functions.invoke("qr-print",{body});
+ if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error;}catch(_){}throw Error(m);}
+ if(data?.error)throw Error(data.error);return data;
+}
+$("send").onclick=async()=>{
+ const btn=$("send");
+ const name=$("nm").value.trim();
+ if(!files.length)return say("Pehle koi file chunein.","err");
+ if(name.length<2)return say("Apna naam likhein.","err");
+ btn.disabled=true;
+ let done=0;
+ try{
+  for(const f of [...files]){
+   say("Bhej rahe hain ("+(done+1)+"/"+(done+files.length)+")… page band na karein.","info");
+   const mime=typeOf(f);
+   const job=await call({action:"create-upload",customer_name:name,phone:$("ph").value.trim(),file_name:f.name,mime_type:mime,byte_size:f.size,
+    copies:Math.max(1,Math.min(200,parseInt($("cp").value,10)||1)),paper:$("pp").value,is_color:$("cl").value==="1",is_duplex:$("dx").value==="1",note:$("nt").value.trim()});
+   const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,f,{contentType:mime});
+   if(up.error)throw Error("File upload nahi ho payi. Dobara koshish karein.");
+   await call({action:"finalize",job_id:job.job_id});
+   files.splice(files.indexOf(f),1);done++;draw();
+  }
+  say("✅ "+done+" file bhej di gayi. Office se apna naam batakar print le lein.","ok");
+ }catch(e){say(e.message||"Kuch galat ho gaya.","err");}
+ btn.disabled=false;
+};
+})();
+</script>
+</body>
+</html>
