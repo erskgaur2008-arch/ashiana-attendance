@@ -109,8 +109,8 @@
     }
     list.innerHTML = rows.map(lead => {
       const due = lead.next_follow_up_at && new Date(lead.next_follow_up_at).valueOf() <= Date.now() && !["ADMITTED", "NOT_INTERESTED", "INVALID"].includes(lead.status);
-      const dialNumber = String(lead.phone || "").replace(/[^\\d+]/g, "");
-      const canCall = dialNumber.replace(/\\D/g, "").length >= 5;
+      const dialNumber = String(lead.phone || "").replace(/[^\d+]/g, "");
+      const canCall = dialNumber.replace(/\D/g, "").length >= 5;
       const statusOptions = Object.entries(STATUS_LABELS).map(([value, label]) =>
         `<option value="${value}" ${lead.status === value ? "selected" : ""}>${escapeHtml(label)}</option>`
       ).join("");
@@ -146,7 +146,7 @@
     }).join("");
     list.querySelectorAll("[data-admission-open-lead]").forEach(button => button.addEventListener("click", () => selectLead(button.dataset.admissionOpenLead)));
     list.querySelectorAll("[data-admission-quick-followup]").forEach(button => button.addEventListener("click", () => {
-      const panel = list.querySelector(`[data-admission-quick-panel="${CSS.escape(button.dataset.admissionQuickFollowup)}"]`);
+      const panel = Array.from(list.querySelectorAll("[data-admission-quick-panel]")).find(item => item.dataset.admissionQuickPanel === button.dataset.admissionQuickFollowup);
       if (!panel) return;
       const opening = panel.classList.contains("hidden");
       panel.classList.toggle("hidden", !opening);
