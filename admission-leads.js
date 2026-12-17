@@ -79,9 +79,19 @@
     const query = String(byId("admission-lead-search")?.value || "").trim().toLowerCase();
     const status = byId("admission-lead-status-filter")?.value || "";
     const source = byId("admission-lead-source-filter")?.value || "";
+    const fromValue = byId("admission-lead-date-from")?.value || "";
+    const toValue = byId("admission-lead-date-to")?.value || "";
+    const fromDate = fromValue ? new Date(`${fromValue}T00:00:00`) : null;
+    const toDate = toValue ? new Date(`${toValue}T00:00:00`) : null;
+    if (fromDate && toDate && fromDate > toDate) return [];
+    const toExclusive = toDate ? new Date(toDate.getFullYear(), toDate.getMonth(), toDate.getDate() + 1) : null;
     return leads.filter(lead => {
       if (status && lead.status !== status) return false;
       if (source && lead.source_platform !== source) return false;
+      const created = new Date(lead.created_at);
+      if ((fromDate || toExclusive) && Number.isNaN(created.valueOf())) return false;
+      if (fromDate && created < fromDate) return false;
+      if (toExclusive && created >= toExclusive) return false;
       if (!query) return true;
       return [lead.guardian_name, lead.phone, lead.email, lead.guardian_address, lead.child_name, lead.requested_class, lead.source_detail, lead.source_campaign, lead.source_ad]
         .some(value => String(value || "").toLowerCase().includes(query));
@@ -118,6 +128,7 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="truncate text-sm font-extrabold text-slate-900">${escapeHtml(lead.guardian_name)}</h3><span class="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600">${escapeHtml(labelFor(STATUS_LABELS, lead.status))}</span>${due ? `<span class="rounded-full bg-rose-50 px-2 py-1 text-[9px] font-bold text-rose-700">Follow-up due</span>` : ""}</div>
             <p class="mt-1 text-xs text-slate-600">${escapeHtml(lead.phone)}${lead.email ? ` · ${escapeHtml(lead.email)}` : ""}</p>
+            <p class="mt-1 text-[10px] font-semibold text-emerald-800">Enquiry date: ${escapeHtml(lead.created_at ? new Date(lead.created_at).toLocaleDateString() : "Date unavailable")}</p>
             ${lead.guardian_address ? `<p class="mt-1 line-clamp-2 text-[10px] text-slate-500">${escapeHtml(lead.guardian_address)}</p>` : ""}
             <p class="mt-1 text-[10px] text-slate-500">${lead.child_name ? `Child: ${escapeHtml(lead.child_name)} · ` : ""}${lead.requested_class ? `Class: ${escapeHtml(lead.requested_class)} · ` : ""}${escapeHtml(labelFor(SOURCE_LABELS, lead.source_platform))}${lead.source_campaign ? ` · ${escapeHtml(lead.source_campaign)}` : ""}</p>
             <p class="mt-1 text-[10px] text-slate-500">${lead.assigned_to ? `Assigned: ${escapeHtml(lead.assigned_to)} · ` : "Unassigned · "}${lead.next_follow_up_at ? `Next: ${escapeHtml(formatDate(lead.next_follow_up_at))}` : "No follow-up scheduled"}</p>
@@ -465,13 +476,24 @@
     } finally { setBusy(false); }
   }
 
+  function downloadImportTemplate() {
+    const headers = ["guardian_name", "phone", "email", "guardian_address", "child_name", "requested_class", "academic_session", "source_platform", "created_at", "inquiry_notes"];
+    const sample = ["Parent Name", "9876543210", "parent@example.com", "Sector 46, Chandigarh", "Child Name", "Nursery", "2026-27", "WALK_IN", "17/12/2026", "Initial enquiry"];
+    const blob = new Blob(["\\uFEFF", [headers, sample].map(row => row.map(csvCell).join(",")).join("\\r\\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "Ashiana-Admission-Leads-Import-Template.csv";
+    document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+  }
+
   function csvCell(value) {
     const text = String(value ?? "");
     return `"${text.replace(/"/g, '""')}"`;
   }
   function exportCsv() {
     const headers = ["guardian_name", "phone", "email", "guardian_address", "child_name", "requested_class", "academic_session", "source_platform", "source_campaign", "source_detail", "status", "assigned_to", "next_follow_up_at", "inquiry_notes", "created_at"];
-    const lines = [headers.map(csvCell).join(","), ...leads.map(lead => headers.map(key => csvCell(lead[key])).join(","))];
+    const lines = [headers.map(csvCell).join(","), ...filteredLeads().map(lead => headers.map(key => csvCell(lead[key])).join(","))];
     const blob = new Blob(["\uFEFF", lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -498,7 +520,9 @@
     byId("admission-meta-form-mapping")?.addEventListener("submit", saveMapping);
     byId("admission-lead-import")?.addEventListener("click", importCsv);
     byId("admission-leads-export")?.addEventListener("click", exportCsv);
-    ["admission-lead-search", "admission-lead-status-filter", "admission-lead-source-filter"].forEach(id => byId(id)?.addEventListener("input", renderList));
+    ["admission-lead-search", "admission-lead-status-filter", "admission-lead-source-filter", "admission-lead-date-from", "admission-lead-date-to"].forEach(id => byId(id)?.addEventListener("input", renderList));
+    byId("admission-lead-date-clear")?.addEventListener("click", () => { byId("admission-lead-date-from").value = ""; byId("admission-lead-date-to").value = ""; renderList(); });
+    byId("admission-lead-template")?.addEventListener("click", downloadImportTemplate);
     byId("admission-lead-detail-close")?.addEventListener("click", () => {
       selectedLeadId = "";
       byId("admission-lead-detail")?.classList.add("hidden");
