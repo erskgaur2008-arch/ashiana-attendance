@@ -4553,6 +4553,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
             <button type="button" data-admin-page="parent-messages" onclick="window.openAdminMenuPage('parent-messages')" title="Messages from parents and guardians"><i data-lucide="message-square-text"></i><span>Parent Messages</span></button>
             <button type="button" id="admin-nav-admission-leads" data-admin-page="admission-leads" onclick="window.openAdminMenuPage('admission-leads')" title="Track admission enquiries and follow-ups"><i data-lucide="user-round-search"></i><span>Admission Leads</span></button>
             <button type="button" id="admin-nav-event-gallery" data-admin-page="event-gallery" onclick="window.openAdminMenuPage('event-gallery')" title="Create and manage school event photo galleries"><i data-lucide="images"></i><span>Event Photo Gallery</span></button>
+            <button type="button" id="admin-nav-qr-print" data-admin-page="qr-print" onclick="window.openAdminMenuPage('qr-print')" title="QR code for print requests and the office print queue"><i data-lucide="printer"></i><span>QR se Print</span></button>
           </div>
         </details>
 
@@ -19993,6 +19994,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 }
 </style>
 <script src="./event-photo-gallery.js" defer></script>
+<script src="./qr-print.js" defer></script>
 <script src="./portal-passkey-lock.js?v=4" defer></script>
 <script src="./transport-tracking.js?v=17" defer></script>
 <script src="./academic-session-rollover.js?v=1" defer></script>
@@ -20696,7 +20698,8 @@ body.admin-utility-page-open{overflow:hidden!important}
     'payroll':{title:'Payroll',tab:'payroll',onOpen:()=>window.loadPayrollPage?.()},
     'leaves':{title:'Leaves',tab:'leave'},
     'corrections':{title:'Corrections',tab:'corrections'},
-    'event-gallery':{title:'Event Photo Gallery',modalId:'admin-event-gallery-overlay',open:()=>window.openAdminEventPhotoGallery(),close:()=>window.closeAdminEventPhotoGallery()}
+    'event-gallery':{title:'Event Photo Gallery',modalId:'admin-event-gallery-overlay',open:()=>window.openAdminEventPhotoGallery(),close:()=>window.closeAdminEventPhotoGallery()},
+    'qr-print':{title:'QR se Print',modalId:'admin-qr-print-overlay',open:()=>window.openAdminQrPrint(),close:()=>window.closeAdminQrPrint()}
   };
   let schoolVCardPayload='';
   let schoolVCardRenderVersion=0;
