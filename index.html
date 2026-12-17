@@ -5587,7 +5587,8 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 
             <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
               <h3 class="text-sm font-extrabold text-slate-900">Import enquiries</h3>
-              <p class="mt-1 text-[11px] leading-relaxed text-slate-500">CSV needs a guardian name and phone. Meta export headers such as <code>parent/guardian_name?</code>, <code>phone_number</code>, <code>child_name_</code>, <code>choose_class?</code>, <code>street_address</code>, and <code>created_time</code> are supported.</p>
+              <p class="mt-1 text-[11px] leading-relaxed text-slate-500">CSV needs guardian_name and phone. Include <code>created_at</code> (or <code>lead_date</code>, <code>enquiry_date</code>, <code>date</code>, or Meta <code>created_time</code>) to preserve the original enquiry date. Accepted formats: DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD and date-time values. Invalid supplied dates are skipped and reported.</p>
+              <button id="admission-lead-template" type="button" class="mt-3 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700">Download CSV import template</button>
               <label class="mt-3 block text-[11px] font-bold text-slate-700">Choose CSV file<input id="admission-lead-csv" type="file" accept=".csv,text/csv" class="mt-1 block w-full text-xs"></label>
               <button id="admission-lead-import" type="button" class="mt-3 w-full rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-extrabold text-emerald-800">Import CSV</button>
             </section>
@@ -5607,10 +5608,13 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
 
           <div class="space-y-4">
             <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-              <div class="grid gap-2 sm:grid-cols-[1fr_180px_180px]">
+              <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 <label class="text-[11px] font-bold text-slate-700">Search enquiries<input id="admission-lead-search" type="search" placeholder="Parent, phone, child or campaign" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
                 <label class="text-[11px] font-bold text-slate-700">Status<select id="admission-lead-status-filter" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">All statuses</option><option value="NEW">New</option><option value="CONTACTED">Contacted</option><option value="FOLLOW_UP">Follow-up</option><option value="VISIT_SCHEDULED">Visit scheduled</option><option value="APPLIED">Applied</option><option value="ADMITTED">Admitted</option><option value="NOT_INTERESTED">Not interested</option><option value="INVALID">Invalid</option></select></label>
                 <label class="text-[11px] font-bold text-slate-700">Source<select id="admission-lead-source-filter" class="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs"><option value="">All sources</option><option value="INSTAGRAM">Instagram</option><option value="FACEBOOK">Facebook</option><option value="META">Meta (unmapped)</option><option value="WHATSAPP">WhatsApp</option><option value="PHONE">Phone</option><option value="WALK_IN">Walk-in</option><option value="REFERRAL">Referral</option><option value="WEBSITE">Website</option><option value="OTHER">Other</option></select></label>
+                <label class="text-[11px] font-bold text-slate-700">From enquiry date<input id="admission-lead-date-from" type="date" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <label class="text-[11px] font-bold text-slate-700">To enquiry date<input id="admission-lead-date-to" type="date" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-xs"></label>
+                <div class="flex items-end"><button id="admission-lead-date-clear" type="button" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-600">Clear date filter</button></div>
               </div>
               <div id="admission-lead-list" class="mt-4 space-y-2"><p class="text-xs text-slate-500">Loading enquiries…</p></div>
             </section>
@@ -19993,7 +19997,7 @@ window.showStudentSchoolUpiQr=async function(accountId,installmentId){
 <script src="./transport-tracking.js?v=17" defer></script>
 <script src="./academic-session-rollover.js?v=1" defer></script>
 <script src="./payroll.js?v=2" defer></script>
-<script src="./admission-leads.js?v=3" defer></script>
+<script src="./admission-leads.js?v=4" defer></script>
 
 <style id="driver-app-only-layout">
 html[data-ashiana-driver-session="active"] #staff-side-drawer [data-role-module],
