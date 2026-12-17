@@ -64,12 +64,23 @@
   const parseImportedDate = value => {
     const raw = String(value || "").trim();
     if (!raw) return null;
-    const dmy = raw.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
-    if (dmy) {
-      const day = Number(dmy[1]), month = Number(dmy[2]), year = Number(dmy[3]);
-      const parsed = new Date(Date.UTC(year, month - 1, day));
-      if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) return null;
+    const dateOnly = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+    if (dateOnly) {
+      const day = Number(dateOnly[1]), month = Number(dateOnly[2]), year = Number(dateOnly[3]);
+      const parsed = new Date(year, month - 1, day);
+      if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) return null;
       return parsed.toISOString();
+    }
+    const isoDateOnly = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoDateOnly) {
+      const year = Number(isoDateOnly[1]), month = Number(isoDateOnly[2]), day = Number(isoDateOnly[3]);
+      const parsed = new Date(year, month - 1, day);
+      if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) return null;
+      return parsed.toISOString();
+    }
+    if (/^\d{10}$/.test(raw) || /^\d{13}$/.test(raw)) {
+      const parsed = new Date(raw.length === 10 ? Number(raw) * 1000 : Number(raw));
+      return Number.isNaN(parsed.valueOf()) ? null : parsed.toISOString();
     }
     const parsed = new Date(raw);
     return Number.isNaN(parsed.valueOf()) ? null : parsed.toISOString();
@@ -427,7 +438,7 @@
     if (quoted) throw new Error("CSV has a quotation mark that was not closed.");
     if (!rows.length) return [];
     const headers = rows.shift().map(header => header.trim().toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, ""));
-    const aliases = { parent_name: "guardian_name", guardian: "guardian_name", parent_guardian_name: "guardian_name", parentguardian_name: "guardian_name", phone_number: "phone", mobile: "phone", child_name_: "child_name", class: "requested_class", class_of_interest: "requested_class", choose_class: "requested_class", session: "academic_session", source: "source_platform", notes: "inquiry_notes", campaign: "source_detail", street_address: "guardian_address", created_time: "created_at" };
+    const aliases = { parent_name: "guardian_name", guardian: "guardian_name", parent_guardian_name: "guardian_name", parentguardian_name: "guardian_name", phone_number: "phone", mobile: "phone", child_name_: "child_name", class: "requested_class", class_of_interest: "requested_class", choose_class: "requested_class", session: "academic_session", source: "source_platform", notes: "inquiry_notes", campaign: "source_detail", street_address: "guardian_address", created_time: "created_at", lead_date: "created_at", enquiry_date: "created_at", enquirydate: "created_at", inquiry_date: "created_at", date: "created_at", date_created: "created_at", created_date: "created_at", lead_created_at: "created_at", timestamp: "created_at" };
     const mapped = headers.map(header => aliases[header] || header);
     if (!mapped.includes("guardian_name") || !mapped.includes("phone")) throw new Error("CSV must include guardian_name and phone columns.");
     return rows.map(values => Object.fromEntries(mapped.map((key, index) => [key, String(values[index] || "").trim()])));
@@ -450,7 +461,7 @@
         const email = String(record.email || "").trim();
         if (guardianName.length < 2 || guardianName.length > 160 || phone.length < 5 || phone.length > 40 || email.length > 254 || String(record.child_name || "").length > 160 || String(record.requested_class || "").length > 80 || String(record.academic_session || "").length > 30 || String(record.guardian_address || "").length > 500 || String(record.source_detail || record.source_campaign || "").length > 500 || String(record.inquiry_notes || "").length > 4000) { invalid.push(index + 2); return; }
         const createdAt = parseImportedDate(record.created_at);
-        if (record.created_at && !createdAt) unparsedDates += 1;
+        if (record.created_at && !createdAt) { unparsedDates += 1; invalid.push(index + 2); return; }
         accepted.push({
           school_code: "ashiana", guardian_name: guardianName, phone,
           email: email || null,
@@ -470,7 +481,7 @@
       const inserted = accepted.length;
       byId("admission-lead-csv").value = "";
       await refresh();
-      setStatus(`Imported ${inserted} enquiries.${invalid.length ? ` Skipped ${invalid.length} row(s) with missing or overlong fields.` : ""}${unparsedDates ? ` Used the import date for ${unparsedDates} unrecognized created_time value(s).` : ""}`);
+      setStatus(`Imported ${inserted} enquiries.${invalid.length ? ` Skipped ${invalid.length} row(s) with missing or overlong fields.` : ""}${unparsedDates ? ` Skipped ${unparsedDates} row(s) with unrecognized enquiry dates.` : ""}`);
     } catch (error) {
       setStatus(`CSV import failed: ${error.message || "Could not read this file."}`, true);
     } finally { setBusy(false); }
@@ -479,7 +490,7 @@
   function downloadImportTemplate() {
     const headers = ["guardian_name", "phone", "email", "guardian_address", "child_name", "requested_class", "academic_session", "source_platform", "created_at", "inquiry_notes"];
     const sample = ["Parent Name", "9876543210", "parent@example.com", "Sector 46, Chandigarh", "Child Name", "Nursery", "2026-27", "WALK_IN", "17/12/2026", "Initial enquiry"];
-    const blob = new Blob(["\\uFEFF", [headers, sample].map(row => row.map(csvCell).join(",")).join("\\r\\n")], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF", [headers, sample].map(row => row.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
