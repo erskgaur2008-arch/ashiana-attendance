@@ -1,0 +1,19 @@
+# QR se Print agent
+
+Runs on the school computer that is connected to the printer. It prints new QR se Print requests
+silently on the printer chosen in **Admin → Communications & Parents → QR se Print → Printer**,
+and reports Printed / Failed back so the admin Report and Log stay accurate.
+
+## One-time setup (Windows)
+1. Install **Node.js 18 or newer** (https://nodejs.org) and **SumatraPDF** (https://www.sumatrapdfreader.org). PDF and photos print through SumatraPDF. Word/PowerPoint files need Microsoft Office on this computer.
+2. Copy this `print-agent` folder to the computer.
+3. Copy `config.example.json` to `config.json`.
+4. In the admin page open **QR se Print → Printer → Create agent key**, copy the key (shown once) and paste it into `config.json` as `agentKey`.
+5. Double-click `start-agent.bat`. Leave the window open (or add it to Windows Startup).
+6. In the admin page the agent shows **Online**; pick the printer, tick **Auto-print**, and press **Save settings**.
+
+## Notes
+- With Auto-print off, new requests wait in the queue until you press **Print now**.
+- Failed jobs show the reason; press **Reprint** to retry.
+- A new agent key stops the old one. `config.json` holds a secret, so do not share or commit it (it is git-ignored).
+- Test without a printer: set `"dryRun": true` in `config.json`; the agent only logs what it would print.
