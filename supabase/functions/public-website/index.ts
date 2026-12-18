@@ -53,7 +53,6 @@ Deno.serve(async req => {
     const forwarded = req.headers.get("x-forwarded-for") || req.headers.get("cf-connecting-ip") || "unknown";
     const ip = forwarded.split(",")[0].trim().slice(0, 100) || "unknown";
     const ipHash = await hmacHex(service, ip);
-    const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const { data: allowed, error: rateError } = await admin.rpc("consume_public_website_enquiry_rate_limit", { p_ip_hash: ipHash });
     if (rateError) return send({ error: "Enquiry service is temporarily unavailable. Please call the school office." }, 503);
     if (allowed !== true) return send({ error: "Too many enquiries from this connection. Please try again later or contact the school office." }, 429);
