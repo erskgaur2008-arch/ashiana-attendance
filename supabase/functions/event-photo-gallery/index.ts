@@ -25,7 +25,7 @@ Deno.serve(async(req)=>{
  }
  if(action==="public-list"){
    const {data:published,error}=await admin.from("school_events").select("id,title,description,event_date,created_at")
-     .eq("status","PUBLISHED").eq("public_website",true).order("event_date",{ascending:false}).limit(12);
+     .eq("status","PUBLISHED").eq("public_website",true).not("public_website_approved_at","is",null).order("event_date",{ascending:false}).limit(12);
    if(error)return send({error:"Could not load public gallery"},500);
    const ids=(published||[]).map((e:any)=>e.id);let photos:any[]=[];
    if(ids.length){const result=await admin.from("school_event_photos").select("id,event_id,storage_path,caption").in("event_id",ids).order("created_at");if(result.error)return send({error:"Could not load public photos"},500);photos=result.data||[];}
