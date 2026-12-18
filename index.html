@@ -14099,7 +14099,7 @@ window.addEventListener('load',async function(){
     }
 
     function switchAdminTab(tab) {
-      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive', 'session-rollover', 'my-vcard', 'admission-leads'];
+      const allowedTabs = ['live', 'qr', 'directory', 'corrections', 'leave', 'audit', 'reports', 'attendance-rules', 'students', 'student-portal', 'report-cards', 'permissions', 'tasks', 'transfer-certificate', 'transfer-certificate-archive', 'document-generator', 'session-rollover', 'my-vcard', 'admission-leads'];
       if (!allowedTabs.includes(tab)) return;
       if (tab === "attendance-rules") loadStaffAttendanceRules();
 
