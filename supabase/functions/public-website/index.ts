@@ -81,7 +81,8 @@ Deno.serve(async req => {
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!token) return send({ error: "Administrator sign-in required" }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: authData } = await verifier.auth.getUser();
+    const { data: authData, error: authError } = await verifier.auth.getUser(token);
+    if (authError || !authData.user) return send({ error: "Administrator sign-in required" }, 401);
     const email = authData.user?.email || "";
     if (!email) return send({ error: "Administrator sign-in required" }, 401);
     const { data: adminRow, error: adminError } = await admin.from("admin_users")
