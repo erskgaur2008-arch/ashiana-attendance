@@ -332,7 +332,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="apk-${GITHUB_RUN_NUMBER}"
+          TAG="apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
           gh release create "$TAG" release-apks/*.apk \
-            --title "Ashiana Attendance APKs #${GITHUB_RUN_NUMBER}" \
+            --title "Ashiana Attendance APKs #${GITHUB_RUN_NUMBER} (attempt ${GITHUB_RUN_ATTEMPT})" \
             --notes "Role-specific Android APKs built from commit ${GITHUB_SHA}. Install the APK matching your school role."
