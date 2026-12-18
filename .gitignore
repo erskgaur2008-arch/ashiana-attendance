@@ -6,3 +6,4 @@ supabase/.temp/
 
 # QR se Print agent secret
 print-agent/config.json
+print-agent/agent.log
