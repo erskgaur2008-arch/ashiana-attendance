@@ -36,7 +36,7 @@ alter table public.public_website_enquiry_rate_limits enable row level security;
 revoke all on public.public_website_circulars from public, anon, authenticated;
 revoke all on public.public_website_enquiry_rate_limits from public, anon, authenticated;
 grant all on public.public_website_circulars to service_role;
-grant all on public.public_website_enquiry_rate_limits to service_role;
+grant all on public.public_website_enquiry_rate_limits to service_role;\ngrant usage, select on sequence public.public_website_enquiry_rate_limits_id_seq to service_role;
 
 create or replace function public.consume_public_website_enquiry_rate_limit(p_ip_hash text)
 returns boolean
