@@ -315,6 +315,8 @@ jobs:
       contents: write
       actions: read
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
       - name: Download all role APKs
         uses: actions/download-artifact@v4
         with:
@@ -334,7 +336,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TAG="apk-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
-          gh release create "$TAG" release-apks/*.apk \
-            --title "Ashiana Attendance APKs #${GITHUB_RUN_NUMBER} (attempt ${GITHUB_RUN_ATTEMPT})" \
-            --notes "Role-specific Android APKs built from commit ${GITHUB_SHA}. Install the APK matching your school role."
+          TAG="apk-latest"
+          TITLE="Latest Ashiana Attendance APKs"
+          NOTES="Role-specific Android APKs built from commit ${GITHUB_SHA}. These stable download links are updated after every successful build."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-apks/*.apk --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" release-apks/*.apk --title "$TITLE" --notes "$NOTES"
+          fi
