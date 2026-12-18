@@ -35,6 +35,11 @@
     @media(max-width:600px){.wrap{width:min(100% - 30px,1160px)}.topline .wrap{font-size:10px}.nav{min-height:68px}.navlinks{top:68px}.brand img{width:42px;height:42px}.brand span{font-size:15px}.hero{padding:54px 0}.hero p{font-size:15px}.hero-card{padding:22px}.hero-card .hero-logo{width:72px;height:72px}section{padding:58px 0}.feature-grid{grid-template-columns:1fr 1fr;gap:10px}.feature{padding:17px}.feature h3{font-size:14px}.feature p{font-size:12px}.portal-grid{grid-template-columns:1fr 1fr;gap:10px}.portal-card{padding:17px;min-height:180px}.portal-card h3{font-size:16px}.notice-grid,.about-grid{grid-template-columns:1fr;gap:13px}.download{grid-template-columns:1fr;padding:27px}.download h2{font-size:25px}.download .btn{justify-self:start}.foot-top{flex-direction:column}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
   </style>
+<style>
+.public-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.public-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px}.public-card h3{margin:0 0 7px;font-size:16px}.public-card p{margin:0;color:var(--muted);font-size:13px;white-space:pre-wrap}.public-card time{display:block;color:var(--green);font-size:10px;font-weight:800;margin-bottom:8px}.gallery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.gallery-event{border:1px solid var(--line);border-radius:18px;background:#fff;padding:14px}.gallery-event h3{margin:0;font-size:16px}.gallery-event p{font-size:12px;color:var(--muted);margin:4px 0 12px}.gallery-photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.gallery-photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#edf2ef}.enquiry-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:28px;align-items:start}.enquiry-form{background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:var(--shadow)}.enquiry-form label{display:block;font-size:11px;font-weight:800;color:#42554b}.enquiry-form input,.enquiry-form textarea,.enquiry-form select{display:block;width:100%;margin-top:5px;padding:12px;border:1px solid #d9e5dd;border-radius:11px;font:inherit;font-size:13px;color:var(--ink);background:white}.enquiry-form .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.apk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.apk-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}.apk-card h3{margin:0 0 6px;font-size:15px}.apk-card p{margin:0 0 14px;color:var(--muted);font-size:12px}.apk-card a{font-size:12px;font-weight:850;color:var(--green);text-decoration:none}.public-status{font-size:12px;margin-top:10px;color:var(--green)}.honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+@media(max-width:850px){.public-grid{grid-template-columns:1fr 1fr}.gallery-grid{grid-template-columns:1fr 1fr}.apk-grid{grid-template-columns:1fr 1fr}.enquiry-wrap{grid-template-columns:1fr}}
+@media(max-width:560px){.public-grid,.gallery-grid,.apk-grid{grid-template-columns:1fr}.gallery-photos{grid-template-columns:repeat(3,minmax(0,1fr))}.enquiry-form{padding:18px}.enquiry-form .form-grid{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
   <div class="topline"><div class="wrap"><span>ASHIANA PUBLIC SCHOOL · CHANDIGARH</span><span>Digital school services</span></div></div>
@@ -45,7 +50,7 @@
         <span>Ashiana Attendance<small>School digital portal</small></span>
       </a>
       <nav class="navlinks" id="navlinks" aria-label="Main navigation">
-        <a href="#features">Features</a><a href="#portals">Login portals</a><a href="#notices">Announcements</a><a href="#downloads">Downloads</a><a href="#about">About</a>
+        <a href="#features">Features</a><a href="#portals">Login portals</a><a href="#notices">Circulars</a><a href="#gallery">Gallery</a><a href="#admission">Admissions</a><a href="#downloads">Downloads</a><a href="#about">About</a>
       </nav>
       <a class="navcta" href="../">Open application ↗</a>
       <button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
@@ -94,19 +99,46 @@
     </section>
     <section id="notices">
       <div class="wrap">
-        <div class="section-head"><div class="kicker">School information</div><h2>Announcements & important updates.</h2><p>Use this public area for information intended for the wider school community.</p></div>
-        <div class="notice-grid">
-          <article class="notice"><h3>Official school announcements</h3><p>Public notices can be published here by the school. Please use the authenticated application for personal notices and role-specific updates.</p><span class="note">PUBLIC INFORMATION AREA</span></article>
-          <article class="notice"><h3>Personal updates</h3><p>Student-specific notices, leave status, homework, timetable and attendance details remain available only after secure sign-in.</p><span class="note">SIGN-IN REQUIRED</span></article>
-        </div>
+        <div class="section-head"><div class="kicker">Official school updates</div><h2>Circulars & announcements.</h2><p>Current public circulars published by the school. Personal student notices remain inside the secure portal.</p></div>
+        <div id="public-circulars" class="public-grid"><article class="public-card"><p>Loading school circulars…</p></article></div>
+      </div>
+    </section>
+    <section id="gallery" style="background:#f0f7f2">
+      <div class="wrap">
+        <div class="section-head"><div class="kicker">School life</div><h2>Photo gallery.</h2><p>Selected school event photographs approved by the school for public display. Photos are shown only when explicitly published by an administrator.</p></div>
+        <div id="public-gallery" class="gallery-grid"><article class="gallery-event"><p>Loading published gallery…</p></article></div>
+      </div>
+    </section>
+    <section id="admission">
+      <div class="wrap enquiry-wrap">
+        <div class="about-copy"><div class="kicker">Admissions</div><h2 style="font-size:clamp(28px,3.5vw,42px);line-height:1.15;letter-spacing:-.04em;margin:10px 0">Enquire about admission.</h2><p>Share your details with Ashiana Public School. The admissions team will receive your enquiry in the existing Admin Portal → Admission Leads workspace for follow-up.</p><p>Submitting this form does not confirm admission or create a student account. Please do not submit sensitive identity documents through this form.</p></div>
+        <form id="public-admission-form" class="enquiry-form">
+          <div class="form-grid">
+            <label>Parent / guardian name *<input name="guardian_name" required minlength="2" maxlength="160" autocomplete="name" placeholder="Your full name"></label>
+            <label>Mobile number *<input name="phone" required type="tel" minlength="7" maxlength="40" autocomplete="tel" placeholder="Contact number"></label>
+            <label>Email address<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
+            <label>Child's name<input name="child_name" maxlength="160" placeholder="Student name"></label>
+            <label>Class seeking admission<input name="requested_class" maxlength="80" placeholder="e.g. Class I"></label>
+            <label>Address<input name="guardian_address" maxlength="500" autocomplete="street-address" placeholder="Area / locality"></label>
+          </div>
+          <label style="margin-top:12px">Message (optional)<textarea name="inquiry_notes" rows="3" maxlength="2000" placeholder="Tell us how we can help"></textarea></label>
+          <div class="honeypot" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <button class="btn primary" id="public-admission-submit" type="submit" style="border:0;margin-top:16px;cursor:pointer">Submit admission enquiry →</button>
+          <p id="public-admission-status" class="public-status" role="status" aria-live="polite">Fields marked * are required.</p>
+          <p style="font-size:10px;color:#718078;margin-top:12px">By submitting, you agree that the school may use these details to respond to your admission enquiry.</p>
+        </form>
       </div>
     </section>
     <section id="downloads">
       <div class="wrap">
-        <div class="download">
-          <div><h2>Take Ashiana Attendance with you.</h2><p>Open the application on your phone and use your browser's “Add to Home Screen” or “Install app” option when available.</p></div>
-          <a class="btn" href="../">Open web application ↗</a>
+        <div class="section-head"><div class="kicker">Android applications</div><h2>Download Ashiana Attendance APK.</h2><p>Choose the APK for your role. These downloads point to the latest published GitHub Release; Android may ask you to approve installation from your browser.</p></div>
+        <div class="apk-grid">
+          <article class="apk-card"><h3>Admin App</h3><p>School administration and management.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/latest/download/Ashiana-Admin.apk">Download Admin APK ↓</a></article>
+          <article class="apk-card"><h3>Staff App</h3><p>Staff attendance and services.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/latest/download/Ashiana-Staff.apk">Download Staff APK ↓</a></article>
+          <article class="apk-card"><h3>Student App</h3><p>Student portal and school services.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/latest/download/Ashiana-Student.apk">Download Student APK ↓</a></article>
+          <article class="apk-card"><h3>Transport App</h3><p>Transport and route workflows.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/latest/download/Ashiana-Transport.apk">Download Transport APK ↓</a></article>
         </div>
+        <div class="download" style="margin-top:24px"><div><h2>Use the web application.</h2><p>Open Ashiana Attendance in your browser or install the PWA when supported.</p></div><a class="btn" href="../">Open web application ↗</a></div>
       </div>
     </section>
     <section id="about">
@@ -122,6 +154,20 @@
       <div class="copyright">© <span id="year"></span> Ashiana Public School. All rights reserved. · Public information only; sign in to access private school services.</div>
     </div>
   </footer>
+<script>
+(function(){
+ const SB="https://oalfzgluqroqbbrulhpr.supabase.co/functions/v1/";
+ const KEY="sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg";
+ const started=Date.now();
+ async function call(fn,payload){const r=await fetch(SB+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+KEY},body:JSON.stringify(payload)});let d={};try{d=await r.json()}catch(_){}if(!r.ok||d.error)throw new Error(d.error||"Request failed. Please try again.");return d;}
+ function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;}
+ async function loadCirculars(){const host=document.getElementById("public-circulars");try{const d=await call("public-website",{action:"list-public"});host.replaceChildren();if(!d.circulars?.length){host.append(node("article","public-card","No public circulars are available at the moment."));return;}d.circulars.forEach(x=>{const card=node("article","public-card"),time=node("time","",new Date(x.published_at).toLocaleDateString());card.append(time,node("h3","",x.title));if(x.summary)card.append(node("p","",x.summary));card.append(node("p","",x.body));host.append(card);});}catch(e){host.replaceChildren(node("article","public-card",e.message||"Circulars could not be loaded."));}}
+ async function loadGallery(){const host=document.getElementById("public-gallery");try{const d=await call("event-photo-gallery",{action:"public-list"});host.replaceChildren();if(!d.events?.length){host.append(node("article","gallery-event","No public gallery photos are available yet."));return;}d.events.forEach(event=>{const card=node("article","gallery-event");card.append(node("h3","",event.title),node("p","",new Date(event.event_date+"T00:00:00").toLocaleDateString()+(event.description?" · "+event.description:"")));const photos=node("div","gallery-photos");event.photos.forEach(photo=>{const img=document.createElement("img");img.src=photo.url;img.alt=photo.caption||event.title;img.loading="lazy";img.addEventListener("click",()=>{const lightbox=node("div","fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4");const full=document.createElement("img");full.src=photo.url;full.alt=img.alt;full.className="max-w-full max-h-full object-contain rounded-xl";lightbox.append(full);lightbox.addEventListener("click",()=>lightbox.remove());document.body.append(lightbox);});photos.append(img);});card.append(photos);host.append(card);});}catch(e){host.replaceChildren(node("article","gallery-event",e.message||"Gallery could not be loaded."));}}
+ const form=document.getElementById("public-admission-form");
+ if(form)form.addEventListener("submit",async e=>{e.preventDefault();const status=document.getElementById("public-admission-status"),button=document.getElementById("public-admission-submit"),data=new FormData(form);const payload={action:"submit-enquiry",guardian_name:data.get("guardian_name"),phone:data.get("phone"),email:data.get("email"),child_name:data.get("child_name"),requested_class:data.get("requested_class"),guardian_address:data.get("guardian_address"),inquiry_notes:data.get("inquiry_notes"),website:data.get("website"),form_started_at:started};button.disabled=true;status.textContent="Submitting your enquiry…";try{await call("public-website",payload);form.reset();status.textContent="Thank you. Your enquiry has been received by the Ashiana admissions team.";status.style.color="#07543d";}catch(err){status.textContent=err.message||"Could not submit enquiry. Please contact the school office.";status.style.color="#b42318";}finally{button.disabled=false;}});
+ loadCirculars();loadGallery();
+})();
+</script>
   <script>
     (function(){var button=document.getElementById('menu');var nav=document.getElementById('navlinks');button.addEventListener('click',function(){var open=nav.classList.toggle('open');button.setAttribute('aria-expanded',String(open));});nav.addEventListener('click',function(event){if(event.target.closest('a')){nav.classList.remove('open');button.setAttribute('aria-expanded','false');}});document.getElementById('year').textContent=String(new Date().getFullYear());})();
   </script>
