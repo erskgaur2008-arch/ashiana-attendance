@@ -54,10 +54,9 @@ Deno.serve(async req => {
     const ip = forwarded.split(",")[0].trim().slice(0, 100) || "unknown";
     const ipHash = await hmacHex(service, ip);
     const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const { count, error: countError } = await admin.from("public_website_enquiry_rate_limits")
-      .select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("submitted_at", since);
-    if (countError) return send({ error: "Enquiry service is temporarily unavailable. Please call the school office." }, 503);
-    if ((count || 0) >= 5) return send({ error: "Too many enquiries from this connection. Please try again later or contact the school office." }, 429);
+    const { data: allowed, error: rateError } = await admin.rpc("consume_public_website_enquiry_rate_limit", { p_ip_hash: ipHash });
+    if (rateError) return send({ error: "Enquiry service is temporarily unavailable. Please call the school office." }, 503);
+    if (allowed !== true) return send({ error: "Too many enquiries from this connection. Please try again later or contact the school office." }, 429);
     const { error: insertError } = await admin.from("admission_leads").insert({
       school_code: "ashiana", guardian_name: name, phone, email: email || null,
       guardian_address: address || null, child_name: child || null,
@@ -65,9 +64,6 @@ Deno.serve(async req => {
       source_detail: "Public website admission enquiry", inquiry_notes: notes || null, status: "NEW"
     });
     if (insertError) return send({ error: "We could not submit your enquiry. Please try again or contact the school office." }, 500);
-    const { error: rateError } = await admin.from("public_website_enquiry_rate_limits").insert({ ip_hash: ipHash });
-    if (rateError) return send({ error: "Your enquiry was received, but confirmation could not be recorded." }, 200);
-    await admin.from("public_website_enquiry_rate_limits").delete().lt("submitted_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
     return send({ success: true });
   }
 
@@ -76,10 +72,10 @@ Deno.serve(async req => {
     const { data, error } = await admin.from("public_website_circulars")
       .select("id,title,summary,body,published_at,expires_at")
       .eq("status", "PUBLISHED").lte("published_at", now)
-      .or("expires_at.is.null,expires_at.gt." + now)
-      .order("published_at", { ascending: false }).limit(30);
+      .order("published_at", { ascending: false }).limit(100);
     if (error) return send({ error: "Could not load public announcements" }, 500);
-    return send({ circulars: data || [] });
+    const circulars = (data || []).filter((item: any) => !item.expires_at || item.expires_at > now).slice(0, 30);
+    return send({ circulars });
   }
 
   if (action === "admin-list" || action === "save-circular" || action === "delete-circular") {
