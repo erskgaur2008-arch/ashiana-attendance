@@ -14,7 +14,8 @@ Deno.serve(async(req)=>{
  let isAdmin=false;
  if(auth.startsWith("Bearer ")){
    const verifier=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
-   const {data}=await verifier.auth.getUser();
+   const accessToken=auth.replace(/^Bearer /,"").trim();
+   const {data}=await verifier.auth.getUser(accessToken);
    if(data.user?.email){const {data:adminRow,error:adminLookupError}=await admin.from("admin_users").select("email").ilike("email",data.user.email).eq("active",true).eq("role","SUPER_ADMIN").maybeSingle();isAdmin=!adminLookupError&&!!adminRow;}
  }
  const token=typeof input.student_session_token==="string"?input.student_session_token:"";
