@@ -146,7 +146,19 @@
  async function loadGallery(){const host=document.getElementById("public-gallery");try{const d=await call("event-photo-gallery",{action:"public-list"});host.replaceChildren();if(!d.events?.length){host.append(node("article","gallery-event","No public gallery photos are available yet."));return;}d.events.forEach(event=>{const card=node("article","gallery-event");card.append(node("h3","",event.title),node("p","",new Date(event.event_date+"T00:00:00").toLocaleDateString()+(event.description?" · "+event.description:"")));const photos=node("div","gallery-photos");event.photos.forEach(photo=>{const img=document.createElement("img");img.src=photo.url;img.alt=photo.caption||event.title;img.loading="lazy";img.addEventListener("click",()=>{const lightbox=node("div","fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4");const full=document.createElement("img");full.src=photo.url;full.alt=img.alt;full.className="max-w-full max-h-full object-contain rounded-xl";lightbox.append(full);lightbox.addEventListener("click",()=>lightbox.remove());document.body.append(lightbox);});photos.append(img);});card.append(photos);host.append(card);});}catch(e){host.replaceChildren(node("article","gallery-event",e.message||"Gallery could not be loaded."));}}
  const form=document.getElementById("public-admission-form");
  if(form)form.addEventListener("submit",async e=>{e.preventDefault();const status=document.getElementById("public-admission-status"),button=document.getElementById("public-admission-submit"),data=new FormData(form);const payload={action:"submit-enquiry",guardian_name:data.get("guardian_name"),phone:data.get("phone"),email:data.get("email"),child_name:data.get("child_name"),requested_class:data.get("requested_class"),guardian_address:data.get("guardian_address"),inquiry_notes:data.get("inquiry_notes"),website:data.get("website"),form_started_at:started};button.disabled=true;status.textContent="Submitting your enquiry…";try{await call("public-website",payload);form.reset();status.textContent="Thank you. Your enquiry has been received by the Ashiana admissions team.";status.style.color="#07543d";}catch(err){status.textContent=err.message||"Could not submit enquiry. Please contact the school office.";status.style.color="#b42318";}finally{button.disabled=false;}});
- loadCirculars();loadGallery();
+ async function refreshPublicContent(){await Promise.allSettled([loadCirculars(),loadGallery(),loadAdmissionLinks()]);}
+ async function loadAdmissionLinks(){
+  try{const d=await call("public-website",{action:"list-admission-public"});const pages=new Map((d.pages||[]).map(p=>[p.slug,p]));
+   document.querySelectorAll(".admission-submenu a").forEach(a=>{const slug=(a.getAttribute("href")||"").split("/").pop().replace(/\.html$/,"");const p=pages.get(slug);if(p?.title)a.textContent=p.title;});
+   document.querySelectorAll(".admission-card").forEach(card=>{const a=card.querySelector("a");if(!a)return;const slug=(a.getAttribute("href")||"").split("/").pop().replace(/\.html$/,"");const p=pages.get(slug);if(p?.title){const t=card.querySelector("h3");if(t)t.textContent=p.title;}});
+  }catch(_){}
+ }
+ refreshPublicContent();
+ let refreshInFlight=false;
+ const refreshIfVisible=async()=>{if(document.visibilityState!=="visible"||refreshInFlight)return;refreshInFlight=true;try{await refreshPublicContent();}finally{refreshInFlight=false;}};
+ setInterval(refreshIfVisible,15000);
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshIfVisible();});
+ window.addEventListener("focus",refreshIfVisible);
 })();
 </script>
   <script>
