@@ -77,7 +77,15 @@ Deno.serve(async req => {
     return send({ circulars });
   }
 
-  if (action === "admin-list" || action === "save-circular" || action === "delete-circular") {
+  if (action === "list-admission-public") {
+    const { data, error } = await admin.from("public_admission_content")
+      .select("slug,title,body,document_url,academic_session")
+      .eq("is_published", true).order("slug");
+    if (error) return send({ error: "Could not load admission information" }, 500);
+    return send({ pages: data || [] });
+  }
+
+  if (["admin-list","save-circular","delete-circular","admin-list-admission","save-admission"].includes(action)) {
     const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!token) return send({ error: "Administrator sign-in required" }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -89,6 +97,26 @@ Deno.serve(async req => {
       .select("email").ilike("email", email).eq("active", true).eq("role", "SUPER_ADMIN").maybeSingle();
     if (adminError || !adminRow) return send({ error: "Super administrator permission required" }, 403);
 
+    if (action === "admin-list-admission") {
+      const { data, error } = await admin.from("public_admission_content").select("*").order("slug");
+      if (error) return send({ error: "Could not load admission pages" }, 500);
+      return send({ pages: data || [] });
+    }
+    if (action === "save-admission") {
+      const slug = clean(input.slug, 40);
+      const allowedSlugs = ["admission-procedure","age-criteria","fee-structure","admission-notice","admission-form","admission-enquiry"];
+      const title = clean(input.title, 180), body = clean(input.body, 12000);
+      const documentUrl = clean(input.document_url, 1000), session = clean(input.academic_session, 30);
+      if (!allowedSlugs.includes(slug) || title.length < 3 || !body ||
+          (documentUrl && (!/^https:\/\//i.test(documentUrl) || !/^https:\/\/[^\s]+$/i.test(documentUrl)))) {
+        return send({ error: "Check the admission page, title, content and HTTPS document link." }, 400);
+      }
+      const { error } = await admin.from("public_admission_content").upsert({
+        slug, title, body, document_url: documentUrl || null, academic_session: session || null,
+        is_published: input.is_published === true, updated_by: authData.user.id, updated_at: new Date().toISOString()
+      }, { onConflict: "slug" });
+      return error ? send({ error: "Could not save admission page" }, 500) : send({ success: true, slug });
+    }
     if (action === "admin-list") {
       const { data, error } = await admin.from("public_website_circulars").select("*")
         .order("published_at", { ascending: false }).limit(200);
