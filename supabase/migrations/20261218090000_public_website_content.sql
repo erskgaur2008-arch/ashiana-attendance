@@ -1,7 +1,9 @@
 -- Public website content, enquiry throttling, and explicit consent-aware event publication.
 begin;
 alter table public.school_events
-  add column if not exists public_website boolean not null default false;
+  add column if not exists public_website boolean not null default false,
+  add column if not exists public_website_approved_by uuid,
+  add column if not exists public_website_approved_at timestamptz;
 
 create table if not exists public.public_website_circulars (
   id uuid primary key default gen_random_uuid(),
@@ -35,6 +37,7 @@ revoke all on public.public_website_circulars from public, anon, authenticated;
 revoke all on public.public_website_enquiry_rate_limits from public, anon, authenticated;
 grant all on public.public_website_circulars to service_role;
 grant all on public.public_website_enquiry_rate_limits to service_role;
+
 create or replace function public.consume_public_website_enquiry_rate_limit(p_ip_hash text)
 returns boolean
 language plpgsql
@@ -44,9 +47,9 @@ as $function$
 declare
   v_count integer;
 begin
-  if p_ip_hash is null or p_ip_hash !~ '^[0-9a-f]{64}
-commit;
- then return false; end if;
+  if p_ip_hash is null or length(p_ip_hash) <> 64 or p_ip_hash ~ '[^0-9a-f]' then
+    return false;
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(p_ip_hash, 0));
   select count(*)::integer into v_count
   from public.public_website_enquiry_rate_limits
@@ -61,4 +64,5 @@ $function$;
 revoke all on function public.consume_public_website_enquiry_rate_limit(text) from public, anon, authenticated;
 grant execute on function public.consume_public_website_enquiry_rate_limit(text) to service_role;
 
+notify pgrst, 'reload schema';
 commit;
