@@ -4,5 +4,5 @@ cd /d "%~dp0"
 :loop
 node agent.mjs
 echo Agent stopped. Restarting in 10 seconds...
-timeout /t 10 /nobreak >nul
+ping -n 11 127.0.0.1 >nul
 goto loop

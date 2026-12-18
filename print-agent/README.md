@@ -12,6 +12,9 @@ and reports Printed / Failed back so the admin Report and Log stay accurate.
 5. Double-click `start-agent.bat`. Leave the window open (or add it to Windows Startup).
 6. In the admin page the agent shows **Online**; pick the printer, tick **Auto-print**, and press **Save settings**.
 
+## Start automatically with Windows (recommended)
+Double-click `install-autostart.bat`. It adds the agent to Windows Startup (hidden, no window; messages go to `agent.log`) and starts it right away. To undo, double-click `uninstall-autostart.bat`. If you move this folder, run the installer again from the new location.
+
 ## Notes
 - With Auto-print off, new requests wait in the queue until you press **Print now**.
 - Failed jobs show the reason; press **Reprint** to retry.
