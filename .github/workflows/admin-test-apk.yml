@@ -41,8 +41,10 @@ jobs:
           cp index.html mobile/www/
           cp portal-passkey-lock.js mobile/www/
           cp event-photo-gallery.js mobile/www/
+          cp website-management.js mobile/www/
           cp transport-tracking.js mobile/www/
           test -s mobile/www/event-photo-gallery.js
+          test -s mobile/www/website-management.js
           cp ios-pwa.css mobile/www/
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
