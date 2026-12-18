@@ -9,11 +9,12 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const cfg = JSON.parse(await readFile(join(here, "config.json"), "utf8"));
+const cfg = JSON.parse((await readFile(join(here, "config.json"), "utf8")).replace(/^\uFEFF/, ""));
 const FN = String(cfg.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/qr-print";
 const HEAD = { "content-type": "application/json", apikey: cfg.anonKey, "x-agent-key": cfg.agentKey };
 const POLL_MS = Math.max(3, Number(cfg.pollSeconds) || 5) * 1000;
-const SUMATRA = cfg.sumatraPath || "C:\\Program Files\\SumatraPDF\\SumatraPDF.exe";
+const BUNDLED_SUMATRA = join(here, "SumatraPDF.exe"); // shipped by Setup.exe
+const SUMATRA = cfg.sumatraPath || (existsSync(BUNDLED_SUMATRA) ? BUNDLED_SUMATRA : "C:\\Program Files\\SumatraPDF\\SumatraPDF.exe");
 const DRY = cfg.dryRun === true; // test mode: log instead of printing
 const EXT = {
   "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "text/plain": ".txt",

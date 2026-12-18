@@ -1,0 +1,79 @@
+name: Build QR se Print Agent installer
+
+# Builds QR-se-Print-Setup.exe (Windows, Inno Setup) with Node.js and SumatraPDF bundled.
+# On main / manual runs it is published to the "print-agent-latest" release.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "print-agent/**"
+      - ".github/workflows/build-print-agent-installer.yml"
+  pull_request:
+    paths:
+      - "print-agent/**"
+      - ".github/workflows/build-print-agent-installer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      NODE_VERSION: "20.18.1"
+      SUMATRA_VERSION: "3.6.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Node.js and verify checksum
+        shell: pwsh
+        run: |
+          $zip = "node-v$env:NODE_VERSION-win-x64.zip"
+          New-Item -ItemType Directory -Force print-agent/installer/build, $env:RUNNER_TEMP/dl | Out-Null
+          Invoke-WebRequest "https://nodejs.org/dist/v$env:NODE_VERSION/$zip" -OutFile "$env:RUNNER_TEMP/dl/$zip"
+          Invoke-WebRequest "https://nodejs.org/dist/v$env:NODE_VERSION/SHASUMS256.txt" -OutFile "$env:RUNNER_TEMP/dl/SHASUMS256.txt"
+          $expected = ((Get-Content "$env:RUNNER_TEMP/dl/SHASUMS256.txt" | Where-Object { $_ -match [regex]::Escape($zip) + '$' }) -split '\s+')[0]
+          $actual = (Get-FileHash "$env:RUNNER_TEMP/dl/$zip" -Algorithm SHA256).Hash.ToLower()
+          if (-not $expected -or $expected -ne $actual) { throw "Node.js checksum mismatch (expected $expected, got $actual)" }
+          Expand-Archive "$env:RUNNER_TEMP/dl/$zip" -DestinationPath "$env:RUNNER_TEMP/dl/node"
+          Copy-Item "$env:RUNNER_TEMP/dl/node/node-v$env:NODE_VERSION-win-x64/node.exe" print-agent/installer/build/node.exe
+
+      - name: Download SumatraPDF (portable)
+        shell: pwsh
+        run: |
+          $zip = "SumatraPDF-$env:SUMATRA_VERSION-64.zip"
+          Invoke-WebRequest "https://www.sumatrapdfreader.org/dl/rel/$env:SUMATRA_VERSION/$zip" -OutFile "$env:RUNNER_TEMP/dl/$zip"
+          Write-Host "SumatraPDF sha256: $((Get-FileHash "$env:RUNNER_TEMP/dl/$zip" -Algorithm SHA256).Hash)"
+          Expand-Archive "$env:RUNNER_TEMP/dl/$zip" -DestinationPath "$env:RUNNER_TEMP/dl/sumatra"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/dl/sumatra" -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "SumatraPDF exe not found in archive" }
+          Copy-Item $exe.FullName print-agent/installer/build/SumatraPDF.exe
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
+          & $iscc "print-agent/installer/QR-se-Print-Setup.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          Get-ChildItem print-agent/installer/output
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QR-se-Print-Setup
+          path: print-agent/installer/output/QR-se-Print-Setup.exe
+
+      - name: Publish to release
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view print-agent-latest 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create print-agent-latest --title "QR se Print Agent (latest installer)" --notes "Download QR-se-Print-Setup.exe and run it on the school computer connected to the printer." --target ${{ github.sha }}
+          }
+          gh release upload print-agent-latest print-agent/installer/output/QR-se-Print-Setup.exe --clobber
