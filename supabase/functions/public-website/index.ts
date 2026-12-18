@@ -50,7 +50,7 @@ Deno.serve(async req => {
     if (!Number.isFinite(started) || Date.now() - started < 1800 || Date.now() - started > 2 * 60 * 60 * 1000) {
       return send({ error: "Please complete the form and try again." }, 400);
     }
-    const forwarded = req.headers.get("x-forwarded-for") || req.headers.get("cf-connecting-ip") || "unknown";
+    const forwarded = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "unknown";
     const ip = forwarded.split(",")[0].trim().slice(0, 100) || "unknown";
     const ipHash = await hmacHex(service, ip);
     const { data: allowed, error: rateError } = await admin.rpc("consume_public_website_enquiry_rate_limit", { p_ip_hash: ipHash });
