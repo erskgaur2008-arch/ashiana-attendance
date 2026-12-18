@@ -65,5 +65,34 @@ $function$;
 revoke all on function public.consume_public_website_enquiry_rate_limit(text) from public, anon, authenticated;
 grant execute on function public.consume_public_website_enquiry_rate_limit(text) to service_role;
 
+
+-- Keep the existing Admission Leads audit trail accurate for public website submissions.
+create or replace function private.set_admission_activity_actor()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_source text;
+begin
+  new.actor_id := (select auth.uid());
+  select source_platform into v_source
+  from public.admission_leads
+  where id = new.lead_id;
+  new.actor_label := coalesce(
+    nullif((select auth.jwt()->>'email'),''),
+    case
+      when v_source = 'WEBSITE' then 'Public website enquiry'
+      when v_source in ('META','FACEBOOK','INSTAGRAM') then 'Meta lead webhook'
+      else 'System'
+    end
+  );
+  new.created_at := now();
+  return new;
+end;
+$function$;
+revoke all on function private.set_admission_activity_actor() from public, anon, authenticated;
+
 notify pgrst, 'reload schema';
 commit;
