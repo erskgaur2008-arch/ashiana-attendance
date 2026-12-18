@@ -22,6 +22,11 @@ verify_jwt = false
 [functions.qr-print]
 verify_jwt = false
 
+# The public website serves published circulars and admission enquiry submissions;
+# admin actions are verified against active SUPER_ADMIN accounts inside the function.
+[functions.public-website]
+verify_jwt = false
+
 # Meta calls this public webhook without a Supabase JWT. The function verifies
 # Meta's HMAC signature itself before accepting or processing any lead event.
 [functions.meta-leadgen]
