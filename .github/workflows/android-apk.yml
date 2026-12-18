@@ -3,22 +3,6 @@ name: Build Ashiana Attendance APKs
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/android-apk.yml"
-      - "index.html"
-      - "admission-leads.js"
-      - "dark-mode.js"
-      - "event-photo-gallery.js"
-      - "transport-tracking.js"
-      - "school-settings.js"
-      - "portal-passkey-lock.js"
-      - "exam-admit-cards.js"
-      - "classes-subjects.js"
-      - "academic-session-rollover.js"
-      - "sw.js"
-      - "capacitor.config.ts"
 
 permissions:
   contents: read
@@ -26,6 +10,7 @@ permissions:
 jobs:
   build-apk:
     name: Build ${{ matrix.role }} APK
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
