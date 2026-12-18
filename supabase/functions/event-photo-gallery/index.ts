@@ -58,14 +58,14 @@ Deno.serve(async(req)=>{
    const id=String(input.id||"");const title=String(input.title||"").trim(),description=String(input.description||"").trim(),date=String(input.event_date||"");
    const audience=String(input.audience_type||"ALL"),cls=String(input.class_name||"").trim(),sec=String(input.section||"").trim(),status=String(input.status||"DRAFT");
    if(title.length<2||title.length>180||description.length>3000||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)||!["ALL","CLASS","SECTION"].includes(audience)||!["DRAFT","PUBLISHED","ARCHIVED"].includes(status)||(audience!=="ALL"&&!cls)||(audience==="SECTION"&&!sec))return send({error:"Please check event details"},400);
-   const publicWebsite=input.public_website===true;const row={title,description,event_date:date,audience_type:audience,class_name:audience==="ALL"?null:cls,section:audience==="SECTION"?sec:null,status,public_website:publicWebsite,updated_at:new Date().toISOString()};
+   const publicWebsite=input.public_website===true;const actor=(await admin.auth.getUser(auth.replace(/^Bearer /,""))).data.user?.id;const approvedAt=publicWebsite?new Date().toISOString():null;const row={title,description,event_date:date,audience_type:audience,class_name:audience==="ALL"?null:cls,section:audience==="SECTION"?sec:null,status,public_website:publicWebsite,public_website_approved_by:publicWebsite?actor:null,public_website_approved_at:approvedAt,updated_at:new Date().toISOString()};
    if(status==="PUBLISHED"){
      if(action==="create-event")return send({error:"Add at least one photo before publishing this event"},400);
      const {count,error:photoCountError}=await admin.from("school_event_photos").select("id",{count:"exact",head:true}).eq("event_id",id);
      if(photoCountError)return send({error:"Could not verify event photos"},500);
      if(!count)return send({error:"Add at least one photo before publishing this event"},400);
    }
-   const result=action==="create-event"?await admin.from("school_events").insert({...row,created_by:(await admin.auth.getUser(auth.replace(/^Bearer /,""))).data.user?.id}).select("id").single():await admin.from("school_events").update(row).eq("id",id).select("id").single();
+   const result=action==="create-event"?await admin.from("school_events").insert({...row,created_by:actor}).select("id").single():await admin.from("school_events").update(row).eq("id",id).select("id").single();
    if(result.error)return send({error:"Could not save event"},500);return send({success:true,id:result.data.id});
  }
  if(action==="delete-event"){const id=String(input.id||"");const {data:photos}=await admin.from("school_event_photos").select("storage_path").eq("event_id",id);if(photos?.length)await admin.storage.from("school-event-photos").remove(photos.map((p:any)=>p.storage_path));const {error}=await admin.from("school_events").delete().eq("id",id);return error?send({error:"Could not delete event"},500):send({success:true});}
