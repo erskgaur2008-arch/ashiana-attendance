@@ -20699,6 +20699,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     }
   };
   let ashianaDocumentPeople={students:[],teachers:[]};
+  const docgenToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   const docgenEscape=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   window.loadAshianaDocumentPeople=async function(){
     const status=document.getElementById('docgen-status'),select=document.getElementById('docgen-person');
@@ -20732,7 +20733,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     const people=kind==='teacher'?ashianaDocumentPeople.teachers:ashianaDocumentPeople.students;
     const person=people.find(x=>String(x.id)===String(id));
     const purpose=document.getElementById('docgen-purpose')?.value?.trim()||'',action=document.getElementById('docgen-action')?.value?.trim()||'';
-    const dateValue=document.getElementById('docgen-date')?.value||new Date().toISOString().slice(0,10);
+    const dateValue=document.getElementById('docgen-date')?.value||docgenToday();
     const date=new Date(dateValue+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'});
     const actionWrap=document.getElementById('docgen-action-wrap');if(actionWrap)actionWrap.classList.toggle('hidden',type!=='warning');
     if(!person){host.innerHTML='<p class="py-16 text-center text-sm text-slate-400">Select a record to preview the document.</p>';return;}
@@ -20776,7 +20777,7 @@ body.admin-utility-page-open{overflow:hidden!important}
     'session-rollover':{title:'Academic Year Rollover',tab:'session-rollover',onOpen:()=>window.loadAcademicSessionRollover?.()},
     'transfer-certificate':{title:'Issue Certificate',tab:'transfer-certificate'},
     'transfer-certificate-archive':{title:'Issued Certificate Archive',tab:'transfer-certificate-archive'},
-    'document-generator':{title:'Document Generator',tab:'document-generator',onOpen:()=>{const d=document.getElementById('docgen-date');if(d&&!d.value)d.value=new Date().toISOString().slice(0,10);window.loadAshianaDocumentPeople?.();}},
+    'document-generator':{title:'Document Generator',tab:'document-generator',onOpen:()=>{const d=document.getElementById('docgen-date');if(d&&!d.value)d.value=docgenToday();window.loadAshianaDocumentPeople?.();}},
     'student-attendance':{title:'View Students Attendance',modalId:'admin-student-attendance-records-modal',open:()=>window.openAdminStudentAttendanceRecordsModal(),close:()=>window.closeAdminStudentAttendanceRecordsModal()},
     'attendance-report':{title:'Attendance Report',modalId:'admin-student-attendance-report-modal',open:()=>window.openAdminStudentAttendanceReport(),close:()=>window.closeAdminStudentAttendanceReport()},
     'analytics':{title:'Analytics 2.0',modalId:'admin-attendance-analytics-modal',open:()=>window.openAdminAttendanceAnalytics(),close:()=>window.closeAdminAttendanceAnalytics()},
