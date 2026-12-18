@@ -17,7 +17,7 @@ function ensure(){
  $("pwm-refresh").onclick=load;
  $("pwm-form").addEventListener("submit",save);
 }
-function close(){const modal=$("public-website-manager");modal?.classList.add("hidden");window.hideAdminUtilityPage?.("website-manager",modal);}
+function close(){const modal=$("public-website-manager");modal?.classList.add("hidden");}
 function reset(){editingId="";$("pwm-form").reset();$("pwm-published").value=localDate(new Date().toISOString());$("pwm-status-message").textContent="New circular. Save as draft or publish when ready.";}
 async function load(){
  const host=$("pwm-list");host.textContent="Loading circulars…";
@@ -30,13 +30,13 @@ async function save(event){event.preventDefault();const msg=$("pwm-status-messag
  try{msg.textContent="Saving…";await api("save-circular",{id:editingId||undefined,title:$("pwm-title").value,summary:$("pwm-summary").value,body:$("pwm-body").value,status:$("pwm-status").value,published_at:published.toISOString(),expires_at:expires?expires.toISOString():""});msg.textContent="Circular saved.";editingId="";await load();}catch(e){msg.textContent=e.message||"Could not save circular.";}
 }
 function install(){
- const portal=$("admin-portal-view"),links=portal?.querySelector(".admin-menu-group-links");
+ const portal=$("admin-portal-view"),gallery=$("admin-nav-event-gallery"),links=gallery?.parentElement;
  if(!portal||!links||$("admin-nav-website-manager"))return;
  const b=document.createElement("button");b.type="button";b.id="admin-nav-website-manager";b.title="Manage public website circulars and announcements";b.innerHTML='<i data-lucide="globe"></i><span>Public Website Manager</span>';
- b.addEventListener("click",window.openPublicWebsiteManager);const gallery=$("admin-nav-event-gallery");if(gallery?.parentElement===links)gallery.insertAdjacentElement("afterend",b);else links.appendChild(b);
+ b.addEventListener("click",window.openPublicWebsiteManager);if(gallery)gallery.insertAdjacentElement("afterend",b);else links.appendChild(b);
  if(window.lucide)window.lucide.createIcons();
 }
-window.openPublicWebsiteManager=async function(){ensure();const modal=$("public-website-manager");modal.classList.remove("hidden");if(window.showAdminUtilityPage&&!window.showAdminUtilityPage("website-manager",modal)){modal.classList.add("hidden");return;}reset();await load();};
+window.openPublicWebsiteManager=async function(){ensure();const modal=$("public-website-manager");modal.classList.remove("hidden");reset();await load();};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install);else install();
 const observer=new MutationObserver(install);observer.observe(document.body,{childList:true,subtree:true});
 })();
