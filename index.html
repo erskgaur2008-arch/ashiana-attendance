@@ -20708,11 +20708,17 @@ body.admin-utility-page-open{overflow:hidden!important}
     try{
       const results=await Promise.all([
         supabaseClient.from('student_roster').select('id,admission_number,enroll_no,student_name,class_name,section,roll_no,father_name,mother_name,status').eq('school_code',APS_STUDENT_SCHOOL).order('student_name',{ascending:true}),
-        supabaseClient.from('staff').select('id,emp_id,name,role,department,status').order('name',{ascending:true})
+        supabaseClient.from('staff').select('id,emp_id,name,role,department,status').order('name',{ascending:true}),
+        supabaseClient.from('school_profile_settings').select('school_name,school_address,phone_number,email_address,affiliation_details,logo_path,updated_at').eq('school_code',APS_STUDENT_SCHOOL).maybeSingle()
       ]);
       if(results[0].error)throw results[0].error;if(results[1].error)throw results[1].error;
       ashianaDocumentPeople.students=(results[0].data||[]).filter(x=>!x.status||String(x.status).toUpperCase()==='ACTIVE');
       ashianaDocumentPeople.teachers=(results[1].data||[]).filter(x=>!x.status||String(x.status).toUpperCase()==='ACTIVE');
+      if(!results[2].error&&results[2].data){
+        const profile=results[2].data;let logoUrl='';
+        if(profile.logo_path){logoUrl=supabaseClient.storage.from('school-profile-assets').getPublicUrl(profile.logo_path).data?.publicUrl||'';if(logoUrl&&profile.updated_at)logoUrl+=(logoUrl.includes('?')?'&':'?')+'v='+encodeURIComponent(new Date(profile.updated_at).getTime());}
+        window.ASHIANA_SCHOOL_PROFILE={...(window.ASHIANA_SCHOOL_PROFILE||{}),...profile,logo_url:logoUrl||window.ASHIANA_SCHOOL_PROFILE?.logo_url||''};
+      }
       const kind=document.getElementById('docgen-person-type')?.value||'student';
       const people=kind==='teacher'?ashianaDocumentPeople.teachers:ashianaDocumentPeople.students;
       if(select)select.innerHTML='<option value="">Choose a '+kind+'</option>'+people.map(p=>'<option value="'+docgenEscape(p.id)+'">'+docgenEscape(kind==='teacher'?(p.name+' • '+(p.emp_id||p.role||'Teacher')):(p.student_name+' • '+(p.class_name||'')+' '+(p.section||'')+' • '+(p.admission_number||p.enroll_no||'')))+'</option>').join('');
