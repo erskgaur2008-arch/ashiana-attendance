@@ -12,7 +12,7 @@ async function api(action,extra={}){
  if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error;}catch(_){}throw Error(m||"Request failed.");}
  if(data?.error)throw Error(data.error);return data||{};
 }
-let qrLib=null,timer=null,tab="queue",settings=null,reportData=null;
+let qrLib=null,timer=null,tab="queue",settings=null,reportData=null,newKey="";
 function loadQr(){
  if(typeof window.QRCode==="function")return Promise.resolve();
  if(!qrLib)qrLib=new Promise((res,rej)=>{const s=document.createElement("script");s.src=new URL("./assets/vendor/qrcode.min.js",document.baseURI).href;s.onload=res;s.onerror=()=>rej(Error("QR library could not be loaded."));document.head.appendChild(s);});
@@ -92,7 +92,7 @@ function renderPrinter(){
  const host=$("qrp-printer");if(!host||!settings)return;
  const s=settings;
  const status=!s.has_agent_key?'<span class="text-slate-600">Not set up</span>':s.agent_online?'<span class="text-emerald-700 font-bold">● Online</span>':'<span class="text-rose-700 font-bold">● Offline</span> <span class="text-xs text-slate-500">(last seen '+esc(dt(s.agent_last_seen))+')</span>';
- host.innerHTML='<div class="space-y-3"><p class="text-sm">Print agent (school computer): '+status+'</p>'
+ host.innerHTML='<div class="space-y-3">'+(newKey?'<div class="p-3 rounded-xl text-sm bg-amber-50 text-amber-900 border border-amber-200"><b>New agent key — copy it now. It is shown only once.</b><input id="qrp-key-val" readonly class="w-full text-xs p-2 border rounded-lg mt-2 font-mono bg-white" value="'+esc(newKey)+'"><div class="flex gap-2 mt-2"><button type="button" id="qrp-key-copy" class="text-xs rounded-lg bg-amber-700 text-white font-bold px-3 py-2">Copy key</button><button type="button" id="qrp-key-hide" class="text-xs rounded-lg border font-bold px-3 py-2">I have saved it — hide</button></div></div>':'')+'<p class="text-sm">Print agent (school computer): '+status+'</p>'
   +'<label class="block text-xs font-bold">Printer<select id="qrp-sel" class="w-full text-sm p-3 border rounded-xl mt-1"><option value="">— Select printer —</option>'+(s.printers||[]).map(p=>'<option value="'+esc(p)+'"'+(p===s.selected_printer?" selected":"")+'>'+esc(p)+'</option>').join("")+'</select></label>'
   +((s.printers||[]).length?'':'<p class="text-xs text-slate-500">Printer list appears here once the print agent is running.</p>')
   +'<label class="flex items-center gap-2 text-sm"><input id="qrp-auto" type="checkbox"'+(s.auto_print?" checked":"")+'> <span><b>Auto-print</b> — print new requests immediately on the selected printer</span></label>'
@@ -105,8 +105,15 @@ function renderPrinter(){
  $("qrp-key").onclick=async()=>{
   if(s.has_agent_key&&!confirm("This will stop the current agent until you update its key. Continue?"))return;
   const m=$("qrp-printer-msg");
-  try{const d=await api("rotate-agent-key");m.innerHTML='<div class="p-3 rounded-xl text-sm bg-amber-50 text-amber-900"><b>Copy this key now — it is shown only once:</b><br><code class="break-all select-all">'+esc(d.agent_key)+'</code></div>';await loadSettings();}catch(e){msg(m,e.message,true);}
+  try{const d=await api("rotate-agent-key");newKey=d.agent_key;await loadSettings();}catch(e){msg(m,e.message,true);}
  };
+ const kc=$("qrp-key-copy");
+ if(kc){
+  const inp=$("qrp-key-val");
+  inp.onfocus=()=>inp.select();
+  kc.onclick=async()=>{inp.select();try{await navigator.clipboard.writeText(newKey);kc.textContent="Copied ✓";}catch(_){try{document.execCommand("copy");kc.textContent="Copied ✓";}catch(__){kc.textContent="Select the key and press Ctrl+C";}}};
+  $("qrp-key-hide").onclick=()=>{newKey="";renderPrinter();};
+ }
 }
 
 /* ---------- Report ---------- */
@@ -161,11 +168,11 @@ function install(){
  $("qrp-link").textContent=printUrl();
  [["queue","Queue"],["printer","Printer"],["report","Report"]].forEach(([k,l])=>{const b=$("qrp-tab-"+k);b.textContent=l;b.onclick=()=>showTab(k);});
  const stop=()=>{if(timer){clearInterval(timer);timer=null;}};
- const close=()=>{stop();overlay.classList.add("hidden");window.hideAdminUtilityPage?.("qr-print",overlay);};
+ const close=()=>{stop();newKey="";overlay.classList.add("hidden");window.hideAdminUtilityPage?.("qr-print",overlay);};
  window.openAdminQrPrint=function(){
   overlay.classList.remove("hidden");if(!window.showAdminUtilityPage?.("qr-print",overlay))return;
   drawQr();loadSettings().then(()=>showTab(tab));
-  stop();timer=setInterval(()=>{if(overlay.classList.contains("hidden"))return stop();if(tab==="queue")loadQueue(true);if(tab==="printer")loadSettings();},10000);
+  stop();timer=setInterval(()=>{if(overlay.classList.contains("hidden"))return stop();if(tab==="queue")loadQueue(true);if(tab==="printer"&&!newKey&&!document.activeElement?.closest?.("#qrp-printer"))loadSettings();},10000);
   if(window.lucide)window.lucide.createIcons();
  };
  window.closeAdminQrPrint=close;
