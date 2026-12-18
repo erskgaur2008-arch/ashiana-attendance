@@ -38,5 +38,5 @@ function install(){
 }
 window.openPublicWebsiteManager=async function(){ensure();const modal=$("public-website-manager");modal.classList.remove("hidden");reset();await load();};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",install);else install();
-const observer=new MutationObserver(install);observer.observe(document.body,{childList:true,subtree:true});
+const adminRoot=$("admin-portal-view");if(adminRoot){const observer=new MutationObserver(install);observer.observe(adminRoot,{childList:true,subtree:true});}
 })();
