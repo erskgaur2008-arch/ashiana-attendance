@@ -3,3 +3,6 @@ android/
 mobile/www/
 supabase/.temp/
 *.zip
+
+# QR se Print agent secret
+print-agent/config.json

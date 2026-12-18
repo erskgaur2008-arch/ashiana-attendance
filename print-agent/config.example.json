@@ -1,0 +1,7 @@
+{
+  "supabaseUrl": "https://oalfzgluqroqbbrulhpr.supabase.co",
+  "anonKey": "sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg",
+  "agentKey": "PASTE_AGENT_KEY_FROM_ADMIN_PAGE",
+  "sumatraPath": "C:\\Program Files\\SumatraPDF\\SumatraPDF.exe",
+  "pollSeconds": 5
+}
