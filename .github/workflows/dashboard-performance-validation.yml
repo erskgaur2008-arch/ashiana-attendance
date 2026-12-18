@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'dark-mode.js'
-      - 'event-photo-gallery.js'
+      - 'event-photo-gallery.js'\n      - 'website-management.js'\n      - 'public-site/index.html'
       - 'portal-passkey-lock.js'
       - 'school-settings.js'
       - 'index.html'
@@ -28,9 +28,9 @@ jobs:
       - name: Check dashboard script syntax
         run: |
           node --check dark-mode.js
-          node --check event-photo-gallery.js
+          node --check event-photo-gallery.js\n          node --check website-management.js
           node --check portal-passkey-lock.js
-          node --check school-settings.js
+          node --check school-settings.js\n          python3 - <<'PY'\n          from pathlib import Path\n          import re\n          html = Path('public-site/index.html').read_text()\n          scripts = re.findall(r'<script>([\\s\\S]*?)</script>', html)\n          if not scripts:\n              raise SystemExit('Public website inline application script not found')\n          Path('/tmp/public-site-inline.js').write_text('\\n'.join(scripts))\n          PY\n          node --check /tmp/public-site-inline.js
       - name: Prevent document-wide mutation observers
         run: |
           node <<'NODE'
