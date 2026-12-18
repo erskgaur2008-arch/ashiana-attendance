@@ -1,0 +1,123 @@
+; QR se Print Agent - Windows installer (Inno Setup 6).
+; Built by .github/workflows/build-print-agent-installer.yml, which first puts node.exe and
+; SumatraPDF.exe into installer\build\. Installs per user (no administrator needed).
+
+#define AppName "QR se Print Agent"
+#define AppVersion "1.0.0"
+
+[Setup]
+AppId={{8D3F6A52-7B1C-4E0A-9F25-3C6B1E4A7D90}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=Ashiana Public School
+DefaultDirName={localappdata}\QR se Print Agent
+DisableProgramGroupPage=yes
+DisableDirPage=auto
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+OutputDir=output
+OutputBaseFilename=QR-se-Print-Setup
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayName={#AppName}
+
+[Files]
+Source: "..\agent.mjs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\run-hidden.vbs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "start-agent.bat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "build\node.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "build\SumatraPDF.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{userstartup}\QR se Print Agent"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"
+Name: "{userprograms}\QR se Print Agent - open log"; Filename: "{win}\notepad.exe"; Parameters: """{app}\agent.log"""
+
+[Run]
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; Flags: nowait runhidden; StatusMsg: "Starting the print agent..."
+
+[UninstallRun]
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -match 'agent\.mjs' -or $_.CommandLine -match 'start-agent\.bat') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"""; Flags: runhidden; RunOnceId: "StopAgent"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}"
+
+[Code]
+var
+  KeyPage: TInputQueryWizardPage;
+
+procedure InitializeWizard;
+begin
+  KeyPage := CreateInputQueryPage(wpSelectDir, 'Agent key',
+    'Connect this computer to your QR se Print admin page',
+    'In the app open: Admin > QR se Print > Printer > "Create agent key". Copy the key (it starts with qpa_) and paste it below.' + #13#10 +
+    'If you are updating an existing installation you can leave this empty to keep the current key.');
+  KeyPage.Add('Agent key:', False);
+end;
+
+function KeyLooksValid(const K: String): Boolean;
+var
+  I: Integer;
+  C: Char;
+begin
+  Result := (Length(K) >= 20) and (Length(K) <= 100) and (Copy(K, 1, 4) = 'qpa_');
+  if not Result then Exit;
+  for I := 1 to Length(K) do
+  begin
+    C := K[I];
+    if not (((C >= 'a') and (C <= 'z')) or ((C >= '0') and (C <= '9')) or (C = '_')) then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  K: String;
+begin
+  Result := True;
+  if CurPageID = KeyPage.ID then
+  begin
+    K := Trim(KeyPage.Values[0]);
+    if (K = '') and FileExists(ExpandConstant('{app}\config.json')) then Exit;
+    if not KeyLooksValid(K) then
+    begin
+      MsgBox('That does not look like an agent key. Copy the whole key from the admin page (it starts with qpa_).', mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  { Stop an agent that is already running so its files can be replaced. }
+  Exec('powershell.exe',
+    '-NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -match ''agent\.mjs'' -or $_.CommandLine -match ''start-agent\.bat'') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"',
+    '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  K, Json: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    K := Trim(KeyPage.Values[0]);
+    if K <> '' then
+    begin
+      Json := '{' + #13#10 +
+        '  "supabaseUrl": "https://oalfzgluqroqbbrulhpr.supabase.co",' + #13#10 +
+        '  "anonKey": "sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg",' + #13#10 +
+        '  "agentKey": "' + K + '",' + #13#10 +
+        '  "pollSeconds": 5' + #13#10 +
+        '}' + #13#10;
+      SaveStringToFile(ExpandConstant('{app}\config.json'), Json, False);
+    end;
+  end;
+end;
