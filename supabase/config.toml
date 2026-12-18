@@ -22,6 +22,10 @@ verify_jwt = false
 [functions.qr-print]
 verify_jwt = false
 
+# The public website gallery is public-read for explicitly approved events; admin writes are verified in-function.
+[functions.event-photo-gallery]
+verify_jwt = false
+
 # The public website serves published circulars and admission enquiry submissions;
 # admin actions are verified against active SUPER_ADMIN accounts inside the function.
 [functions.public-website]
