@@ -35,4 +35,30 @@ revoke all on public.public_website_circulars from public, anon, authenticated;
 revoke all on public.public_website_enquiry_rate_limits from public, anon, authenticated;
 grant all on public.public_website_circulars to service_role;
 grant all on public.public_website_enquiry_rate_limits to service_role;
+create or replace function public.consume_public_website_enquiry_rate_limit(p_ip_hash text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_count integer;
+begin
+  if p_ip_hash is null or p_ip_hash !~ '^[0-9a-f]{64}
+commit;
+ then return false; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_ip_hash, 0));
+  select count(*)::integer into v_count
+  from public.public_website_enquiry_rate_limits
+  where ip_hash = p_ip_hash and submitted_at >= now() - interval '1 hour';
+  if v_count >= 5 then return false; end if;
+  insert into public.public_website_enquiry_rate_limits(ip_hash) values (p_ip_hash);
+  delete from public.public_website_enquiry_rate_limits
+  where submitted_at < now() - interval '24 hours';
+  return true;
+end;
+$function$;
+revoke all on function public.consume_public_website_enquiry_rate_limit(text) from public, anon, authenticated;
+grant execute on function public.consume_public_website_enquiry_rate_limit(text) to service_role;
+
 commit;
