@@ -57,7 +57,7 @@ jobs:
           cp exam-admit-cards.js mobile/www/
           cp classes-subjects.js mobile/www/
           cp academic-session-rollover.js mobile/www/
-          cp admission-leads.js mobile/www/
+          cp admission-leads.js mobile/www/\n          cp website-management.js mobile/www/
           cp ios-pwa.css mobile/www/
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
@@ -110,7 +110,7 @@ jobs:
           test -s mobile/www/exam-admit-cards.js
           test -s mobile/www/classes-subjects.js
           test -s mobile/www/academic-session-rollover.js
-          test -s mobile/www/admission-leads.js
+          test -s mobile/www/admission-leads.js\n          test -s mobile/www/website-management.js
       - name: Install dependencies
         shell: bash
         run: |
@@ -303,3 +303,36 @@ jobs:
           path: ${{ matrix.label }}.apk
           if-no-files-found: error
           retention-days: 30
+
+  publish-release:
+    name: Publish APK downloads
+    needs: build-apk
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download all role APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Ashiana-*-APK
+          path: release-apks
+          merge-multiple: true
+      - name: Verify APK set
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in Ashiana-Admin.apk Ashiana-Staff.apk Ashiana-Student.apk Ashiana-Transport.apk; do
+            test -s "release-apks/$file" || { echo "::error::Missing $file"; exit 1; }
+          done
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="apk-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" release-apks/*.apk \
+            --title "Ashiana Attendance APKs #${GITHUB_RUN_NUMBER}" \
+            --notes "Role-specific Android APKs built from commit ${GITHUB_SHA}. Install the APK matching your school role."
