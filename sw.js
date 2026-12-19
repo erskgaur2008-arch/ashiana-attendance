@@ -1,11 +1,11 @@
-const CACHE_NAME = "ashiana-attendance-v124";
+const CACHE_NAME = "ashiana-attendance-v125";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./assets/vendor/supabase.js",
   "./portal-passkey-lock.js?v=4",
   "./event-photo-gallery.js",
-  "./qr-print.js?v=7",
+  "./qr-print.js?v=10",
   "./exam-admit-cards.js?v=2",
   "./school-settings.js?v=4",
   "./admission-leads.js?v=2",
