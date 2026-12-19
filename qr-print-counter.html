@@ -72,6 +72,110 @@ input:focus,textarea:focus{border-color:#059669;box-shadow:0 0 0 3px #05966920}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
+
+/* Premium navy + teal counter dashboard theme (Sample 2). */
+:root{
+ color-scheme:light;
+ --brand:#0f766e;--brand-dark:#0b2545;--ink:#14243a;--muted:#64748b;
+ --line:#dce5ef;--surface:#fff;--canvas:#f3f6fb;
+}
+body{background:linear-gradient(135deg,#f4f7fc 0%,#eef3f9 52%,#f7f9fc 100%);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{
+ background:linear-gradient(112deg,#0b1f3a 0%,#12365b 58%,#0f766e 100%);
+ color:#fff;padding:17px max(18px,calc((100% - 1240px)/2));
+ min-height:76px;box-shadow:0 8px 28px #102b4a25;border-bottom:1px solid #ffffff18
+}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.55px}
+header small{color:#d5e7f5;font-size:12px;letter-spacing:.2px}
+main{max-width:1240px;margin:28px auto;padding:0 22px}
+.layout{grid-template-columns:236px minmax(0,1fr);gap:22px;align-items:start}
+.sidebar{
+ background:linear-gradient(180deg,#102b4c 0%,#0b1f39 100%);
+ border:1px solid #244665;border-radius:20px;padding:12px;
+ box-shadow:0 14px 32px #102b4a20;position:sticky;top:18px
+}
+.sidebtn{
+ color:#c9d9e8;border-radius:12px;padding:13px 14px;margin:4px 0;
+ font-size:14px;font-weight:650;letter-spacing:.1px;
+ transition:background .18s,color .18s,transform .18s
+}
+.sidebtn:hover{background:#ffffff12;color:#fff;transform:translateX(2px)}
+.sidebtn.active{
+ background:linear-gradient(105deg,#0f766e,#16a6a0);color:#fff;
+ box-shadow:0 6px 16px #0f766e45
+}
+.panel,.qr-card{
+ background:#fff;border:1px solid #dfe7f0;border-radius:18px;
+ box-shadow:0 8px 24px #1936530a
+}
+.panel{padding:21px;margin-bottom:17px}
+.panel h2,.panel h3,.qr-card h3{color:#142d49;letter-spacing:-.35px}
+.panel h2{font-size:22px;font-weight:800}
+.panel h3,.qr-card h3{font-size:17px;font-weight:750}
+.muted{color:#718096;line-height:1.55}
+button{
+ background:linear-gradient(110deg,#0f766e,#119b94);color:white;
+ border-radius:11px;padding:11px 16px;font-weight:750;
+ box-shadow:0 4px 10px #0f766e20;transition:filter .18s,transform .18s
+}
+button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+button.secondary{background:#fff;color:#24415e;border:1px solid #d3deea;box-shadow:none}
+input,textarea,select{
+ border:1px solid #d5e0eb;border-radius:11px;background:#fbfcfe;
+ color:#1c3047;padding:12px 13px;outline:none
+}
+input:focus,textarea:focus,select:focus{border-color:#14a39b;box-shadow:0 0 0 3px #14a39b1c}
+.counter-tools{grid-template-columns:minmax(0,1fr) minmax(270px,.88fr);gap:17px}
+.counter-tools>.panel{min-height:220px;justify-content:center}
+.qr-card{padding:20px;background:linear-gradient(155deg,#fff 0%,#f2f8fb 100%);min-height:220px}
+.qr-card canvas,.qr-card img{border:9px solid #fff;border-radius:12px;box-shadow:0 5px 18px #163c5b1c}
+#counter-link{font-size:11px;color:#6b7e93}
+#countername{font-size:25px;font-weight:850;letter-spacing:-.7px;color:#102d4c}
+#stats{background:#fff;padding:14px;gap:12px}
+.kpi{
+ background:linear-gradient(145deg,#fff 0%,#f3f7fb 100%);
+ border:1px solid #e0e8f1;border-radius:15px;padding:17px
+}
+.kpi b{font-size:30px;color:#123b60;font-weight:850;letter-spacing:-1px}
+.kpi:nth-child(1){border-top:3px solid #e7a23a}
+.kpi:nth-child(2){border-top:3px solid #3194d0}
+.kpi:nth-child(3){border-top:3px solid #16a085}
+.kpi:nth-child(4){border-top:3px solid #d65b68}
+.job{border:1px solid #e0e8f0;border-radius:15px;padding:17px;margin:12px 0;box-shadow:0 4px 14px #19365308}
+.job:hover{border-color:#9dbecb;box-shadow:0 7px 20px #19365310}
+.status{padding:5px 10px;font-size:11px;letter-spacing:.35px}
+.status.PRINTED{background:#dff6ef;color:#08765f}
+.status.PRINTING{background:#e2f2ff;color:#17669c}
+.status.FAILED{background:#fff0f1;color:#b42335}
+.status:not(.PRINTED):not(.PRINTING):not(.FAILED){background:#fff5df;color:#96600a}
+#view-profile .panel:first-child{background:linear-gradient(135deg,#fff,#f2f7fb)}
+#view-report .actions{align-items:end}
+.error{background:#fff0f1;border-radius:10px;padding:10px 12px}
+.success{background:#e7f8f2;border-radius:10px;padding:10px 12px}
+@media(max-width:900px){
+ main{max-width:820px;margin:18px auto;padding:0 15px}
+ .layout{grid-template-columns:minmax(0,1fr);gap:13px}
+ .sidebar{position:static;display:flex;gap:7px;overflow-x:auto;white-space:nowrap;padding:8px}
+ .sidebtn{flex:1 0 auto;width:auto;text-align:center;padding:11px 15px;margin:0}
+}
+@media(max-width:600px){
+ header{padding:13px 15px;min-height:66px}
+ header h1{font-size:19px}
+ main{margin:12px auto;padding:0 11px}
+ .panel{padding:15px;margin-bottom:12px;border-radius:15px}
+ .counter-tools{grid-template-columns:1fr;gap:12px}
+ .counter-tools>.panel{min-height:unset;padding:17px}
+ .qr-card{min-height:unset;padding:17px}
+ .qr-card canvas,.qr-card img{width:168px!important;height:168px!important}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .grid.panel{padding:10px;gap:8px}
+ .kpi{padding:12px}.kpi b{font-size:25px}
+ .job{padding:13px}
+ .actions button{flex:1 1 auto}
+ #countername{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
