@@ -216,7 +216,7 @@ function updatePageControls(){
  $("pgEntry").classList.toggle("hide",!one||mode==="all");
  $("pg").placeholder=mode==="custom"?"Jaise: 1,3,5":"Jaise: 1-5";
  $("pgLabel").textContent=mode==="custom"?"Custom page numbers":"Page range";
- if(!one||mode==="all")$("pg").value="";
+ if(!one||mode==="all")$("pg").value="";\n if(one&&mode==="all")$("pghint").textContent="All Pages selected hai ("+(files[0]._pages||"PDF")+" pages).";\n else if(one&&mode==="range")$("pghint").textContent="Page range likhein, jaise 1-5. Blank chhodne par sabhi pages print honge.";\n else if(one&&mode==="custom")$("pghint").textContent="Alag-alag page numbers comma se likhein, jaise 1,3,5.";
 }
 function draw(){
  const box=$("flist");box.replaceChildren();
@@ -228,7 +228,7 @@ function draw(){
  if(one){
   hint.textContent="PDF mein pages ginte ja rahe hain…";
   const f=files[0];
-  const done=n=>{if(files[0]===f)hint.textContent="Is PDF mein "+n+" pages hain. Khali chhodein to sabhi print honge. Jaise: 1-3,5";};
+  const done=n=>{if(files[0]===f)hint.textContent="Is PDF mein "+n+" pages hain. All Pages ke liye All Pages chunein; Page range mein 1-5 ya Custom Pages mein 1,3,5 likhein.";};
   if(f._pages)done(f._pages);else needPdfLib().then(async()=>{const d=await window.PDFLib.PDFDocument.load(await f.arrayBuffer());f._pages=d.getPageCount();done(f._pages);}).catch(()=>{if(files[0]===f)hint.textContent="Pages likhein, jaise: 1-3,5";});
  }else hint.textContent=files.length>1?"Pages sirf ek PDF file bhejte waqt chun sakte hain. Jaise: 1-3,5":"Pages sirf ek PDF file ke liye chun sakte hain. Jaise: 1-3,5";
 }
@@ -376,7 +376,7 @@ async function call(body){
 async function sendOne(item,common){
  if(item.blob.size>MAX)throw Error("\""+item.name+"\" 15 MB se badi ho gayi. Kam pages chunein ya choti file bhejein.");
  const note=[item.note,common.note].filter(Boolean).join(" | ").slice(0,500);
- const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:common.name,phone:common.phone,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,note});
+ const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,note});
  const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,item.blob,{contentType:item.mime});
  if(up.error)throw Error("File upload nahi ho payi. Dobara koshish karein.");
  await call({action:"finalize",job_id:job.job_id});
