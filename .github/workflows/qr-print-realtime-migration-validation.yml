@@ -24,10 +24,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install Supabase CLI and PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          curl -fsSL https://raw.githubusercontent.com/supabase/cli/main/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Isolate QR Print migrations from legacy migration history
         shell: bash
@@ -41,22 +43,18 @@ jobs:
       - name: Prepare isolated QR Print schema fixtures
         shell: bash
         run: |
-          printf '%s\n' 'create schema if not exists private;' > /tmp/qr-private.sql
-          cat > /tmp/qr-users.sql <<'SQL'
+          cat > /tmp/qr-print-fixtures.sql <<'SQL'
+          create schema if not exists private;
           create table if not exists public.qr_print_users (
             id uuid primary key default gen_random_uuid(),
             auth_user_id uuid,
             active boolean not null default true,
             station_id uuid
           );
-          SQL
-          cat > /tmp/qr-jobs.sql <<'SQL'
           create table if not exists public.qr_print_jobs (
             id uuid primary key default gen_random_uuid(),
             station_id uuid
           );
-          SQL
-          cat > /tmp/qr-stations.sql <<'SQL'
           create table if not exists public.qr_print_stations (
             id uuid primary key default gen_random_uuid(),
             name text,
@@ -70,15 +68,12 @@ jobs:
             shop_address text
           );
           SQL
-          supabase db query --local --file /tmp/qr-private.sql
-          supabase db query --local --file /tmp/qr-users.sql
-          supabase db query --local --file /tmp/qr-jobs.sql
-          supabase db query --local --file /tmp/qr-stations.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/qr-print-fixtures.sql
 
       - name: Apply QR Print Realtime migrations in order
         run: |
-          supabase db query --local --file /tmp/ashiana-all-migrations/20261220090000_qr_print_counter_realtime.sql
-          supabase db query --local --file /tmp/ashiana-all-migrations/20261220093000_harden_qr_print_realtime_permissions.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/ashiana-all-migrations/20261220090000_qr_print_counter_realtime.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/ashiana-all-migrations/20261220093000_harden_qr_print_realtime_permissions.sql
 
       - name: Lint QR Print-related schemas
         run: supabase db lint --local --schema public,private,realtime
