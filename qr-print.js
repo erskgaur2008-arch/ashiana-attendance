@@ -249,12 +249,19 @@ function install(){
 function boot(){
  let queued=false;
  const run=()=>{queued=false;install();};
- const schedule=()=>{if(queued)return;queued=true;window.requestAnimationFrame(run);};
+ const schedule=()=>{if(queued)return;queued=true;(window.requestAnimationFrame||((fn)=>setTimeout(fn,0)))(run);};
+ // The Admin Portal may be mounted after this deferred script has run. Install
+ // synchronously during the QR button's capture phase so its inline navigation
+ // handler always finds window.openAdminQrPrint.
+ document.addEventListener("click",event=>{
+  if(event.target?.closest?.("#admin-nav-qr-print"))install();
+ },true);
  run();
  if(!window.MutationObserver)return;
  const observer=new MutationObserver(schedule);
- observer.observe(document.body,{childList:true});
- const root=$("admin-portal-view");if(root)observer.observe(root,{childList:true,subtree:true});
+ // Observe descendants too: the portal and its navigation can be inserted
+ // inside an already-existing application shell after login.
+ observer.observe(document.body,{childList:true,subtree:true});
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
 })();
