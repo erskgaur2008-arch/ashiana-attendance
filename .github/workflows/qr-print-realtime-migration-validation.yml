@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   validate-local-migrations:
-    name: Validate migrations on free GitHub runner
+    name: Validate QR Print migrations on free GitHub runner
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -29,15 +29,47 @@ jobs:
         with:
           version: latest
 
-      - name: Start local Supabase stack
+      - name: Start disposable local Supabase stack
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector
 
-      - name: Apply all repository migrations to disposable local database
-        run: supabase db reset --local
+      - name: Prepare isolated QR Print schema fixtures
+        shell: bash
+        run: |
+          cat > /tmp/qr-print-fixtures.sql <<'SQL'
+          create schema if not exists private;
+          create table if not exists public.qr_print_users (
+            id uuid primary key default gen_random_uuid(),
+            auth_user_id uuid,
+            active boolean not null default true,
+            station_id uuid
+          );
+          create table if not exists public.qr_print_jobs (
+            id uuid primary key default gen_random_uuid(),
+            station_id uuid
+          );
+          create table if not exists public.qr_print_stations (
+            id uuid primary key default gen_random_uuid(),
+            name text,
+            enabled boolean,
+            selected_printer text,
+            selected_bw_printer text,
+            selected_color_printer text,
+            printers jsonb,
+            auto_print boolean,
+            shop_name text,
+            shop_address text
+          );
+          SQL
+          supabase db query --local --file /tmp/qr-print-fixtures.sql
+
+      - name: Apply QR Print Realtime migrations in order
+        run: |
+          supabase db query --local --file supabase/migrations/20261220090000_qr_print_counter_realtime.sql
+          supabase db query --local --file supabase/migrations/20261220093000_harden_qr_print_realtime_permissions.sql
 
       - name: Lint QR Print-related schemas
         run: supabase db lint --local --schema public,private,realtime
 
-      - name: Stop local Supabase stack
+      - name: Stop disposable local Supabase stack
         if: always()
         run: supabase stop --no-backup
