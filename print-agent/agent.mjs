@@ -100,7 +100,7 @@ log("QR se Print agent started" + (DRY ? " (dry-run)" : ""));
 let lastPollError = "";
 for (;;) {
   try {
-    const { job } = await call("agent-poll", { printers: await listPrinters() });
+    const { job } = await call("agent-poll", { printers: await listPrinters(), printer: cfg.printerName ? String(cfg.printerName) : undefined });
     if (lastPollError) { log("Connection restored"); lastPollError = ""; }
     if (job) { await handle(job); continue; } // check for the next job right away
   } catch (e) { if (e.message !== lastPollError) { log("Poll error:", e.message); lastPollError = e.message; } }
