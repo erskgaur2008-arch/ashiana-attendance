@@ -257,55 +257,78 @@ $("pgMode").onchange=()=>{updatePageControls();$("pvbox").replaceChildren();};
 /* ---------- ID card mode ---------- */
 const slots={front:{bmp:null,crop:null,rot:0},back:{bmp:null,crop:null,rot:0}};
 function detectCrop(b){
- // Finds the card (even if the photo is tilted): background-colour mask -> biggest blob -> minimum-area rotated rectangle.
- const [W,H]=dimsOf(b),s=Math.min(1,320/Math.max(W,H)),w=Math.max(16,Math.round(W*s)),h=Math.max(16,Math.round(H*s));
- const c=document.createElement("canvas");c.width=w;c.height=h;
- const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(b,0,0,w,h);
- const d=x.getImageData(0,0,w,h).data,bw=Math.max(2,Math.round(Math.min(w,h)*0.04)),R=[],G=[],B=[];
- for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(xx<bw||xx>=w-bw||y<bw||y>=h-bw){const i=(y*w+xx)*4;R.push(d[i]);G.push(d[i+1]);B.push(d[i+2]);}
- const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1];},br=med(R),bg=med(G),bb=med(B);
- const dist=new Uint8Array(w*h),hist=new Uint32Array(256);
- for(let i=0;i<w*h;i++){const j=i*4,v=Math.max(Math.abs(d[j]-br),Math.abs(d[j+1]-bg),Math.abs(d[j+2]-bb));dist[i]=v;hist[v]++;}
- // Otsu threshold on the distance-from-background histogram
- let tot=w*h,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
- let wB=0,sB=0,best=0,thr=40;
- for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;thr=t;}}
- thr=Math.max(24,Math.min(80,thr));
- const mask=new Uint8Array(w*h);for(let i=0;i<w*h;i++)mask[i]=dist[i]>thr?1:0;
- // biggest connected blob
- const lab=new Int32Array(w*h);let bestId=0,bestN=0,id=0;const stack=[];
- for(let st=0;st<w*h;st++){
-  if(!mask[st]||lab[st])continue;
-  id++;let n=0;stack.push(st);lab[st]=id;
-  while(stack.length){const p=stack.pop();n++;const px=p%w,py=(p/w)|0;
-   if(px>0&&mask[p-1]&&!lab[p-1]){lab[p-1]=id;stack.push(p-1);}
-   if(px<w-1&&mask[p+1]&&!lab[p+1]){lab[p+1]=id;stack.push(p+1);}
-   if(py>0&&mask[p-w]&&!lab[p-w]){lab[p-w]=id;stack.push(p-w);}
-   if(py<h-1&&mask[p+w]&&!lab[p+w]){lab[p+w]=id;stack.push(p+w);}}
-  if(n>bestN){bestN=n;bestId=id;}
+ // Detect the card as one foreground object against the photo background.
+ // Several thresholds are tried because lighting, shadows and coloured tables vary.
+ const [W,H]=dimsOf(b),scale=Math.min(1,640/Math.max(W,H)),w=Math.max(24,Math.round(W*scale)),h=Math.max(24,Math.round(H*scale));
+ const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+ const ctx=cv.getContext("2d",{willReadFrequently:true});ctx.drawImage(b,0,0,w,h);
+ const data=ctx.getImageData(0,0,w,h).data;
+ const border=[],step=Math.max(1,Math.floor(Math.min(w,h)/90));
+ for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
+  if(x<Math.max(2,w*.035)||x>w-1-Math.max(2,w*.035)||y<Math.max(2,h*.035)||y>h-1-Math.max(2,h*.035)){
+   const i=(y*w+x)*4;border.push([data[i],data[i+1],data[i+2]]);
+  }
  }
- if(!bestId||bestN<w*h*0.04)return null;
- const pts=[];
- for(let py=0;py<h;py++)for(let px=0;px<w;px++){
-  const p=py*w+px;if(lab[p]!==bestId)continue;
-  if(px===0||py===0||px===w-1||py===h-1||lab[p-1]!==bestId||lab[p+1]!==bestId||lab[p-w]!==bestId||lab[p+w]!==bestId)pts.push(px+0.5,py+0.5);
+ if(border.length<8)return null;
+ const median=a=>{a.sort((p,q)=>p-q);return a[a.length>>1];};
+ const bg=[0,1,2].map(k=>median(border.map(p=>p[k])));
+ const dist=new Uint8Array(w*h);
+ for(let i=0;i<w*h;i++){const j=i*4;dist[i]=Math.max(Math.abs(data[j]-bg[0]),Math.abs(data[j+1]-bg[1]),Math.abs(data[j+2]-bg[2]));}
+ const thresholds=[18,26,34,44,56,72,90];
+ let best=null,bestScore=-Infinity;
+ for(const threshold of thresholds){
+  const seen=new Uint8Array(w*h),stack=[];
+  for(let seed=0;seed<w*h;seed++){
+   if(seen[seed]||dist[seed]<=threshold)continue;
+   seen[seed]=1;stack.push(seed);
+   let count=0,minX=w,minY=h,maxX=0,maxY=0;
+   const boundary=[];
+   while(stack.length){
+    const p=stack.pop(),x=p%w,y=(p/w)|0;count++;
+    if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;
+    let edge=false;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+     if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;
+     if(nx<0||ny<0||nx>=w||ny>=h||dist[ny*w+nx]<=threshold){edge=true;continue;}
+     const ni=ny*w+nx;if(!seen[ni]){seen[ni]=1;stack.push(ni);}
+    }
+    if(edge)boundary.push(x+.5,y+.5);
+   }
+   const boxArea=(maxX-minX+1)*(maxY-minY+1),fraction=count/(w*h);
+   if(count<w*h*.035||fraction>.94||boundary.length<16)continue;
+   // Find the minimum-area rotated rectangle around the component boundary.
+   let rect=null;
+   for(let deg=0;deg<90;deg+=1){
+    const a=deg*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
+    let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+    for(let i=0;i<boundary.length;i+=2){
+     const u=boundary[i]*cs+boundary[i+1]*sn,v=-boundary[i]*sn+boundary[i+1]*cs;
+     if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;
+    }
+    const rw=u1-u0,rh=v1-v0,area=rw*rh;
+    if(!rect||area<rect.area)rect={a,u0,u1,v0,v1,rw,rh,area};
+   }
+   if(!rect||rect.area<w*h*.07||rect.area>w*h*.96)continue;
+   const ratio=Math.max(rect.rw,rect.rh)/Math.max(1,Math.min(rect.rw,rect.rh));
+   // Standard ID cards are about 1.586:1. Allow camera perspective and generous framing.
+   if(ratio<1.25||ratio>2.05)continue;
+   const fill=count/rect.area;
+   if(fill<.38)continue;
+   const ratioScore=Math.exp(-Math.abs(Math.log(ratio/1.586))*2.4);
+   const areaScore=Math.min(1,rect.area/(w*h*.22));
+   const score=ratioScore*.58+Math.min(1,fill)*.22+areaScore*.20;
+   if(score>bestScore){
+    bestScore=score;
+    let rw=rect.rw,rh=rect.rh,angle=rect.a;
+    if(rh>rw){angle+=Math.PI/2;[rw,rh]=[rh,rw];}
+    const cs=Math.cos(rect.a),sn=Math.sin(rect.a),u=(rect.u0+rect.u1)/2,v=(rect.v0+rect.v1)/2;
+    // Keep a tiny inset so the tabletop does not appear along the card edge.
+    const inset=Math.min(rw,rh)*.008;
+    best={cx:(u*cs-v*sn)/scale,cy:(u*sn+v*cs)/scale,w:(rw-2*inset)/scale,h:(rh-2*inset)/scale,a:((angle+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2,confidence:score};
+   }
+  }
  }
- let bestA=Infinity,bt=0,bu0=0,bu1=0,bv0=0,bv1=0;
- for(let deg=0;deg<90;deg+=0.5){
-  const t=deg*Math.PI/180,cs=Math.cos(t),sn=Math.sin(t);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
-  for(let i=0;i<pts.length;i+=2){const u=pts[i]*cs+pts[i+1]*sn,v=-pts[i]*sn+pts[i+1]*cs;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}
-  const area=(u1-u0)*(v1-v0);
-  if(area<bestA){bestA=area;bt=t;bu0=u0;bu1=u1;bv0=v0;bv1=v1;}
- }
- let rw=bu1-bu0,rh=bv1-bv0;
- if(bestA<w*h*0.12||bestN<bestA*0.55||bestA>w*h*0.96)return null; // not a clear card shape: use the whole photo
- // shrink a little so background never shows at the edges
- const sh=Math.min(rw,rh)*0.012;rw-=2*sh;rh-=2*sh;
- const cu=(bu0+bu1)/2,cv=(bv0+bv1)/2,cs=Math.cos(bt),sn=Math.sin(bt);
- let ang=bt,fw=rw,fh=rh;
- if(fh>fw){ang+=Math.PI/2;[fw,fh]=[fh,fw];} // long side = width
- ang=((ang+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2; // smallest turn (never flips the card upside down)
- return {cx:(cu*cs-cv*sn)/s,cy:(cu*sn+cv*cs)/s,w:fw/s,h:fh/s,a:ang};
+ return bestScore>=.48?best:null;
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function drawCard(ctx,slot,x,y,w,h,auto){
@@ -342,7 +365,7 @@ async function pickSlot(k,file){
  if(file){
   if(!/^image\/(jpeg|png|webp)$/.test(typeOf(file))){say("ID card ke liye sirf photo (JPG/PNG) chunein.","err");}
   else if(file.size>MAX){say("Photo 15 MB se chhoti honi chahiye.","err");}
-  else{try{sl.bmp=await loadBitmap(file);sl.crop=detectCrop(sl.bmp);}catch(e){say(e.message,"err");}}
+  else{try{sl.bmp=await loadBitmap(file);sl.crop=detectCrop(sl.bmp);if(!sl.crop&&$("ac").checked)say("Card ke edges clear nahi mile. Photo ko seedhi roshni mein, plain contrasting background par rakhkar dobara lein; auto crop ke bina poori photo use hogi.","info");}catch(e){say(e.message,"err");}}
  }
  renderId();
 }
