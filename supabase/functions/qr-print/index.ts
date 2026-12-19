@@ -165,6 +165,8 @@ Deno.serve(async (req) => {
     const { data: gs } = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
     const retention = gs?.file_retention || "DAYS_7";
     const log = (row: Record<string, unknown>) => admin.from("qr_print_events").insert({ station_name: st.name, ...row });
+    // Every poll answer also tells the agent which counter it belongs to (used for the "customer QR" shortcut on that PC).
+    const sendP = (b: Record<string, unknown>) => send({ ...b, station: { id: st.id, name: st.name } });
 
     if (action === "agent-poll") {
       const printers = Array.isArray(input.printers) ? input.printers.map((p) => String(p).slice(0, 120)).filter(Boolean).slice(0, 50) : st.printers;
@@ -184,21 +186,21 @@ Deno.serve(async (req) => {
         const old = await admin.from("qr_print_jobs").select("id,file_path,customer_name,file_name,printer_name,station_name").eq("status", "PRINTED").is("file_deleted_at", null).lt("printed_at", new Date(Date.now() - keepDays * 86400_000).toISOString()).limit(50);
         await purgeFiles(old.data || [], "Auto-deleted " + keepDays + " days after printing");
       }
-      if (!st.enabled) return send({ job: null, reason: "counter-disabled" });
-      if (!st.selected_printer) return send({ job: null, reason: "no-printer-selected" });
+      if (!st.enabled) return sendP({ job: null, reason: "counter-disabled" });
+      if (!st.selected_printer) return sendP({ job: null, reason: "no-printer-selected" });
       const { data: pending } = await admin.from("qr_print_jobs").select("*").eq("status", "PENDING").eq("station_id", st.id).order("created_at", { ascending: true }).limit(10);
       const next = (pending || []).find((j: any) => st.auto_print || j.release);
-      if (!next) return send({ job: null });
+      if (!next) return sendP({ job: null });
       const claim = await admin.from("qr_print_jobs").update({ status: "PRINTING", printer_name: st.selected_printer, started_at: new Date().toISOString(), attempts: next.attempts + 1, error_message: null }).eq("id", next.id).eq("status", "PENDING").eq("station_id", st.id).select("id").maybeSingle();
-      if (!claim.data) return send({ job: null }); // another poll took it
+      if (!claim.data) return sendP({ job: null }); // another poll took it
       const signed = await admin.storage.from(BUCKET).createSignedUrl(next.file_path, 600);
       if (signed.error || !signed.data) {
         await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Could not read the file from storage" }).eq("id", next.id);
         await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "FAILED", printer_name: st.selected_printer, detail: "Could not read the file from storage" });
-        return send({ job: null });
+        return sendP({ job: null });
       }
       await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "STARTED", printer_name: st.selected_printer });
-      return send({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: st.selected_printer } });
+      return sendP({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: st.selected_printer } });
     }
 
     // agent-report
