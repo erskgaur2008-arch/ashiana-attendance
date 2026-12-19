@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
     const sid = String(raw || "").trim();
     if (sid) {
       if (/^[0-9a-f]{8}$/i.test(sid)) {
-        const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled").like("id", sid + "%").limit(2);
+        const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled").eq("short_code", sid).limit(2);
         if (error || !data || data.length !== 1) return null;
         return data[0];
       }
