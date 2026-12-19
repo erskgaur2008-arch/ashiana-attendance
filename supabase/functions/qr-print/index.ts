@@ -168,7 +168,11 @@ Deno.serve(async (req) => {
 
     if (action === "agent-poll") {
       const printers = Array.isArray(input.printers) ? input.printers.map((p) => String(p).slice(0, 120)).filter(Boolean).slice(0, 50) : st.printers;
-      await admin.from("qr_print_stations").update({ printers, agent_last_seen: new Date().toISOString() }).eq("id", st.id);
+      // The printer is chosen on the PC itself (config.json); when the agent reports it, it wins over the admin page.
+      const local = String(input.printer || "").trim().slice(0, 120);
+      const patch: Record<string, unknown> = { printers, agent_last_seen: new Date().toISOString(), printer_local: false };
+      if (local && Array.isArray(printers) && printers.includes(local)) { patch.selected_printer = local; patch.printer_local = true; st.selected_printer = local; }
+      await admin.from("qr_print_stations").update(patch).eq("id", st.id);
       // Jobs stuck in PRINTING (agent crashed) are failed after 5 minutes.
       const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name").eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
       for (const j of stuck.data || []) {
@@ -249,13 +253,13 @@ Deno.serve(async (req) => {
 
   /* ---- Counters (one per PC / printer) ---- */
   if (action === "stations-list") {
-    const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print,printers,agent_key_hash,agent_last_seen,created_at").order("created_at", { ascending: true });
+    const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print,printers,printer_local,agent_key_hash,agent_last_seen,created_at").order("created_at", { ascending: true });
     if (error) return send({ error: "Could not load counters" }, 500);
     const open = await admin.from("qr_print_jobs").select("station_id,status").in("status", ["PENDING", "PRINTING"]);
     const count: Record<string, number> = {};
     for (const j of open.data || []) if (j.station_id) count[j.station_id] = (count[j.station_id] || 0) + 1;
     const now = Date.now();
-    return send({ stations: (data || []).map((r: any) => ({ id: r.id, name: r.name, enabled: r.enabled, selected_printer: r.selected_printer, auto_print: r.auto_print, printers: r.printers, has_agent_key: !!r.agent_key_hash, agent_last_seen: r.agent_last_seen, agent_online: !!r.agent_last_seen && now - new Date(r.agent_last_seen).getTime() < 60_000, open_jobs: count[r.id] || 0 })) });
+    return send({ stations: (data || []).map((r: any) => ({ id: r.id, name: r.name, enabled: r.enabled, selected_printer: r.selected_printer, auto_print: r.auto_print, printers: r.printers, printer_local: !!r.printer_local, has_agent_key: !!r.agent_key_hash, agent_last_seen: r.agent_last_seen, agent_online: !!r.agent_last_seen && now - new Date(r.agent_last_seen).getTime() < 60_000, open_jobs: count[r.id] || 0 })) });
   }
   if (action === "station-create") {
     const name = String(input.name || "").trim();

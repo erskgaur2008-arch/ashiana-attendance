@@ -1,16 +1,16 @@
 # QR se Print agent
 
 Runs on the school computer that is connected to the printer. It prints new QR se Print requests
-silently on the printer chosen in **Admin → Communications & Parents → QR se Print → Printer**,
+silently on the printer chosen on this PC (installer asks; change later from Start menu → "QR se Print - change printer"),
 and reports Printed / Failed back so the admin Report and Log stay accurate.
 
 ## One-time setup (Windows)
 1. Install **Node.js 18 or newer** (https://nodejs.org) and **SumatraPDF** (https://www.sumatrapdfreader.org). PDF and photos print through SumatraPDF. Word/PowerPoint files need Microsoft Office on this computer.
 2. Copy this `print-agent` folder to the computer.
 3. Copy `config.example.json` to `config.json`.
-4. In the admin page open **QR se Print → Printer → Create agent key**, copy the key (shown once) and paste it into `config.json` as `agentKey`.
+4. In the admin page open **QR se Print → Counters → (your counter) → Create agent key**, copy the key (shown once) and paste it into `config.json` as `agentKey`.
 5. Double-click `start-agent.bat`. Leave the window open (or add it to Windows Startup).
-6. In the admin page the agent shows **Online**; pick the printer, tick **Auto-print**, and press **Save settings**.
+6. In the admin page the agent shows **Online**; tick **Auto-print** and press **Save**. The printer is shown there (it is chosen on the PC; add `"printerName": "<exact printer name>"` to `config.json` if you install manually).
 
 ## Start automatically with Windows (recommended)
 Double-click `install-autostart.bat`. It adds the agent to Windows Startup (hidden, no window; messages go to `agent.log`) and starts it right away. To undo, double-click `uninstall-autostart.bat`. If you move this folder, run the installer again from the new location.

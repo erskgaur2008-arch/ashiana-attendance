@@ -26,15 +26,18 @@ UninstallDisplayName={#AppName}
 [Files]
 Source: "..\agent.mjs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\run-hidden.vbs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\choose-printer.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "start-agent.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\node.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\SumatraPDF.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userstartup}\QR se Print Agent"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"
+Name: "{userprograms}\QR se Print - change printer"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\choose-printer.ps1"""; WorkingDir: "{app}"
 Name: "{userprograms}\QR se Print Agent - open log"; Filename: "{win}\notepad.exe"; Parameters: """{app}\agent.log"""
 
 [Run]
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\choose-printer.ps1"""; WorkingDir: "{app}"; Flags: waituntilterminated; StatusMsg: "Choose the printer for this computer..."
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; Flags: nowait runhidden; StatusMsg: "Starting the print agent..."
 
 [UninstallRun]
