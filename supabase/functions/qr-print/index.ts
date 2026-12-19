@@ -176,11 +176,9 @@ Deno.serve(async (req) => {
 
     if (action === "agent-poll") {
       const printers = Array.isArray(input.printers) ? input.printers.map((p) => String(p).slice(0, 120)).filter(Boolean).slice(0, 50) : st.printers;
-      // The printer is chosen on the PC itself (config.json); when the agent reports it, it wins over the admin page.
-      const local = String(input.printer || "").trim().slice(0, 120);
-      const patch: Record<string, unknown> = { printers, agent_last_seen: new Date().toISOString(), printer_local: false };
-      if (local && Array.isArray(printers) && printers.includes(local)) { patch.selected_printer = local; patch.printer_local = true; st.selected_printer = local; }
+      const patch: Record<string, unknown> = { printers, agent_last_seen: new Date().toISOString() };
       await admin.from("qr_print_stations").update(patch).eq("id", st.id);
+      st.printers = printers;
       // Jobs stuck in PRINTING (agent crashed) are failed after 5 minutes.
       const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name,station_id").eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
       for (const j of stuck.data || []) {
@@ -193,20 +191,24 @@ Deno.serve(async (req) => {
         await purgeFiles(old.data || [], "Auto-deleted " + keepDays + " days after printing");
       }
       if (!st.enabled) return sendP({ job: null, reason: "counter-disabled" });
-      if (!st.selected_printer) return sendP({ job: null, reason: "no-printer-selected" });
       const { data: pending } = await admin.from("qr_print_jobs").select("*").eq("status", "PENDING").eq("station_id", st.id).order("created_at", { ascending: true }).limit(10);
       const next = (pending || []).find((j: any) => st.auto_print || j.release);
       if (!next) return sendP({ job: null });
-      const claim = await admin.from("qr_print_jobs").update({ status: "PRINTING", printer_name: st.selected_printer, started_at: new Date().toISOString(), attempts: next.attempts + 1, error_message: null }).eq("id", next.id).eq("status", "PENDING").eq("station_id", st.id).select("id").maybeSingle();
+      const selectedPrinter = next.is_color ? st.selected_color_printer : st.selected_bw_printer;
+      const printerList = Array.isArray(printers) ? printers : [];
+      if (!selectedPrinter || !printerList.includes(selectedPrinter)) {
+        return sendP({ job: null, reason: next.is_color ? "colour-printer-not-configured" : "bw-printer-not-configured" });
+      }
+      const claim = await admin.from("qr_print_jobs").update({ status: "PRINTING", printer_name: selectedPrinter, started_at: new Date().toISOString(), attempts: next.attempts + 1, error_message: null }).eq("id", next.id).eq("status", "PENDING").eq("station_id", st.id).select("id").maybeSingle();
       if (!claim.data) return sendP({ job: null }); // another poll took it
       const signed = await admin.storage.from(BUCKET).createSignedUrl(next.file_path, 600);
       if (signed.error || !signed.data) {
         await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Could not read the file from storage" }).eq("id", next.id);
-        await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "FAILED", printer_name: st.selected_printer, detail: "Could not read the file from storage" });
+        await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "FAILED", printer_name: selectedPrinter, detail: "Could not read the file from storage" });
         return sendP({ job: null });
       }
-      await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "STARTED", printer_name: st.selected_printer });
-      return sendP({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: st.selected_printer } });
+      await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "STARTED", printer_name: selectedPrinter });
+      return sendP({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: selectedPrinter } });
     }
 
     // agent-report
@@ -221,7 +223,7 @@ Deno.serve(async (req) => {
   }
 
   /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
-  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-update-profile", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-set-printers", "counter-update-profile", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -229,9 +231,21 @@ Deno.serve(async (req) => {
     if (!authData.user) return send({ error: "Your session has expired. Please sign in again." }, 401);
     const { data: operator } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active").eq("auth_user_id", authData.user.id).eq("active", true).maybeSingle();
     if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
-    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print,shop_name,shop_address").eq("id", operator.station_id).maybeSingle();
+    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
     if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station });
+    if (action === "counter-set-printers") {
+      const bw = String(input.bw_printer || "").trim().slice(0, 120);
+      const colour = String(input.color_printer || "").trim().slice(0, 120);
+      const { data: live } = await admin.from("qr_print_stations").select("printers").eq("id", operator.station_id).maybeSingle();
+      const available = Array.isArray(live?.printers) ? live.printers : [];
+      if (!bw || !colour) return send({ error: "Select both the Black & White and Colour printers." }, 400);
+      if (!available.includes(bw) || !available.includes(colour)) return send({ error: "Selected printer is not in the latest printer list. Refresh and select again." }, 400);
+      const updated = await admin.from("qr_print_stations").update({ selected_bw_printer: bw, selected_color_printer: colour }).eq("id", operator.station_id)
+        .select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address").maybeSingle();
+      if (updated.error || !updated.data) return send({ error: "Could not save printer settings." }, 500);
+      return send({ success: true, station: updated.data });
+    }
     if (action === "counter-update-profile") {
       const shopName = String(input.shop_name ?? "").trim();
       const shopAddress = String(input.shop_address ?? "").trim();
