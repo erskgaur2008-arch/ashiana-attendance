@@ -365,7 +365,7 @@ async function pickSlot(k,file){
  if(file){
   if(!/^image\/(jpeg|png|webp)$/.test(typeOf(file))){say("ID card ke liye sirf photo (JPG/PNG) chunein.","err");}
   else if(file.size>MAX){say("Photo 15 MB se chhoti honi chahiye.","err");}
-  else{try{sl.bmp=await loadBitmap(file);sl.crop=detectCrop(sl.bmp);}catch(e){say(e.message,"err");}}
+  else{try{sl.bmp=await loadBitmap(file);sl.crop=detectCrop(sl.bmp);if(!sl.crop&&$("ac").checked)say("Card ke edges clear nahi mile. Photo ko seedhi roshni mein, plain contrasting background par rakhkar dobara lein; auto crop ke bina poori photo use hogi.","info");}catch(e){say(e.message,"err");}}
  }
  renderId();
 }
