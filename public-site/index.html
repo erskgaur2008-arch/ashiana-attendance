@@ -156,7 +156,15 @@
  refreshPublicContent();
  let refreshInFlight=false;
  const refreshIfVisible=async()=>{if(document.visibilityState!=="visible"||refreshInFlight)return;refreshInFlight=true;try{await refreshPublicContent();}finally{refreshInFlight=false;}};
- setInterval(refreshIfVisible,15000);
+ window.addEventListener("ashiana:public-content-changed",event=>{
+  if(document.visibilityState!=="visible")return;
+  const table=event.detail?.table;
+  if(table==="public_website_circulars")loadCirculars();
+  else if(table==="school_events")loadGallery();
+  else if(table==="public_admission_content")loadAdmissionLinks();
+ });
+ // Quiet recovery check only; normal updates arrive through Realtime.
+ setInterval(refreshIfVisible,300000);
  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshIfVisible();});
  window.addEventListener("focus",refreshIfVisible);
 })();
@@ -164,5 +172,6 @@
   <script>
     (function(){var button=document.getElementById('menu');var nav=document.getElementById('navlinks');var admissionButton=document.getElementById('admission-toggle');var admissionMenu=admissionButton.closest('.admission-menu');button.addEventListener('click',function(){var open=nav.classList.toggle('open');button.setAttribute('aria-expanded',String(open));});admissionButton.addEventListener('click',function(){var open=admissionMenu.classList.toggle('open');admissionButton.setAttribute('aria-expanded',String(open));});nav.addEventListener('click',function(event){if(event.target.closest('.admission-submenu a')){admissionMenu.classList.remove('open');admissionButton.setAttribute('aria-expanded','false');}if(event.target.closest('a')){nav.classList.remove('open');button.setAttribute('aria-expanded','false');}});document.addEventListener('click',function(event){if(!admissionMenu.contains(event.target)){admissionMenu.classList.remove('open');admissionButton.setAttribute('aria-expanded','false');}});document.getElementById('year').textContent=String(new Date().getFullYear());})();
   </script>
+  <script type="module" src="../public-content-realtime.js?v=1"></script>
 </body>
 </html>
