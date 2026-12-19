@@ -49,7 +49,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
   <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button></div>
   <div class="card">
     <div id="docMode">
-      <div class="drop" id="drop">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></div>
+      <label class="drop" id="drop" for="file">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></label>
       <input type="file" id="file" multiple hidden accept=".pdf,image/jpeg,image/png,image/webp,.txt,.doc,.docx,.ppt,.pptx">
       <div id="flist"></div>
       <div class="row">
@@ -161,7 +161,7 @@ async function prepareImage(f,orient,paper){
  return {blob:await toBlob(cv,0.92),name:f.name.replace(/\.[^.]+$/,"")+".jpg",mime:"image/jpeg",note:orient==="landscape"?"Landscape":"Portrait"};
 }
 async function prepare(f){
- const orient=$("or").value,range=files.length===1?$("pg").value.trim():"";
+ const orient=$("or").value,range=files.length===1?selectedPageSpec():"";
  if(isPdf(f))return preparePdf(f,range,orient);
  if(isImg(f))return prepareImage(f,orient,$("pp").value);
  return {blob:f,name:f.name,mime:typeOf(f),note:(range||orient!=="auto")?"(Word/PowerPoint/text par pages ya orientation lagu nahi hote)":""};
@@ -207,8 +207,8 @@ const orientLabel=()=>({auto:"Jaisi file hai",portrait:"Portrait",landscape:"Lan
 function selectedPageSpec(){
  const mode=$("pgMode").value,raw=$("pg").value.trim();
  if(mode==="all")return "";
- if(mode==="range"&&raw&&!/^\\d+\\s*-\\s*\\d+$/.test(raw))throw Error("Page range aise likhein: 1-5");
- if(mode==="custom"&&raw&&!/^\\d+(\\s*,\\s*\\d+)*$/.test(raw))throw Error("Custom pages aise likhein: 1,3,5");
+ if(mode==="range"&&raw&&!/^\d+\s*-\s*\d+$/.test(raw))throw Error("Page range aise likhein: 1-5");
+ if(mode==="custom"&&raw&&!/^\d+(\s*,\s*\d+)*$/.test(raw))throw Error("Custom pages aise likhein: 1,3,5");
  return raw;
 }
 function updatePageControls(){
@@ -216,7 +216,10 @@ function updatePageControls(){
  $("pgEntry").classList.toggle("hide",!one||mode==="all");
  $("pg").placeholder=mode==="custom"?"Jaise: 1,3,5":"Jaise: 1-5";
  $("pgLabel").textContent=mode==="custom"?"Custom page numbers":"Page range";
- if(!one||mode==="all")$("pg").value="";\n if(one&&mode==="all")$("pghint").textContent="All Pages selected hai ("+(files[0]._pages||"PDF")+" pages).";\n else if(one&&mode==="range")$("pghint").textContent="Page range likhein, jaise 1-5. Blank chhodne par sabhi pages print honge.";\n else if(one&&mode==="custom")$("pghint").textContent="Alag-alag page numbers comma se likhein, jaise 1,3,5.";
+ if(!one||mode==="all")$("pg").value="";
+ if(one&&mode==="all")$("pghint").textContent="All Pages selected hai ("+(files[0]._pages||"PDF")+" pages).";
+ else if(one&&mode==="range")$("pghint").textContent="Page range likhein, jaise 1-5. Blank chhodne par sabhi pages print honge.";
+ else if(one&&mode==="custom")$("pghint").textContent="Alag-alag page numbers comma se likhein, jaise 1,3,5.";
 }
 function draw(){
  const box=$("flist");box.replaceChildren();
@@ -231,6 +234,7 @@ function draw(){
   const done=n=>{if(files[0]===f)hint.textContent="Is PDF mein "+n+" pages hain. All Pages ke liye All Pages chunein; Page range mein 1-5 ya Custom Pages mein 1,3,5 likhein.";};
   if(f._pages)done(f._pages);else needPdfLib().then(async()=>{const d=await window.PDFLib.PDFDocument.load(await f.arrayBuffer());f._pages=d.getPageCount();done(f._pages);}).catch(()=>{if(files[0]===f)hint.textContent="Pages likhein, jaise: 1-3,5";});
  }else hint.textContent=files.length>1?"Pages sirf ek PDF file bhejte waqt chun sakte hain. Jaise: 1-3,5":"Pages sirf ek PDF file ke liye chun sakte hain. Jaise: 1-3,5";
+ updatePageControls();
 }
 function add(list){
  for(const f of list){
@@ -241,7 +245,6 @@ function add(list){
  draw();
 }
 const drop=$("drop"),inp=$("file");
-drop.onclick=()=>inp.click();
 inp.onchange=()=>{add([...inp.files]);inp.value="";};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add("on");};
 drop.ondragleave=()=>drop.classList.remove("on");
@@ -249,6 +252,7 @@ drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");add([...e.dataTra
 $("pv").onclick=renderPreview;
 $("or").onchange=()=>{$("pvbox").replaceChildren();};
 $("pg").oninput=()=>{$("pvbox").replaceChildren();};
+$("pgMode").onchange=()=>{updatePageControls();$("pvbox").replaceChildren();};
 
 /* ---------- ID card mode ---------- */
 const slots={front:{bmp:null,crop:null,rot:0},back:{bmp:null,crop:null,rot:0}};
@@ -386,7 +390,7 @@ $("send").onclick=async()=>{
  if(name.length<2)return say("Apna naam likhein.","err");
  if(mode==="doc"&&!files.length)return say("Pehle koi file chunein.","err");
  if(mode==="id"&&!slots.front.bmp)return say("Pehle ID card ki Front photo chunein.","err");
- const common={name,phone:$("ph").value.trim(),copies:Math.max(1,Math.min(200,parseInt($("cp").value,10)||1)),paper:$("pp").value,color:$("cl").value==="1",duplex:$("dx").value==="1",note:$("nt").value.trim()};
+ const common={name,copies:Math.max(1,Math.min(200,parseInt($("cp").value,10)||1)),paper:$("pp").value,color:$("cl").value==="1",duplex:$("dx").value==="1",note:$("nt").value.trim()};
  btn.disabled=true;
  try{
   if(mode==="id"){
