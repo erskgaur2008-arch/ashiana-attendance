@@ -227,7 +227,7 @@ Deno.serve(async (req) => {
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
     if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station });
     if (action === "counter-report") {
-      const day = /^\\d{4}-\\d{2}-\\d{2}$/;
+      const day = /^\d{4}-\d{2}-\d{2}$/;
       const from = day.test(String(input.from || "")) ? String(input.from) : new Date(Date.now() - 6 * 86400_000).toISOString().slice(0, 10);
       const to = day.test(String(input.to || "")) ? String(input.to) : new Date().toISOString().slice(0, 10);
       const start = new Date(from + "T00:00:00+05:30").toISOString();
