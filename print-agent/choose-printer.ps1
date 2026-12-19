@@ -1,9 +1,11 @@
 # Lets the user pick which printer this PC's QR se Print agent uses. Saves it to config.json and restarts the agent.
+param([switch]$NoRestart)
 $ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $cfgPath = Join-Path $dir 'config.json'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+trap { [void][System.Windows.Forms.MessageBox]::Show('Printer window could not open: ' + $_.Exception.Message, 'QR se Print', 'OK', 'Error'); exit 1 }
 if (-not (Test-Path $cfgPath)) { [void][System.Windows.Forms.MessageBox]::Show('config.json not found. Run the setup first.', 'QR se Print', 'OK', 'Error'); exit 1 }
 $cfg = (Get-Content $cfgPath -Raw -Encoding UTF8).TrimStart([char]0xFEFF) | ConvertFrom-Json
 try { $printers = @(Get-Printer | Sort-Object Name | ForEach-Object { $_.Name }) } catch { $printers = @() }
@@ -22,8 +24,10 @@ $cn = New-Object System.Windows.Forms.Button; $cn.Text = 'Skip'; $cn.Location = 
 if ($f.ShowDialog() -ne 'OK' -or -not $c.SelectedItem) { exit 0 }
 $cfg | Add-Member -NotePropertyName printerName -NotePropertyValue ([string]$c.SelectedItem) -Force
 [System.IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
-# Restart the agent so the new printer is used right away.
-Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -match 'agent\.mjs' -or $_.CommandLine -match 'start-agent\.bat') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-Start-Sleep -Seconds 1
-Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList ('"' + (Join-Path $dir 'run-hidden.vbs') + '"') -WorkingDirectory $dir
+if (-not $NoRestart) {
+  # Restart the agent so the new printer is used right away.
+  Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -match 'agent\.mjs' -or $_.CommandLine -match 'start-agent\.bat') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Seconds 1
+  Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList ('"' + (Join-Path $dir 'run-hidden.vbs') + '"') -WorkingDirectory $dir
+}
 [void][System.Windows.Forms.MessageBox]::Show("Printer saved: " + $c.SelectedItem, 'QR se Print', 'OK', 'Information')

@@ -37,7 +37,6 @@ Name: "{userprograms}\QR se Print - change printer"; Filename: "{sys}\WindowsPow
 Name: "{userprograms}\QR se Print Agent - open log"; Filename: "{win}\notepad.exe"; Parameters: """{app}\agent.log"""
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\choose-printer.ps1"""; WorkingDir: "{app}"; Flags: waituntilterminated; StatusMsg: "Choose the printer for this computer..."
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; Flags: nowait runhidden; StatusMsg: "Starting the print agent..."
 
 [UninstallRun]
@@ -108,6 +107,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   K, Json: String;
+  Code: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
@@ -122,5 +122,10 @@ begin
         '}' + #13#10;
       SaveStringToFile(ExpandConstant('{app}\config.json'), Json, False);
     end;
+    { Ask which printer this PC uses. Runs now (config.json exists) and before the agent is started by [Run]. }
+    if FileExists(ExpandConstant('{app}\config.json')) then
+      Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+        '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{app}\choose-printer.ps1') + '" -NoRestart',
+        ExpandConstant('{app}'), SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
   end;
 end;
