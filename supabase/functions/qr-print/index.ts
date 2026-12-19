@@ -68,10 +68,16 @@ Deno.serve(async (req) => {
     await admin.from("qr_print_events").insert(rows.map((r) => ({ job_id: r.id, customer_name: r.customer_name, file_name: r.file_name, event: "FILE_DELETED", printer_name: r.printer_name || null, station_name: r.station_name || null, detail })));
   };
 
-  // A customer's QR carries the counter id; an old QR without one uses the oldest counter.
+  // Customer QR supports the original full UUID and an 8-character short station code.
+  // Prefix lookup is collision-safe: ambiguous prefixes are rejected, never routed to another counter.
   const resolveStation = async (raw: unknown) => {
-    const sid = String(raw || "");
+    const sid = String(raw || "").trim();
     if (sid) {
+      if (/^[0-9a-f]{8}$/i.test(sid)) {
+        const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled").like("id", sid + "%").limit(2);
+        if (error || !data || data.length !== 1) return null;
+        return data[0];
+      }
       if (!UUID.test(sid)) return null;
       const { data } = await admin.from("qr_print_stations").select("id,name,enabled").eq("id", sid).maybeSingle();
       return data;
@@ -215,7 +221,7 @@ Deno.serve(async (req) => {
   }
 
   /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
-  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-update-profile", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -223,9 +229,17 @@ Deno.serve(async (req) => {
     if (!authData.user) return send({ error: "Your session has expired. Please sign in again." }, 401);
     const { data: operator } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active").eq("auth_user_id", authData.user.id).eq("active", true).maybeSingle();
     if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
-    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print").eq("id", operator.station_id).maybeSingle();
+    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print,shop_name,shop_address").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
     if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station });
+    if (action === "counter-update-profile") {
+      const shopName = String(input.shop_name ?? "").trim();
+      const shopAddress = String(input.shop_address ?? "").trim();
+      if (shopName.length > 100 || shopAddress.length > 300) return send({ error: "Shop name must be 100 characters or less and address 300 characters or less." }, 400);
+      const updated = await admin.from("qr_print_stations").update({ shop_name: shopName || null, shop_address: shopAddress || null }).eq("id", operator.station_id).select("id,name,enabled,selected_printer,auto_print,shop_name,shop_address").maybeSingle();
+      if (updated.error || !updated.data) return send({ error: "Could not save shop details for this counter." }, 500);
+      return send({ success: true, station: updated.data });
+    }
     if (action === "counter-set-auto-print") {
       if (typeof input.enabled !== "boolean") return send({ error: "Choose whether Auto Print should be on or off." }, 400);
       const updated = await admin.from("qr_print_stations").update({ auto_print: input.enabled }).eq("id", operator.station_id).select("id,name,enabled,selected_printer,auto_print").maybeSingle();

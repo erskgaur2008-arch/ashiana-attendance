@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ashiana Public School · QR se Print</title>
+</head>
+<body>
+<p>Opening the Ashiana Public School print page…</p>
+<script>
+(function () {
+  "use strict";
+  var code = (new URLSearchParams(location.search).get("c") || "").trim();
+  if (!/^[0-9a-f]{8}$/i.test(code)) {
+    document.body.textContent = "Invalid or unavailable print counter link.";
+    return;
+  }
+  var target = new URL("./print.html", document.baseURI);
+  target.searchParams.set("c", code);
+  location.replace(target.href);
+})();
+</script>
+</body>
+</html>
