@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
   }
 
   /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
-  if (["counter-session", "counter-queue", "counter-report", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -226,6 +226,12 @@ Deno.serve(async (req) => {
     const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
     if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station });
+    if (action === "counter-set-auto-print") {
+      if (typeof input.enabled !== "boolean") return send({ error: "Choose whether Auto Print should be on or off." }, 400);
+      const updated = await admin.from("qr_print_stations").update({ auto_print: input.enabled }).eq("id", operator.station_id).select("id,name,enabled,selected_printer,auto_print").maybeSingle();
+      if (updated.error || !updated.data) return send({ error: "Could not update Auto Print for this counter." }, 500);
+      return send({ success: true, auto_print: updated.data.auto_print, station: updated.data });
+    }
     if (action === "counter-report") {
       const day = /^\d{4}-\d{2}-\d{2}$/;
       const from = day.test(String(input.from || "")) ? String(input.from) : new Date(Date.now() - 6 * 86400_000).toISOString().slice(0, 10);
