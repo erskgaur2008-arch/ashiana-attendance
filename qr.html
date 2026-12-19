@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>QR se Print - Customer QR</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+:root{--g:#065f46;--bd:#e2e8f0;--mut:#64748b}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a;text-align:center}
+header{background:var(--g);color:#fff;padding:14px 18px}header b{font-size:20px}
+main{max-width:520px;margin:0 auto;padding:16px}
+#poster{width:100%;max-width:420px;border:1px solid var(--bd);border-radius:12px;background:#fff}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+button{background:var(--g);color:#fff;border:0;border-radius:12px;padding:12px 18px;font:inherit;font-weight:700;cursor:pointer}
+button.alt{background:#fff;color:var(--g);border:1px solid var(--g)}
+.mut{color:var(--mut);font-size:13px;word-break:break-all}
+.err{background:#ffe4e6;color:#9f1239;padding:12px;border-radius:12px}
+@media print{header,.btns,.mut,#msg{display:none}body{background:#fff}main{padding:0}#poster{max-width:none;width:100%;border:0}@page{size:A4;margin:10mm}}
+</style>
+</head>
+<body>
+<header><b>🖨️ QR se Print · Customer QR</b></header>
+<main>
+  <div id="msg"></div>
+  <canvas id="poster" width="1240" height="1754" aria-label="Customer QR poster"></canvas>
+  <div class="btns"><button type="button" id="dl">⬇ QR download (PNG)</button><button type="button" id="pr" class="alt">🖨 Poster print karein</button><button type="button" id="cp" class="alt">🔗 Link copy</button></div>
+  <div class="mut" id="lnk"></div>
+</main>
+<script src="./assets/vendor/qrcode.min.js"></script>
+<script>
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const q=new URLSearchParams(location.search);
+const id=(q.get("c")||"").trim(),name=(q.get("n")||"").trim().slice(0,60);
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+if(!UUID.test(id)){const d=document.createElement("div");d.className="err";d.textContent="Yeh link adhura hai. PC par Start menu se \"QR se Print - Customer QR\" kholein.";$("msg").append(d);$("poster").style.display="none";document.querySelector(".btns").style.display="none";return;}
+const url=new URL("./print.html",location.href);url.search="?c="+encodeURIComponent(id);
+const link=url.href;
+$("lnk").textContent=link;
+const cv=$("poster"),ctx=cv.getContext("2d"),W=cv.width;
+function text(t,y,size,color,weight){ctx.fillStyle=color;ctx.font=(weight||"700")+" "+size+"px system-ui,Segoe UI,Arial,sans-serif";ctx.textAlign="center";ctx.fillText(t,W/2,y);}
+function build(qrImg){
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,W,cv.height);
+ text("Ashiana Public School",190,86,"#0f172a");
+ text("QR se Print",300,64,"#065f46");
+ if(name)text(name,390,50,"#334155","600");
+ const S=860,x=(W-S)/2,y=470;
+ ctx.drawImage(qrImg,x,y,S,S);
+ ctx.strokeStyle="#cbd5e1";ctx.lineWidth=4;ctx.strokeRect(x-24,y-24,S+48,S+48);
+ text("1.  Camera se QR scan karein",1500,52,"#0f172a","600");
+ text("2.  File chunkar bhejein",1580,52,"#0f172a","600");
+ text("3.  Is counter se apna print le lein",1660,52,"#0f172a","600");
+}
+const holder=document.createElement("div");holder.style.cssText="position:fixed;left:-9999px;top:0";document.body.append(holder);
+new window.QRCode(holder,{text:link,width:860,height:860,correctLevel:window.QRCode.CorrectLevel.M});
+function ready(){
+ const c=holder.querySelector("canvas"),i=holder.querySelector("img");
+ if(c&&c.width)return build(c);
+ if(i){if(i.complete&&i.naturalWidth)return build(i);i.onload=()=>build(i);return;}
+ setTimeout(ready,50);
+}
+ready();
+$("dl").onclick=()=>{const a=document.createElement("a");a.href=cv.toDataURL("image/png");a.download="QR-se-Print"+(name?" - "+name.replace(/[^\w\u0900-\u097F \-]+/g,""):"")+".png";document.body.append(a);a.click();a.remove();};
+$("pr").onclick=()=>window.print();
+$("cp").onclick=async()=>{try{await navigator.clipboard.writeText(link);$("cp").textContent="Copied ✓";}catch(_){prompt("Link:",link);}};
+})();
+</script>
+</body>
+</html>

@@ -96,11 +96,22 @@ async function handle(job) {
   }
 }
 
+// Remember which counter this PC is, so the "customer QR" shortcut can open the right QR page.
+let savedStation = "";
+async function rememberStation(st) {
+  if (!st || !st.id || DRY) return;
+  const text = JSON.stringify({ id: String(st.id), name: String(st.name || "") });
+  if (text === savedStation) return;
+  try { await writeFile(join(here, "station.json"), text); savedStation = text; } catch (e) { log("Could not save station.json:", e.message); }
+}
+
 log("QR se Print agent started" + (DRY ? " (dry-run)" : ""));
 let lastPollError = "";
 for (;;) {
   try {
-    const { job } = await call("agent-poll", { printers: await listPrinters(), printer: cfg.printerName ? String(cfg.printerName) : undefined });
+    const reply = await call("agent-poll", { printers: await listPrinters(), printer: cfg.printerName ? String(cfg.printerName) : undefined });
+    const { job } = reply;
+    await rememberStation(reply.station);
     if (lastPollError) { log("Connection restored"); lastPollError = ""; }
     if (job) { await handle(job); continue; } // check for the next job right away
   } catch (e) { if (e.message !== lastPollError) { log("Poll error:", e.message); lastPollError = e.message; } }
