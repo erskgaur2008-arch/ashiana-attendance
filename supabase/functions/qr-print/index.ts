@@ -289,7 +289,7 @@ Deno.serve(async (req) => {
     const email = String(input.email || "").trim().toLowerCase();
     const password = String(input.password || "");
     const stationId = String(input.station_id || "");
-    if (displayName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 12 || password.length > 128 || !UUID.test(stationId)) {
+    if (displayName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 128 || !UUID.test(stationId)) {
       return send({ error: "Enter a name, valid email, password of at least 12 characters, and an assigned counter." }, 400);
     }
     const { data: station } = await admin.from("qr_print_stations").select("id").eq("id", stationId).eq("enabled", true).maybeSingle();
