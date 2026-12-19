@@ -156,6 +156,24 @@ function renderCounters(){
  $("qrp-retsave").onclick=async()=>{const m=$("qrp-retmsg");try{await api("save-settings",{file_retention:$("qrp-ret").value});retention=$("qrp-ret").value;m.textContent="Saved ✓";}catch(e){m.textContent=e.message;}};
 }
 
+/* ---------- Counter users ---------- */
+async function loadUsers(){
+ const host=$("qrp-users");if(!host)return;
+ host.textContent="Loading counter users…";
+ try{
+  const d=await api("users-list"),users=d.users||[];
+  host.innerHTML='<div class="space-y-3"><div class="border rounded-xl p-3 bg-slate-50"><h4 class="font-bold text-sm mb-2">Create counter login</h4><div class="grid sm:grid-cols-2 gap-2"><label class="text-xs font-bold">Full name<input id="qrpu-name" class="block w-full border rounded-lg p-2 mt-1" maxlength="80" placeholder="Counter operator name"></label><label class="text-xs font-bold">Email / Username<input id="qrpu-email" type="email" class="block w-full border rounded-lg p-2 mt-1" placeholder="operator@school.in" autocomplete="off"></label><label class="text-xs font-bold">Temporary password<input id="qrpu-pass" type="password" minlength="12" class="block w-full border rounded-lg p-2 mt-1" placeholder="At least 12 characters" autocomplete="new-password"></label><label class="text-xs font-bold">Assigned counter<select id="qrpu-station" class="block w-full border rounded-lg p-2 mt-1">'+stations.filter(s=>s.enabled).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join("")+'</select></label></div><button id="qrpu-create" type="button" class="mt-3 rounded-lg bg-emerald-700 text-white px-4 py-2 text-sm font-bold">Create user</button><p id="qrpu-msg" class="text-xs mt-2" role="status"></p><p class="text-[11px] text-slate-500 mt-2">Give the temporary password securely to the operator. The user can change it after signing in. Counter login: <a class="text-emerald-700 underline font-bold" href="./qr-print-counter.html" target="_blank" rel="noopener">Open QR Print Counter Portal</a>.</p></div><h4 class="font-bold text-sm">Existing users ('+users.length+')</h4>'+(users.length?users.map(u=>'<article class="border rounded-xl p-3 space-y-2" data-user="'+esc(u.id)+'"><div class="flex justify-between gap-2"><div><b>'+esc(u.display_name)+'</b><p class="text-xs text-slate-500">'+esc(u.email)+'</p></div><span class="text-xs font-bold '+(u.active?'text-emerald-700':'text-rose-700')+'">'+(u.active?'Active':'Disabled')+'</span></div><div class="grid sm:grid-cols-2 gap-2"><label class="text-xs font-bold">Assigned counter<select data-u="station" class="block w-full border rounded-lg p-2 mt-1">'+stations.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===u.station_id?' selected':'')+'>'+esc(s.name)+(s.enabled?'':' (inactive)')+'</option>').join("")+'</select></label><label class="text-xs font-bold">Reset temporary password<input data-u="password" type="password" minlength="12" class="block w-full border rounded-lg p-2 mt-1" placeholder="Leave blank to keep current"></label></div><div class="flex flex-wrap gap-2"><button data-a="save" type="button" class="text-xs rounded-lg bg-emerald-700 text-white px-3 py-2 font-bold">Save counter</button><button data-a="toggle" type="button" class="text-xs rounded-lg border px-3 py-2 font-bold">'+(u.active?'Deactivate':'Activate')+'</button><button data-a="reset" type="button" class="text-xs rounded-lg border px-3 py-2 font-bold">Reset password</button></div><p data-msg class="text-xs" role="status"></p></article>').join(""):'<p class="text-xs text-slate-500">No QR Print users created yet.</p>')+'</div>';
+ $("qrpu-create").onclick=async()=>{const m=$("qrpu-msg");try{await api("user-create",{display_name:$("qrpu-name").value,email:$("qrpu-email").value,password:$("qrpu-pass").value,station_id:$("qrpu-station").value});await loadUsers();}catch(e){m.textContent=e.message;}};
+ host.querySelectorAll("[data-user]").forEach(card=>{
+  const u=users.find(x=>x.id===card.dataset.user),m=card.querySelector("[data-msg]");
+  const run=async(action,payload)=>{try{await api(action,payload);await loadUsers();}catch(e){m.textContent=e.message;}};
+  card.querySelector('[data-a="save"]').onclick=()=>run("user-update",{id:u.id,station_id:card.querySelector('[data-u="station"]').value});
+  card.querySelector('[data-a="toggle"]').onclick=()=>run("user-update",{id:u.id,active:!u.active});
+  card.querySelector('[data-a="reset"]').onclick=()=>{const password=card.querySelector('[data-u="password"]').value;if(password.length<12){m.textContent="Enter a temporary password of at least 12 characters.";return;}run("user-reset-password",{id:u.id,password});};
+ });
+ }catch(e){msg(host,e.message,true);}
+}
+
 /* ---------- Report ---------- */
 const ymd=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
 function fillReportFilter(){
@@ -184,12 +202,13 @@ async function loadReport(){
 /* ---------- Shell ---------- */
 async function showTab(t){
  tab=t;
- ["queue","counters","report"].forEach(k=>{
+ ["queue","counters","users","report"].forEach(k=>{
   $("qrp-pane-"+k).classList.toggle("hidden",k!==t);
   const b=$("qrp-tab-"+k);b.className="flex-1 text-sm font-bold rounded-xl px-3 py-2 "+(k===t?"bg-emerald-700 text-white":"bg-white border");
  });
  if(t==="queue"){await loadStations();loadQueue();}
  if(t==="counters"){if(await loadStations())renderCounters();}
+ if(t==="users"){if(await loadStations())await loadUsers();}
  if(t==="report"){await loadStations();loadReport();}
 }
 function install(){
@@ -203,10 +222,11 @@ function install(){
  +'<div class="flex gap-2"><button type="button" id="qrp-tab-queue"></button><button type="button" id="qrp-tab-counters"></button><button type="button" id="qrp-tab-report"></button></div>'
  +'<section id="qrp-pane-queue" class="bg-white rounded-2xl border border-slate-200 p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-900">Print queue <span id="qrp-count" class="text-xs font-bold text-amber-700"></span></h3><div class="flex items-center gap-2"><select id="qrp-filter" class="text-xs p-2 border rounded-lg" aria-label="Filter by counter"></select><button type="button" id="qrp-refresh" class="text-xs text-emerald-700 font-bold">Refresh</button></div></div><div id="qrp-list" class="space-y-3"></div></section>'
  +'<section id="qrp-pane-counters" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">Counters (PCs &amp; printers)</h3><div id="qrp-counters"></div></section>'
+ +'<section id="qrp-pane-users" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">QR Print counter users</h3><div id="qrp-users"></div></section>'
  +'<section id="qrp-pane-report" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">Print report &amp; log</h3><div class="flex flex-wrap items-end gap-2 mb-3"><label class="text-xs font-bold">From<input id="qrp-from" type="date" class="block text-sm p-2 border rounded-xl mt-1" value="'+ymd(weekAgo)+'"></label><label class="text-xs font-bold">To<input id="qrp-to" type="date" class="block text-sm p-2 border rounded-xl mt-1" value="'+ymd(today)+'"></label><label class="text-xs font-bold">Counter<select id="qrp-rfilter" class="block text-sm p-2 border rounded-xl mt-1"></select></label><button type="button" id="qrp-load" class="text-sm rounded-xl bg-emerald-700 text-white font-bold px-4 py-2">Show</button></div><div id="qrp-report"></div></section>'
  +'</div></div>';
  document.body.appendChild(overlay);
- [["queue","Queue"],["counters","Counters"],["report","Report"]].forEach(([k,l])=>{const b=$("qrp-tab-"+k);b.textContent=l;b.onclick=()=>showTab(k);});
+ [["queue","Queue"],["counters","Counters"],["users","Users"],["report","Report"]].forEach(([k,l])=>{const b=$("qrp-tab-"+k);b.textContent=l;b.onclick=()=>showTab(k);});
  const stop=()=>{if(timer){clearInterval(timer);timer=null;}};
  const close=()=>{stop();for(const k in newKeys)delete newKeys[k];overlay.classList.add("hidden");window.hideAdminUtilityPage?.("qr-print",overlay);};
  window.openAdminQrPrint=function(){

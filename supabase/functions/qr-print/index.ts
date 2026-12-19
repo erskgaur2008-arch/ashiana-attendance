@@ -3,8 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 // QR se Print.
 // Public actions (no login):  create-upload, finalize  -> used by print.html
 // Agent actions (X-Agent-Key = one print counter): agent-poll, agent-report
-// Admin actions (SUPER_ADMIN): admin-list, signed-url, mark-printed, delete-job, print-now, reprint, move-job,
-//   get-settings, save-settings, stations-list, station-create, station-update, station-delete, rotate-agent-key, report
+// Admin actions (SUPER_ADMIN): queue/settings/counters/reports and QR Print user management.
+// Counter-user actions are separately scoped to the authenticated user’s assigned counter.
 const BUCKET = "qr-print-files";
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_JOBS_PER_HOUR = 10; // per submitter (hashed IP)
@@ -214,6 +214,54 @@ Deno.serve(async (req) => {
     return send({ success: true });
   }
 
+  /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
+  if (["counter-session", "counter-queue", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+    const authHeader = req.headers.get("Authorization") || "";
+    if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
+    const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: authData } = await verifier.auth.getUser();
+    if (!authData.user) return send({ error: "Your session has expired. Please sign in again." }, 401);
+    const { data: operator } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active").eq("auth_user_id", authData.user.id).eq("active", true).maybeSingle();
+    if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
+    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print").eq("id", operator.station_id).maybeSingle();
+    if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
+    if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station });
+    if (action === "counter-queue") {
+      const { data, error } = await admin.from("qr_print_jobs").select("id,customer_name,file_name,mime_type,byte_size,copies,paper,is_color,is_duplex,note,status,created_at,printed_at,printer_name,error_message,release,file_deleted_at,station_id,station_name").eq("station_id", operator.station_id).neq("status", "UPLOADING").order("created_at", { ascending: false }).limit(200);
+      if (error) return send({ error: "Could not load this counter's queue." }, 500);
+      const jobs = data || [];
+      return send({ station, jobs, summary: { pending: jobs.filter((j: any) => j.status === "PENDING").length, printing: jobs.filter((j: any) => j.status === "PRINTING").length, printed: jobs.filter((j: any) => j.status === "PRINTED").length, failed: jobs.filter((j: any) => j.status === "FAILED").length } });
+    }
+    const jobId = String(input.id || "");
+    if (!UUID.test(jobId)) return send({ error: "Invalid request." }, 400);
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
+    if (!job) return send({ error: "This request does not belong to your counter." }, 404);
+    const log = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, detail: detail || null });
+    if (action === "counter-signed-url") {
+      if (job.file_deleted_at) return send({ error: "The uploaded file has already been deleted." }, 410);
+      const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(job.file_path, 300);
+      return error || !data ? send({ error: "Could not open file." }, 500) : send({ url: data.signedUrl, mime_type: job.mime_type, file_name: job.file_name });
+    }
+    if (action === "counter-print-now") {
+      if (job.status !== "PENDING") return send({ error: "Only pending requests can be released to the printer." }, 400);
+      const { error } = await admin.from("qr_print_jobs").update({ release: true }).eq("id", job.id).eq("station_id", operator.station_id).eq("status", "PENDING");
+      if (!error) await log("RELEASED", "Released by counter user " + operator.display_name);
+      return error ? send({ error: "Could not release this request." }, 500) : send({ success: true });
+    }
+    if (action === "counter-mark-printed") {
+      if (!["PENDING", "FAILED"].includes(job.status)) return send({ error: "Only pending or failed requests can be marked printed." }, 400);
+      const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", job.id).eq("station_id", operator.station_id);
+      if (!error) await log("MARKED_PRINTED", "Marked printed by counter user " + operator.display_name);
+      return error ? send({ error: "Could not update request." }, 500) : send({ success: true });
+    }
+    if (action === "counter-reprint") {
+      if (!["PRINTED", "FAILED"].includes(job.status) || job.file_deleted_at) return send({ error: "This request cannot be reprinted because it is not finished or its file was deleted." }, 400);
+      const { error } = await admin.from("qr_print_jobs").update({ status: "PENDING", release: true, error_message: null, printed_at: null }).eq("id", job.id).eq("station_id", operator.station_id);
+      if (!error) await log("REPRINT", "Re-queued by counter user " + operator.display_name);
+      return error ? send({ error: "Could not re-queue request." }, 500) : send({ success: true });
+    }
+  }
+
   /* ---------------- Admin ---------------- */
   const auth = req.headers.get("Authorization") || "";
   let isAdmin = false;
@@ -225,8 +273,63 @@ Deno.serve(async (req) => {
       isAdmin = !error && !!row;
     }
   }
-  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "move-job", "get-settings", "save-settings", "stations-list", "station-create", "station-update", "station-delete", "rotate-agent-key", "report"].includes(action)) return send({ error: "Unsupported action" }, 400);
+  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "move-job", "get-settings", "save-settings", "stations-list", "station-create", "station-update", "station-delete", "rotate-agent-key", "report", "users-list", "user-create", "user-update", "user-reset-password"].includes(action)) return send({ error: "Unsupported action" }, 400);
   if (!isAdmin) return send({ error: "Admin permission required" }, 403);
+
+  if (action === "users-list") {
+    const { data, error } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active,created_at,updated_at").order("created_at", { ascending: true });
+    if (error) return send({ error: "Could not load QR Print users" }, 500);
+    const ids = (data || []).map((u: any) => u.station_id).filter(Boolean);
+    const { data: st } = ids.length ? await admin.from("qr_print_stations").select("id,name").in("id", ids) : { data: [] };
+    const names = new Map((st || []).map((x: any) => [x.id, x.name]));
+    return send({ users: (data || []).map((u: any) => ({ ...u, station_name: names.get(u.station_id) || "Unassigned" })) });
+  }
+  if (action === "user-create") {
+    const displayName = String(input.display_name || "").trim().slice(0, 80);
+    const email = String(input.email || "").trim().toLowerCase();
+    const password = String(input.password || "");
+    const stationId = String(input.station_id || "");
+    if (displayName.length < 2 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 12 || password.length > 128 || !UUID.test(stationId)) {
+      return send({ error: "Enter a name, valid email, password of at least 12 characters, and an assigned counter." }, 400);
+    }
+    const { data: station } = await admin.from("qr_print_stations").select("id").eq("id", stationId).eq("enabled", true).maybeSingle();
+    if (!station) return send({ error: "Choose an active counter." }, 400);
+    const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { display_name: displayName } });
+    if (created.error || !created.data.user) return send({ error: created.error?.message || "Could not create login." }, 400);
+    const ins = await admin.from("qr_print_users").insert({ auth_user_id: created.data.user.id, display_name: displayName, email, station_id: stationId, active: true });
+    if (ins.error) {
+      await admin.auth.admin.deleteUser(created.data.user.id);
+      return send({ error: "Could not save QR Print user. The login creation was rolled back." }, 500);
+    }
+    return send({ success: true });
+  }
+  if (action === "user-update") {
+    const id = String(input.id || "");
+    if (!UUID.test(id)) return send({ error: "Invalid user." }, 400);
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (input.display_name !== undefined) {
+      const name = String(input.display_name || "").trim();
+      if (name.length < 2 || name.length > 80) return send({ error: "Name must be 2 to 80 characters." }, 400);
+      patch.display_name = name;
+    }
+    if (input.station_id !== undefined) {
+      const sid = String(input.station_id || "");
+      const { data: st } = await admin.from("qr_print_stations").select("id").eq("id", sid).eq("enabled", true).maybeSingle();
+      if (!st) return send({ error: "Choose an active counter." }, 400);
+      patch.station_id = sid;
+    }
+    if (input.active !== undefined) patch.active = input.active === true;
+    const { error } = await admin.from("qr_print_users").update(patch).eq("id", id);
+    return error ? send({ error: "Could not update user." }, 500) : send({ success: true });
+  }
+  if (action === "user-reset-password") {
+    const id = String(input.id || ""), password = String(input.password || "");
+    if (!UUID.test(id) || password.length < 12 || password.length > 128) return send({ error: "Temporary password must be at least 12 characters." }, 400);
+    const { data: row } = await admin.from("qr_print_users").select("auth_user_id").eq("id", id).maybeSingle();
+    if (!row) return send({ error: "User not found." }, 404);
+    const { error } = await admin.auth.admin.updateUserById(row.auth_user_id, { password });
+    return error ? send({ error: "Could not reset password." }, 500) : send({ success: true });
+  }
 
   if (action === "admin-list") {
     // Drop abandoned uploads (never finalized) older than 1 hour.
