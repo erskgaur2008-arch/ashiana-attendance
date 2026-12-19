@@ -29,9 +29,7 @@ jobs:
         with:
           version: latest
 
-      # Supabase start applies every migration automatically. Temporarily hide
-      # the unrelated historical migrations so this focused job can boot first.
-      - name: Isolate the two QR Print migrations from legacy migration history
+      - name: Isolate QR Print migrations from legacy migration history
         shell: bash
         run: |
           mv supabase/migrations /tmp/ashiana-all-migrations
@@ -43,18 +41,22 @@ jobs:
       - name: Prepare isolated QR Print schema fixtures
         shell: bash
         run: |
-          cat > /tmp/qr-print-fixtures.sql <<'SQL'
-          create schema if not exists private;
+          printf '%s\n' 'create schema if not exists private;' > /tmp/qr-private.sql
+          cat > /tmp/qr-users.sql <<'SQL'
           create table if not exists public.qr_print_users (
             id uuid primary key default gen_random_uuid(),
             auth_user_id uuid,
             active boolean not null default true,
             station_id uuid
           );
+          SQL
+          cat > /tmp/qr-jobs.sql <<'SQL'
           create table if not exists public.qr_print_jobs (
             id uuid primary key default gen_random_uuid(),
             station_id uuid
           );
+          SQL
+          cat > /tmp/qr-stations.sql <<'SQL'
           create table if not exists public.qr_print_stations (
             id uuid primary key default gen_random_uuid(),
             name text,
@@ -68,7 +70,10 @@ jobs:
             shop_address text
           );
           SQL
-          supabase db query --local --file /tmp/qr-print-fixtures.sql
+          supabase db query --local --file /tmp/qr-private.sql
+          supabase db query --local --file /tmp/qr-users.sql
+          supabase db query --local --file /tmp/qr-jobs.sql
+          supabase db query --local --file /tmp/qr-stations.sql
 
       - name: Apply QR Print Realtime migrations in order
         run: |
