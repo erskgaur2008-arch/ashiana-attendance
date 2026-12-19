@@ -22,7 +22,15 @@ async function refresh(){
 }
 refresh();let inFlight=false;
 const refreshVisible=async()=>{if(document.visibilityState!=="visible"||inFlight)return;inFlight=true;try{await refresh();}finally{inFlight=false;}};
-setInterval(refreshVisible,15000);
+window.addEventListener("ashiana:public-content-changed",event=>{if(event.detail?.table==="public_admission_content")refreshVisible();});
+// Quiet recovery check only; normal updates arrive through Realtime.
+setInterval(refreshVisible,300000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshVisible();});
 window.addEventListener("focus",refreshVisible);
 })();
+// Realtime listener is loaded separately so the static page remains usable offline.
+import("https://esm.sh/@supabase/supabase-js@2.45.4").then(({createClient})=>{
+ const client=createClient("https://oalfzgluqroqbbrulhpr.supabase.co","sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg");
+ const channel=client.channel("ashiana-public-content").on("broadcast",{event:"content_changed"},({payload})=>window.dispatchEvent(new CustomEvent("ashiana:public-content-changed",{detail:payload||{}}))).subscribe();
+ window.addEventListener("pagehide",()=>client.removeChannel(channel),{once:true});
+}).catch(()=>{});
