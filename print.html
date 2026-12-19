@@ -54,9 +54,10 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <div id="flist"></div>
       <div class="row">
         <div><label for="or">Page orientation</label><select id="or"><option value="auto">Auto (file jaisi)</option><option value="portrait">Portrait (khadi)</option><option value="landscape">Landscape (leti)</option></select></div>
-        <div><label for="pg">Print karne wale pages</label><input id="pg" maxlength="60" placeholder="Sabhi pages" inputmode="text" disabled></div>
+        <div><label for="pgMode">Page print</label><select id="pgMode"><option value="all">All Pages</option><option value="range">Page range</option><option value="custom">Custom Pages</option></select></div>
       </div>
-      <div class="mut" id="pghint">Pages sirf ek PDF file ke liye chun sakte hain. Jaise: 1-3,5</div>
+      <div id="pgEntry" class="hide"><label for="pg" id="pgLabel">Page range</label><input id="pg" maxlength="60" placeholder="Jaise: 1-5" inputmode="text"></div>
+      <div class="mut" id="pghint">All Pages selected hai. Sirf ek PDF file ke liye page selection available hai.</div>
       <button type="button" class="btn2" id="pv" disabled>👁 Print preview dekhein</button>
       <div id="pvbox" role="status"></div>
     </div>
@@ -69,7 +70,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <div class="mut">Upar dikha page hi print hoga (A4).</div>
     </div>
     <label for="nm">Aapka naam *</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Naam (student ho to class bhi likhein)">
-    <label for="ph">Phone (optional)</label><input id="ph" type="tel" maxlength="20" autocomplete="tel">
+
     <div class="row">
       <div><label for="cp">Copies</label><input id="cp" type="number" min="1" max="200" value="1" inputmode="numeric"></div>
       <div id="paperWrap"><label for="pp">Paper</label><select id="pp"><option>A4</option><option>A3</option><option>Legal</option><option>Photo 4x6</option></select></div>
@@ -203,6 +204,20 @@ async function renderPreview(){
 const orientLabel=()=>({auto:"Jaisi file hai",portrait:"Portrait",landscape:"Landscape"}[$("or").value]);
 
 /* ---------- file list ---------- */
+function selectedPageSpec(){
+ const mode=$("pgMode").value,raw=$("pg").value.trim();
+ if(mode==="all")return "";
+ if(mode==="range"&&raw&&!/^\\d+\\s*-\\s*\\d+$/.test(raw))throw Error("Page range aise likhein: 1-5");
+ if(mode==="custom"&&raw&&!/^\\d+(\\s*,\\s*\\d+)*$/.test(raw))throw Error("Custom pages aise likhein: 1,3,5");
+ return raw;
+}
+function updatePageControls(){
+ const one=files.length===1&&isPdf(files[0]),mode=$("pgMode").value;
+ $("pgEntry").classList.toggle("hide",!one||mode==="all");
+ $("pg").placeholder=mode==="custom"?"Jaise: 1,3,5":"Jaise: 1-5";
+ $("pgLabel").textContent=mode==="custom"?"Custom page numbers":"Page range";
+ if(!one||mode==="all")$("pg").value="";
+}
 function draw(){
  const box=$("flist");box.replaceChildren();
  files.forEach((f,i)=>{const r=document.createElement("div");r.className="file";const s=document.createElement("span");s.textContent=f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";const b=document.createElement("button");b.type="button";b.textContent="✕";b.setAttribute("aria-label","Remove "+f.name);b.onclick=()=>{files.splice(i,1);draw();};r.append(s,b);box.appendChild(r);});
