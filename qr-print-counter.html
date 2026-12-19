@@ -72,6 +72,110 @@ input:focus,textarea:focus{border-color:#059669;box-shadow:0 0 0 3px #05966920}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
+
+/* Premium navy + teal counter dashboard theme (Sample 2). */
+:root{
+ color-scheme:light;
+ --brand:#0f766e;--brand-dark:#0b2545;--ink:#14243a;--muted:#64748b;
+ --line:#dce5ef;--surface:#fff;--canvas:#f3f6fb;
+}
+body{background:linear-gradient(135deg,#f4f7fc 0%,#eef3f9 52%,#f7f9fc 100%);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{
+ background:linear-gradient(112deg,#0b1f3a 0%,#12365b 58%,#0f766e 100%);
+ color:#fff;padding:17px max(18px,calc((100% - 1240px)/2));
+ min-height:76px;box-shadow:0 8px 28px #102b4a25;border-bottom:1px solid #ffffff18
+}
+header h1{font-size:22px;font-weight:800;letter-spacing:-.55px}
+header small{color:#d5e7f5;font-size:12px;letter-spacing:.2px}
+main{max-width:1240px;margin:28px auto;padding:0 22px}
+.layout{grid-template-columns:236px minmax(0,1fr);gap:22px;align-items:start}
+.sidebar{
+ background:linear-gradient(180deg,#102b4c 0%,#0b1f39 100%);
+ border:1px solid #244665;border-radius:20px;padding:12px;
+ box-shadow:0 14px 32px #102b4a20;position:sticky;top:18px
+}
+.sidebtn{
+ color:#c9d9e8;border-radius:12px;padding:13px 14px;margin:4px 0;
+ font-size:14px;font-weight:650;letter-spacing:.1px;
+ transition:background .18s,color .18s,transform .18s
+}
+.sidebtn:hover{background:#ffffff12;color:#fff;transform:translateX(2px)}
+.sidebtn.active{
+ background:linear-gradient(105deg,#0f766e,#16a6a0);color:#fff;
+ box-shadow:0 6px 16px #0f766e45
+}
+.panel,.qr-card{
+ background:#fff;border:1px solid #dfe7f0;border-radius:18px;
+ box-shadow:0 8px 24px #1936530a
+}
+.panel{padding:21px;margin-bottom:17px}
+.panel h2,.panel h3,.qr-card h3{color:#142d49;letter-spacing:-.35px}
+.panel h2{font-size:22px;font-weight:800}
+.panel h3,.qr-card h3{font-size:17px;font-weight:750}
+.muted{color:#718096;line-height:1.55}
+button{
+ background:linear-gradient(110deg,#0f766e,#119b94);color:white;
+ border-radius:11px;padding:11px 16px;font-weight:750;
+ box-shadow:0 4px 10px #0f766e20;transition:filter .18s,transform .18s
+}
+button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+button.secondary{background:#fff;color:#24415e;border:1px solid #d3deea;box-shadow:none}
+input,textarea,select{
+ border:1px solid #d5e0eb;border-radius:11px;background:#fbfcfe;
+ color:#1c3047;padding:12px 13px;outline:none
+}
+input:focus,textarea:focus,select:focus{border-color:#14a39b;box-shadow:0 0 0 3px #14a39b1c}
+.counter-tools{grid-template-columns:minmax(0,1fr) minmax(270px,.88fr);gap:17px}
+.counter-tools>.panel{min-height:220px;justify-content:center}
+.qr-card{padding:20px;background:linear-gradient(155deg,#fff 0%,#f2f8fb 100%);min-height:220px}
+.qr-card canvas,.qr-card img{border:9px solid #fff;border-radius:12px;box-shadow:0 5px 18px #163c5b1c}
+#counter-link{font-size:11px;color:#6b7e93}
+#countername{font-size:25px;font-weight:850;letter-spacing:-.7px;color:#102d4c}
+#stats{background:#fff;padding:14px;gap:12px}
+.kpi{
+ background:linear-gradient(145deg,#fff 0%,#f3f7fb 100%);
+ border:1px solid #e0e8f1;border-radius:15px;padding:17px
+}
+.kpi b{font-size:30px;color:#123b60;font-weight:850;letter-spacing:-1px}
+.kpi:nth-child(1){border-top:3px solid #e7a23a}
+.kpi:nth-child(2){border-top:3px solid #3194d0}
+.kpi:nth-child(3){border-top:3px solid #16a085}
+.kpi:nth-child(4){border-top:3px solid #d65b68}
+.job{border:1px solid #e0e8f0;border-radius:15px;padding:17px;margin:12px 0;box-shadow:0 4px 14px #19365308}
+.job:hover{border-color:#9dbecb;box-shadow:0 7px 20px #19365310}
+.status{padding:5px 10px;font-size:11px;letter-spacing:.35px}
+.status.PRINTED{background:#dff6ef;color:#08765f}
+.status.PRINTING{background:#e2f2ff;color:#17669c}
+.status.FAILED{background:#fff0f1;color:#b42335}
+.status:not(.PRINTED):not(.PRINTING):not(.FAILED){background:#fff5df;color:#96600a}
+#view-profile .panel:first-child{background:linear-gradient(135deg,#fff,#f2f7fb)}
+#view-report .actions{align-items:end}
+.error{background:#fff0f1;border-radius:10px;padding:10px 12px}
+.success{background:#e7f8f2;border-radius:10px;padding:10px 12px}
+@media(max-width:900px){
+ main{max-width:820px;margin:18px auto;padding:0 15px}
+ .layout{grid-template-columns:minmax(0,1fr);gap:13px}
+ .sidebar{position:static;display:flex;gap:7px;overflow-x:auto;white-space:nowrap;padding:8px}
+ .sidebtn{flex:1 0 auto;width:auto;text-align:center;padding:11px 15px;margin:0}
+}
+@media(max-width:600px){
+ header{padding:13px 15px;min-height:66px}
+ header h1{font-size:19px}
+ main{margin:12px auto;padding:0 11px}
+ .panel{padding:15px;margin-bottom:12px;border-radius:15px}
+ .counter-tools{grid-template-columns:1fr;gap:12px}
+ .counter-tools>.panel{min-height:unset;padding:17px}
+ .qr-card{min-height:unset;padding:17px}
+ .qr-card canvas,.qr-card img{width:168px!important;height:168px!important}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .grid.panel{padding:10px;gap:8px}
+ .kpi{padding:12px}.kpi b{font-size:25px}
+ .job{padding:13px}
+ .actions button{flex:1 1 auto}
+ #countername{font-size:21px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
@@ -85,7 +189,7 @@ input:focus,textarea:focus{border-color:#059669;box-shadow:0 0 0 3px #05966920}
 <div class="panel"><h3>Change password</h3><form id="passwordform"><label>New password (minimum 12 characters)</label><input id="newpassword" type="password" minlength="12" autocomplete="new-password" required><button type="submit">Update password</button><span id="passmsg" class="muted"></span></form></div></section>
 <section id="view-printer"><div class="counter-tools"><div class="panel"><div class="switchrow"><div><h3 style="margin:0">Auto Print</h3><p id="autoprint-help" class="muted">When enabled, new requests print automatically.</p></div><button id="autoprint-toggle" type="button" class="secondary">Loading…</button></div><p id="autoprint-msg" class="muted" role="status"></p></div><div class="qr-card"><h3 style="margin:0 0 8px">Customer QR Code</h3><div id="counter-qr" aria-label="QR code for this counter"></div><p id="counter-link" class="muted" style="overflow-wrap:anywhere"></p><div class="actions" style="justify-content:center"><button id="copy-counter-link" type="button" class="secondary">Copy link</button><button id="print-counter-qr" type="button" class="secondary">Print QR</button></div></div></div><div class="panel"><div class="jobtop"><div><div class="muted">Assigned counter</div><h2 id="countername" style="margin:2px 0">—</h2><p id="operatorname" class="muted"></p><p class="muted">Configured printers: <b id="selected-printer">B&amp;W: not set · Colour: not set</b></p></div><div class="actions"><button id="refresh" class="secondary">Refresh</button></div></div></div>
 <div class="panel" id="printer-settings"><h3>Printer settings</h3><p class="muted">Choose the physical printer for each customer print type. The school computer must be online with the print agent running.</p><div class="counter-tools"><div><label for="bw-printer">Black &amp; White printer</label><select id="bw-printer" style="width:100%;padding:12px;border:1px solid #cbdcd5;border-radius:11px;margin:5px 0 12px;background:#fbfdfc"><option value="">Waiting for printer list…</option></select></div><div><label for="color-printer">Colour printer</label><select id="color-printer" style="width:100%;padding:12px;border:1px solid #cbdcd5;border-radius:11px;margin:5px 0 12px;background:#fbfdfc"><option value="">Waiting for printer list…</option></select></div></div><div class="actions"><button id="save-printers" type="button">Save printer settings</button><span id="printer-msg" class="muted" role="status"></span></div><p id="printer-last-seen" class="muted"></p></div><div class="grid panel" id="stats"><div class="kpi"><b id="pending">0</b><span class="muted">Pending</span></div><div class="kpi"><b id="printing">0</b><span class="muted">Printing</span></div><div class="kpi"><b id="printed">0</b><span class="muted">Printed</span></div><div class="kpi"><b id="failed">0</b><span class="muted">Failed</span></div></div>
-<div class="panel"><div class="jobtop"><h3 style="margin:0">Customer print requests</h3><span id="lastrefresh" class="muted"></span></div><div id="queue"><p class="muted">Loading…</p></div></div></section>
+<div class="panel"><div class="jobtop"><h3 style="margin:0">Customer print requests</h3></div><div id="queue"><p class="muted">Loading…</p></div></div></section>
 <section id="view-report" class="hidden"><div class="panel"><h2>Counter report</h2><div class="actions"><label>From<input id="report-from" type="date"></label><label>To<input id="report-to" type="date"></label><button id="report-load">Show report</button></div><div id="report-output"><p class="muted">Choose dates and load the report.</p></div></div></section>
 </div></div></section></main>
 <script src="./assets/vendor/supabase.js"></script><script src="./assets/vendor/qrcode.min.js"></script><script>
@@ -93,29 +197,53 @@ input:focus,textarea:focus{border-color:#059669;box-shadow:0 0 0 3px #05966920}
 const URL_="https://oalfzgluqroqbbrulhpr.supabase.co",KEY="sb_publishable_PND9f9FKbNrxlEakSgLKYA_5EsqLHkg";
 // Isolate counter auth so its sign-out cannot clear the main Admin/Staff session.
 const db=window.supabase.createClient(URL_,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storage:window.localStorage,storageKey:"ashiana-qr-print-counter-auth-v1"}});
-const $=id=>document.getElementById(id);let timer=null,profile=null;
+const $=id=>document.getElementById(id);let timer=null,profile=null,lastQueueSignature=null,hasLoadedQueue=false,realtimeChannel=null,realtimeConnected=false,realtimeStationId=null,realtimeRefreshTimer=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dt=s=>s?new Date(s).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
 async function api(action,extra={},retried=false){const {data,error}=await db.functions.invoke("qr-print",{body:{action,...extra}});if(error){let m=error.message,status=Number(error.context?.status||error.status||0);try{const j=await error.context?.clone?.().json?.();if(j?.error)m=j.error;}catch(_){}if(status===401&&!retried){const refreshed=await db.auth.refreshSession();if(!refreshed.error&&refreshed.data?.session?.access_token)return api(action,extra,true);status=401;}const failure=new Error(m||"Request failed");failure.status=status;throw failure;}if(data?.error){const failure=new Error(data.error);failure.status=Number(data.status||0);throw failure;}return data||{};}
-function showLogin(message=""){if(timer)clearInterval(timer);timer=null;$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("logout").classList.add("hidden");$("loginmsg").textContent=message;}
+function showLogin(message=""){if(timer)clearInterval(timer);timer=null;disconnectCounterRealtime();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("logout").classList.add("hidden");$("loginmsg").textContent=message;}
 function showDashboard(){ $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.add("hidden"); }
 function showView(name){["profile","printer","report"].forEach(v=>{$("view-"+v).classList.toggle("hidden",v!==name);document.querySelector('[data-view="'+v+'"]').classList.toggle("active",v===name);});if(name==="report")loadReport();if(name==="printer")renderCounterQr();}
-function renderCounterQr(){if(!profile?.station?.id)return;const base=/github\\.io$/i.test(location.hostname)?new URL("./p.html",document.baseURI).href:"https://erskgaur2008-arch.github.io/ashiana-attendance/p.html";const url=new URL(base);url.searchParams.set("c",profile.station.id.slice(0,8));$("counter-link").textContent=url.href;$("counter-qr").replaceChildren();if(typeof window.QRCode==="function")new window.QRCode($("counter-qr"),{text:url.href,width:180,height:180,correctLevel:window.QRCode.CorrectLevel.M});}
-function renderPrinterSettings(){const list=Array.isArray(profile?.station?.printers)?profile.station.printers:[];const bw=profile?.station?.selected_bw_printer||"not set",colour=profile?.station?.selected_color_printer||"not set";$("selected-printer").textContent="B&W: "+bw+" · Colour: "+colour;for(const [id,key] of [["bw-printer","selected_bw_printer"],["color-printer","selected_color_printer"]]){const el=$(id),current=profile?.station?.[key]||"";el.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=list.length?"Select printer":"Agent not connected — printer list unavailable";el.append(empty);for(const name of list){const opt=document.createElement("option");opt.value=name;opt.textContent=name;el.append(opt);}el.value=current;if(current&&!list.includes(current)){const stale=document.createElement("option");stale.value=current;stale.textContent=current+" (not currently detected)";el.append(stale);el.value=current;}el.disabled=!list.length;}const seen=profile?.station?.agent_last_seen;$("printer-last-seen").textContent=seen?"Printer list last reported: "+dt(seen):"Waiting for the school computer to report installed printers.";}
+function renderCounterQr(){if(!profile?.station?.id)return;const base=/github\\.io$/i.test(location.hostname)?new URL("./p.html",document.baseURI).href:"https://erskgaur2008-arch.github.io/ashiana-attendance/p.html";const url=new URL(base);url.searchParams.set("c",profile.station.id.slice(0,8));if($("counter-qr").dataset.renderedUrl===url.href)return;$("counter-qr").dataset.renderedUrl=url.href;$("counter-link").textContent=url.href;$("counter-qr").replaceChildren();if(typeof window.QRCode==="function")new window.QRCode($("counter-qr"),{text:url.href,width:180,height:180,correctLevel:window.QRCode.CorrectLevel.M});}
+function renderPrinterSettings(){const list=Array.isArray(profile?.station?.printers)?profile.station.printers:[];const bw=profile?.station?.selected_bw_printer||"not set",colour=profile?.station?.selected_color_printer||"not set";$("selected-printer").textContent="B&W: "+bw+" · Colour: "+colour;for(const [id,key] of [["bw-printer","selected_bw_printer"],["color-printer","selected_color_printer"]]){const el=$(id),current=el.value||profile?.station?.[key]||"";el.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=list.length?"Select printer":"Agent not connected — printer list unavailable";el.append(empty);for(const name of list){const opt=document.createElement("option");opt.value=name;opt.textContent=name;el.append(opt);}el.value=current;if(current&&!list.includes(current)){const stale=document.createElement("option");stale.value=current;stale.textContent=current+" (not currently detected)";el.append(stale);el.value=current;}el.disabled=!list.length;}const seen=profile?.station?.agent_last_seen;$("printer-last-seen").textContent=seen?"Printer list last reported: "+dt(seen):"Waiting for the school computer to report installed printers.";}
 async function savePrinters(){const b=$("save-printers"),m=$("printer-msg");b.disabled=true;m.textContent="Saving…";try{const d=await api("counter-set-printers",{bw_printer:$("bw-printer").value,color_printer:$("color-printer").value});profile.station=d.station||profile.station;renderPrinterSettings();m.textContent="Both printer settings saved. B&W and Colour jobs will use their selected printers.";}catch(e){m.textContent=e.message||"Could not save printer settings.";}finally{b.disabled=false;}}
 function updateAutoPrintUI(){const on=profile?.station?.auto_print===true;const b=$("autoprint-toggle");b.textContent=on?"Auto Print: ON":"Auto Print: OFF";b.className=on?"":"secondary";b.style.background=on?"#047857":"";b.style.color=on?"white":"";$("autoprint-help").textContent=on?"New requests at this counter will print automatically.":"New requests will wait for the operator to print them manually.";}
 async function toggleAutoPrint(){const b=$("autoprint-toggle"),m=$("autoprint-msg");b.disabled=true;m.textContent="Saving…";try{const enabled=profile.station.auto_print!==true;const d=await api("counter-set-auto-print",{enabled});profile.station=d.station||{...profile.station,auto_print:d.auto_print};updateAutoPrintUI();m.textContent="Auto Print setting saved.";}catch(e){m.textContent=e.message||"Could not save setting.";}finally{b.disabled=false;}}
 async function loadReport(){const host=$("report-output");host.textContent="Loading report…";try{const d=await api("counter-report",{from:$("report-from").value,to:$("report-to").value});const jobs=d.jobs||[],events=d.events||[];const count=s=>jobs.filter(j=>j.status===s).length;host.innerHTML='<div class="grid"><div class="kpi"><b>'+jobs.length+'</b><span class="muted">Requests</span></div><div class="kpi"><b>'+count("PRINTED")+'</b><span class="muted">Printed</span></div><div class="kpi"><b>'+count("FAILED")+'</b><span class="muted">Failed</span></div><div class="kpi"><b>'+jobs.filter(j=>["PENDING","PRINTING"].includes(j.status)).length+'</b><span class="muted">Pending</span></div></div><h3>Requests</h3>'+(jobs.length?jobs.map(j=>'<article class="job"><b>'+esc(j.customer_name)+'</b><div>'+esc(j.file_name)+' · '+esc(j.copies)+' copies</div><div class="muted">'+esc(dt(j.created_at))+' · '+esc(j.status)+' · '+(j.is_color?"Colour":"B&W")+' · '+esc(j.printer_name||"—")+'</div></article>').join(""):'<p class="muted">No requests in this period.</p>')+'<h3>Activity log</h3>'+(events.length?events.map(e=>'<p class="muted">'+esc(dt(e.created_at))+' · '+esc(e.event)+' · '+esc(e.customer_name||"")+' · '+esc(e.file_name||"")+'</p>').join(""):'<p class="muted">No activity in this period.</p>');}catch(e){host.innerHTML='<p class="error">'+esc(e.message)+'</p>';}}
 function status(s){return '<span class="status '+esc(s)+'">'+esc(s)+'</span>';}
+async function disconnectCounterRealtime(){realtimeConnected=false;realtimeStationId=null;if(realtimeRefreshTimer){clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=null;}if(realtimeChannel){const old=realtimeChannel;realtimeChannel=null;try{await db.removeChannel(old);}catch(_){}}}
+async function connectCounterRealtime(stationId,force=false){
+ if(!stationId)return;
+ if(!force&&realtimeChannel&&realtimeStationId===stationId)return;
+ await disconnectCounterRealtime();
+ const {data:{session}}=await db.auth.getSession();if(!session?.access_token)return;
+ try{await db.realtime.setAuth(session.access_token);}catch(_){}
+ const topic="qr-print-counter:"+stationId;
+ const channel=db.channel(topic,{config:{private:true}})
+  .on("broadcast",{event:"counter_changed"},payload=>{
+   const sid=payload?.payload?.station_id;
+   if(sid&&sid!==stationId)return;
+   if(realtimeRefreshTimer)clearTimeout(realtimeRefreshTimer);
+   realtimeRefreshTimer=setTimeout(()=>{realtimeRefreshTimer=null;loadQueue();},220);
+  })
+  .subscribe(status=>{
+   if(status==="SUBSCRIBED"){realtimeConnected=true;loadQueue();}
+   else if(["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(status)){realtimeConnected=false;}
+  });
+ realtimeChannel=channel;realtimeStationId=stationId;
+}
+window.addEventListener("online",()=>{if(profile?.station?.id){loadQueue();connectCounterRealtime(profile.station.id,true);}});
+db.auth.onAuthStateChange((event,session)=>{if(event==="TOKEN_REFRESHED"&&session?.access_token){db.realtime.setAuth(session.access_token).catch(()=>{});}if(event==="SIGNED_OUT"){disconnectCounterRealtime();}});
 async function loadQueue(){
  const host=$("queue");try{const d=await api("counter-queue");profile=d;$("countername").textContent=d.station.name;$("operatorname").textContent="Signed in as "+d.user?.name+" · "+d.user?.email;
  for(const k of ["pending","printing","printed","failed"])$(k).textContent=d.summary[k]||0;
- $("profile-printer").textContent=d.station.selected_printer||"Not selected";profile.station=d.station;updateAutoPrintUI();renderPrinterSettings();renderCounterQr();$("profile-counter").textContent=d.station.name;$("profile-name").textContent=d.user?.name||"—";$("profile-email").textContent=d.user?.email||"";const jobs=d.jobs||[];host.innerHTML=jobs.length?jobs.map(j=>'<article class="job" data-id="'+esc(j.id)+'"><div class="jobtop"><div><b>'+esc(j.customer_name)+'</b><div>'+esc(j.file_name)+'</div><div class="muted">'+esc(j.copies)+' copies · '+esc(j.paper)+' · '+(j.is_color?"Colour":"B&W")+' · '+(j.is_duplex?"Both sides":"Single side")+'</div><div class="muted">Received '+esc(dt(j.created_at))+(j.printer_name?" · "+esc(j.printer_name):"")+'</div></div><div>'+status(j.status)+'</div></div>'+(j.error_message?'<p class="error">'+esc(j.error_message)+'</p>':"")+(j.note?'<p class="muted">Note: '+esc(j.note)+'</p>':"")+(j.file_deleted_at?'<p class="muted">File already deleted after printing.</p>':"")+'<div class="actions">'+(j.file_deleted_at?"":'<button data-a="open" class="secondary">Open / Preview</button>')+(j.status==="PENDING"?'<button data-a="print">Print now</button>':"")+(["PENDING","FAILED"].includes(j.status)?'<button data-a="done" class="secondary">Mark printed</button>':"")+(["PRINTED","FAILED"].includes(j.status)&&!j.file_deleted_at?'<button data-a="again" class="secondary">Reprint</button>':"")+'</div></article>').join(""):'<p class="muted">No customer requests for this counter yet.</p>';
+ $("profile-printer").textContent=d.station.selected_printer||"Not selected";profile.station=d.station;updateAutoPrintUI();renderPrinterSettings();renderCounterQr();$("profile-counter").textContent=d.station.name;$("profile-name").textContent=d.user?.name||"—";$("profile-email").textContent=d.user?.email||"";const jobs=d.jobs||[];const queueSignature=JSON.stringify(jobs);if(queueSignature!==lastQueueSignature){lastQueueSignature=queueSignature;host.innerHTML=jobs.length?jobs.map(j=>'<article class="job" data-id="'+esc(j.id)+'"><div class="jobtop"><div><b>'+esc(j.customer_name)+'</b><div>'+esc(j.file_name)+'</div><div class="muted">'+esc(j.copies)+' copies · '+esc(j.paper)+' · '+(j.is_color?"Colour":"B&W")+' · '+(j.is_duplex?"Both sides":"Single side")+'</div><div class="muted">Received '+esc(dt(j.created_at))+(j.printer_name?" · "+esc(j.printer_name):"")+'</div></div><div>'+status(j.status)+'</div></div>'+(j.error_message?'<p class="error">'+esc(j.error_message)+'</p>':"")+(j.note?'<p class="muted">Note: '+esc(j.note)+'</p>':"")+(j.file_deleted_at?'<p class="muted">File already deleted after printing.</p>':"")+'<div class="actions">'+(j.file_deleted_at?"":'<button data-a="open" class="secondary">Open / Preview</button>')+(j.status==="PENDING"?'<button data-a="print">Print now</button>':"")+(["PENDING","FAILED"].includes(j.status)?'<button data-a="done" class="secondary">Mark printed</button>':"")+(["PRINTED","FAILED"].includes(j.status)&&!j.file_deleted_at?'<button data-a="again" class="secondary">Reprint</button>':"")+'</div></article>').join(""):'<p class="muted">No customer requests for this counter yet.</p>';
  host.querySelectorAll("[data-id]").forEach(card=>{const j=jobs.find(x=>x.id===card.dataset.id);const act=async(a)=>{try{await api(a,{id:j.id});await loadQueue();}catch(e){alert(e.message);}};const b=a=>card.querySelector('[data-a="'+a+'"]');if(b("print"))b("print").onclick=()=>act("counter-print-now");if(b("done"))b("done").onclick=()=>{if(confirm("Mark this request as printed?"))act("counter-mark-printed");};if(b("again"))b("again").onclick=()=>{if(confirm("Send this job to print again?"))act("counter-reprint");};if(b("open"))b("open").onclick=async()=>{try{const x=await api("counter-signed-url",{id:j.id});window.open(x.url,"_blank","noopener");}catch(e){alert(e.message);}};});
- $("lastrefresh").textContent="Updated "+new Date().toLocaleTimeString("en-IN");
- }catch(e){host.innerHTML='<p class="error">'+esc(e.message)+'</p>';if(e.status===401){await db.auth.signOut({scope:"local"});showLogin("Your counter session expired. Please sign in again.");}}
+ }
+ hasLoadedQueue=true;
+ }catch(e){if(!hasLoadedQueue)host.innerHTML='<p class="error">'+esc(e.message)+'</p>';if(e.status===401){await db.auth.signOut({scope:"local"});showLogin("Your counter session expired. Please sign in again.");}}
 }
-async function enter(){try{const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;if(!session)return showLogin();const counterSession=await api("counter-session");profile=counterSession;$( "profile-name").textContent=profile.user?.name||"—";$("profile-email").textContent=profile.user?.email||"";$("profile-counter").textContent=profile.station?.name||"—";$("profile-printer").textContent=profile.station?.selected_printer||"Not selected";$("shop-name").value=profile.station?.shop_name||"";$("shop-address").value=profile.station?.shop_address||"";showDashboard();showView("printer");await loadQueue();if(timer)clearInterval(timer);timer=setInterval(loadQueue,12000);}catch(e){if(Number(e.status||e.context?.status||0)===401){await db.auth.signOut({scope:"local"});showLogin("Your counter session expired. Please sign in again.");}else{showLogin((e.message||"Could not verify counter session.")+" Your saved login has been kept; please retry.");}}}
+async function enter(){try{const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;if(!session)return showLogin();const counterSession=await api("counter-session");profile=counterSession;$( "profile-name").textContent=profile.user?.name||"—";$("profile-email").textContent=profile.user?.email||"";$("profile-counter").textContent=profile.station?.name||"—";$("profile-printer").textContent=profile.station?.selected_printer||"Not selected";$("shop-name").value=profile.station?.shop_name||"";$("shop-address").value=profile.station?.shop_address||"";showDashboard();showView("printer");await loadQueue();await connectCounterRealtime(profile.station.id);if(timer)clearInterval(timer);timer=setInterval(loadQueue,60000);}catch(e){if(Number(e.status||e.context?.status||0)===401){await db.auth.signOut({scope:"local"});showLogin("Your counter session expired. Please sign in again.");}else{showLogin((e.message||"Could not verify counter session.")+" Your saved login has been kept; please retry.");}}}
 $("loginform").onsubmit=async e=>{e.preventDefault();$("loginmsg").textContent="Signing in…";const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){$("loginmsg").textContent=error.message;return;}await enter();};
 $("logout").onclick=async()=>{if(timer)clearInterval(timer);await db.auth.signOut();showLogin();};
 $("refresh").onclick=loadQueue;$("save-printers").onclick=savePrinters;$("autoprint-toggle").onclick=toggleAutoPrint;$("copy-counter-link").onclick=async()=>{try{await navigator.clipboard.writeText($("counter-link").textContent);$("autoprint-msg").textContent="Customer link copied.";}catch(_){$("autoprint-msg").textContent="Could not copy link; select and copy it above.";}};$("print-counter-qr").onclick=()=>{const qr=$("counter-qr").querySelector("canvas, img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const w=window.open("","_blank","width=420,height=560");if(!w)return;w.document.write("<!doctype html><title>Counter QR Code</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:260px;height:260px}p{overflow-wrap:anywhere}</style><h2>"+esc(profile.station.name)+"</h2><img src=\""+src+"\"><p>"+esc($("counter-link").textContent)+"</p><p>Scan to upload print requests</p>");w.document.close();w.focus();w.print();};
