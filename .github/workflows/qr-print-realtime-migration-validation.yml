@@ -29,6 +29,14 @@ jobs:
         with:
           version: latest
 
+      # Supabase start applies every migration automatically. Temporarily hide
+      # the unrelated historical migrations so this focused job can boot first.
+      - name: Isolate the two QR Print migrations from legacy migration history
+        shell: bash
+        run: |
+          mv supabase/migrations /tmp/ashiana-all-migrations
+          mkdir -p supabase/migrations
+
       - name: Start disposable local Supabase stack
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector
 
@@ -64,12 +72,17 @@ jobs:
 
       - name: Apply QR Print Realtime migrations in order
         run: |
-          supabase db query --local --file supabase/migrations/20261220090000_qr_print_counter_realtime.sql
-          supabase db query --local --file supabase/migrations/20261220093000_harden_qr_print_realtime_permissions.sql
+          supabase db query --local --file /tmp/ashiana-all-migrations/20261220090000_qr_print_counter_realtime.sql
+          supabase db query --local --file /tmp/ashiana-all-migrations/20261220093000_harden_qr_print_realtime_permissions.sql
 
       - name: Lint QR Print-related schemas
         run: supabase db lint --local --schema public,private,realtime
 
       - name: Stop disposable local Supabase stack
         if: always()
-        run: supabase stop --no-backup
+        run: |
+          supabase stop --no-backup
+          if [ -d /tmp/ashiana-all-migrations ]; then
+            rm -rf supabase/migrations
+            mv /tmp/ashiana-all-migrations supabase/migrations
+          fi
