@@ -1,4 +1,4 @@
-/* QR se Print - Admin page: print counters (one per PC/printer), print queue and report. Opened from Communications & Parents. */
+/* QR se Print - Admin page: print counters (one per PC/printer), print queue and users. Opened from Communications & Parents. */
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -13,7 +13,7 @@ async function api(action,extra={}){
  if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error;}catch(_){}throw Error(m||"Request failed.");}
  if(data?.error)throw Error(data.error);return data||{};
 }
-let qrLib=null,timer=null,tab="queue",stations=[],retention="DAYS_7",reportData=null,filterId="";
+let qrLib=null,timer=null,tab="queue",stations=[],retention="DAYS_7",filterId="";
 const newKeys={},qrOpen=new Set();
 function loadQr(){
  if(typeof window.QRCode==="function")return Promise.resolve();
@@ -106,7 +106,7 @@ async function loadStations(){
   const [a,b]=await Promise.all([api("stations-list"),api("get-settings")]);
   stations=a.stations||[];retention=b.file_retention||"DAYS_7";
  }catch(e){const h=$("qrp-counters");if(h)msg(h,e.message,true);return false;}
- fillFilter();fillReportFilter();
+ fillFilter();
  return true;
 }
 function stationStatus(s){
@@ -133,7 +133,7 @@ function renderCounters(){
   +'<p class="text-xs text-slate-600">Each PC with a printer is one <b>counter</b>: its own QR code, print agent, printer and queue. Install the print agent on each PC and use that counter’s key.</p>'
   +(cards||'<p class="text-sm text-slate-500">No counters yet. Add one below.</p>')
   +'<div class="border rounded-2xl p-3 bg-slate-50 flex flex-wrap gap-2 items-end"><label class="text-xs font-bold flex-1 min-w-[10rem]">New counter name<input id="qrp-newname" maxlength="60" class="block w-full text-sm p-2 border rounded-xl mt-1 bg-white" placeholder="e.g. Office, Library, Accounts"></label><button type="button" id="qrp-add" class="text-sm rounded-xl bg-emerald-700 text-white font-bold px-4 py-2">Add counter</button></div><div id="qrp-addmsg"></div>'
-  +'<div class="border rounded-2xl p-3 bg-white"><label class="block text-xs font-bold">After printing, uploaded files are<select id="qrp-ret" class="w-full text-sm p-3 border rounded-xl mt-1">'+retOpts.map(([v,l])=>'<option value="'+v+'"'+(retention===v?" selected":"")+'>'+l+'</option>').join("")+'</select><span class="block font-normal text-slate-500 mt-1">Applies to all counters. Request details stay in the report; only the file is removed.</span></label><button type="button" id="qrp-retsave" class="mt-2 text-sm rounded-xl border font-bold px-4 py-2">Save</button><span id="qrp-retmsg" class="text-sm ml-2"></span></div>'
+  +'<div class="border rounded-2xl p-3 bg-white"><label class="block text-xs font-bold">After printing, uploaded files are<select id="qrp-ret" class="w-full text-sm p-3 border rounded-xl mt-1">'+retOpts.map(([v,l])=>'<option value="'+v+'"'+(retention===v?" selected":"")+'>'+l+'</option>').join("")+'</select><span class="block font-normal text-slate-500 mt-1">Applies to all counters. Request details stay in the counter portal report; only the file is removed.</span></label><button type="button" id="qrp-retsave" class="mt-2 text-sm rounded-xl border font-bold px-4 py-2">Save</button><span id="qrp-retmsg" class="text-sm ml-2"></span></div>'
   +'<details class="text-xs text-slate-600"><summary class="font-bold cursor-pointer">Setting up a new PC</summary><ol class="list-decimal ml-4 mt-2 space-y-1"><li>Add a counter here and press “Create agent key”.</li><li>On that PC run <code>QR-se-Print-Setup.exe</code> and paste the key when it asks.</li><li>During setup a window asks which printer this PC should use.</li><li>Back here the counter shows “Online”: tick Auto-print and press Save.</li><li>Press “Show QR” and print the poster for that counter’s desk.</li></ol></details></div>';
  host.querySelectorAll("[data-st]").forEach(card=>{
   const s=stations.find(x=>x.id===card.dataset.st),m=card.querySelector("[data-m]");
@@ -174,42 +174,16 @@ async function loadUsers(){
  }catch(e){msg(host,e.message,true);}
 }
 
-/* ---------- Report ---------- */
-const ymd=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-function fillReportFilter(){
- const f=$("qrp-rfilter");if(!f)return;const cur=f.value;
- f.innerHTML='<option value="">All counters</option>'+stations.map(s=>'<option value="'+esc(s.name)+'">'+esc(s.name)+'</option>').join("");
- f.value=cur;
-}
-async function loadReport(){
- const host=$("qrp-report");if(!host)return;
- host.textContent="Loading report…";
- try{
-  reportData=await api("report",{from:$("qrp-from").value,to:$("qrp-to").value});
-  const want=$("qrp-rfilter").value;
-  const j=reportData.jobs.filter(x=>!want||x.station_name===want),ev=reportData.events.filter(x=>!want||x.station_name===want);
-  const c=s=>j.filter(x=>x.status===s).length;
-  const sheets=j.filter(x=>x.status==="PRINTED").reduce((a,x)=>a+x.copies,0);
-  host.innerHTML='<div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center mb-3">'+[["Requests",j.length],["Printed",c("PRINTED")],["Failed",c("FAILED")],["Pending",c("PENDING")+c("PRINTING")],["Copies printed",sheets]].map(([k,v])=>'<div class="rounded-xl border bg-white p-2"><div class="text-lg font-extrabold">'+esc(v)+'</div><div class="text-[11px] text-slate-500">'+esc(k)+'</div></div>').join("")+'</div>'
-   +'<div class="flex gap-2 mb-3 flex-wrap"><button type="button" id="qrp-csv-jobs" class="text-xs rounded-lg border font-bold px-3 py-2">Download jobs CSV</button><button type="button" id="qrp-csv-log" class="text-xs rounded-lg border font-bold px-3 py-2">Download log CSV</button></div>'
-   +'<h4 class="font-bold text-sm mb-1">Jobs</h4><div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-500"><th class="p-1">Sent</th><th class="p-1">Counter</th><th class="p-1">Name</th><th class="p-1">File</th><th class="p-1">Copies</th><th class="p-1">Printer</th><th class="p-1">Status</th><th class="p-1">Printed</th></tr></thead><tbody>'+(j.map(x=>'<tr class="border-t"><td class="p-1 whitespace-nowrap">'+esc(dt(x.created_at))+'</td><td class="p-1">'+esc(x.station_name||"—")+'</td><td class="p-1">'+esc(x.customer_name)+'</td><td class="p-1 break-all">'+esc(x.file_name)+'</td><td class="p-1">'+esc(x.copies)+'</td><td class="p-1">'+esc(x.printer_name||"—")+'</td><td class="p-1">'+badge(x.status)+(x.error_message?'<div class="text-rose-700">'+esc(x.error_message)+'</div>':'')+'</td><td class="p-1 whitespace-nowrap">'+esc(dt(x.printed_at))+'</td></tr>').join("")||'<tr><td colspan="8" class="p-2 text-slate-500">No jobs in this period.</td></tr>')+'</tbody></table></div>'
-   +'<h4 class="font-bold text-sm mt-4 mb-1">Activity log</h4><div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-500"><th class="p-1">Time</th><th class="p-1">Event</th><th class="p-1">Counter</th><th class="p-1">Name</th><th class="p-1">File</th><th class="p-1">Printer</th><th class="p-1">Detail</th></tr></thead><tbody>'+(ev.map(x=>'<tr class="border-t"><td class="p-1 whitespace-nowrap">'+esc(dt(x.created_at))+'</td><td class="p-1 font-bold">'+esc(x.event)+'</td><td class="p-1">'+esc(x.station_name||"")+'</td><td class="p-1">'+esc(x.customer_name||"")+'</td><td class="p-1 break-all">'+esc(x.file_name||"")+'</td><td class="p-1">'+esc(x.printer_name||"")+'</td><td class="p-1">'+esc(x.detail||"")+'</td></tr>').join("")||'<tr><td colspan="7" class="p-2 text-slate-500">No activity in this period.</td></tr>')+'</tbody></table></div>';
-  $("qrp-csv-jobs").onclick=()=>downloadCsv("qr-print-jobs-"+reportData.from+"_to_"+reportData.to+".csv",[["Sent","Counter","Name","Phone","File","Copies","Paper","Colour","Both sides","Printer","Status","Error","Attempts","Printed"]].concat(j.map(x=>[x.created_at,x.station_name||"",x.customer_name,x.phone||"",x.file_name,x.copies,x.paper,x.is_color?"Colour":"B&W",x.is_duplex?"Yes":"No",x.printer_name||"",x.status,x.error_message||"",x.attempts,x.printed_at||""])));
-  $("qrp-csv-log").onclick=()=>downloadCsv("qr-print-log-"+reportData.from+"_to_"+reportData.to+".csv",[["Time","Event","Counter","Name","File","Printer","Detail"]].concat(ev.map(x=>[x.created_at,x.event,x.station_name||"",x.customer_name||"",x.file_name||"",x.printer_name||"",x.detail||""])));
- }catch(e){msg(host,e.message||"Could not load report.",true);}
-}
-
 /* ---------- Shell ---------- */
 async function showTab(t){
  tab=t;
- ["queue","counters","users","report"].forEach(k=>{
+ ["queue","counters","users"].forEach(k=>{
   $("qrp-pane-"+k).classList.toggle("hidden",k!==t);
   const b=$("qrp-tab-"+k);b.className="flex-1 text-sm font-bold rounded-xl px-3 py-2 "+(k===t?"bg-emerald-700 text-white":"bg-white border");
  });
  if(t==="queue"){await loadStations();loadQueue();}
  if(t==="counters"){if(await loadStations())renderCounters();}
  if(t==="users"){if(await loadStations())await loadUsers();}
- if(t==="report"){await loadStations();loadReport();}
 }
 function install(){
  const portal=$("admin-portal-view"),btn=$("admin-nav-qr-print");
@@ -217,16 +191,14 @@ function install(){
  const overlay=document.createElement("div");
  overlay.id="admin-qr-print-overlay";
  overlay.className="fixed inset-0 z-[240] hidden overflow-y-auto bg-slate-950/60 p-3 sm:p-6";
- const today=new Date(),weekAgo=new Date(Date.now()-6*86400000);
- overlay.innerHTML='<div class="max-w-4xl mx-auto my-4 bg-slate-50 rounded-2xl shadow-2xl overflow-hidden"><div class="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white border-b px-4 py-3"><div><h2 class="font-extrabold text-slate-900">QR se Print</h2><p class="text-xs text-slate-500">Print counters, queue and report</p></div><button type="button" data-close class="rounded-xl px-4 py-2 bg-slate-100 text-slate-800 font-bold" aria-label="Close QR se Print">Close ✕</button></div><div class="p-3 sm:p-5 space-y-4">'
- +'<div class="flex gap-2"><button type="button" id="qrp-tab-queue"></button><button type="button" id="qrp-tab-counters"></button><button type="button" id="qrp-tab-users"></button><button type="button" id="qrp-tab-report"></button></div>'
+  overlay.innerHTML='<div class="max-w-4xl mx-auto my-4 bg-slate-50 rounded-2xl shadow-2xl overflow-hidden"><div class="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white border-b px-4 py-3"><div><h2 class="font-extrabold text-slate-900">QR se Print</h2><p class="text-xs text-slate-500">Print counters, queue and users</p></div><button type="button" data-close class="rounded-xl px-4 py-2 bg-slate-100 text-slate-800 font-bold" aria-label="Close QR se Print">Close ✕</button></div><div class="p-3 sm:p-5 space-y-4">'
+ +'<div class="flex gap-2"><button type="button" id="qrp-tab-queue"></button><button type="button" id="qrp-tab-counters"></button><button type="button" id="qrp-tab-users"></button></div>'
  +'<section id="qrp-pane-queue" class="bg-white rounded-2xl border border-slate-200 p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-900">Print queue <span id="qrp-count" class="text-xs font-bold text-amber-700"></span></h3><div class="flex items-center gap-2"><select id="qrp-filter" class="text-xs p-2 border rounded-lg" aria-label="Filter by counter"></select><button type="button" id="qrp-refresh" class="text-xs text-emerald-700 font-bold">Refresh</button></div></div><div id="qrp-list" class="space-y-3"></div></section>'
  +'<section id="qrp-pane-counters" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">Counters (PCs &amp; printers)</h3><div id="qrp-counters"></div></section>'
  +'<section id="qrp-pane-users" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">QR Print counter users</h3><div id="qrp-users"></div></section>'
- +'<section id="qrp-pane-report" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">Print report &amp; log</h3><div class="flex flex-wrap items-end gap-2 mb-3"><label class="text-xs font-bold">From<input id="qrp-from" type="date" class="block text-sm p-2 border rounded-xl mt-1" value="'+ymd(weekAgo)+'"></label><label class="text-xs font-bold">To<input id="qrp-to" type="date" class="block text-sm p-2 border rounded-xl mt-1" value="'+ymd(today)+'"></label><label class="text-xs font-bold">Counter<select id="qrp-rfilter" class="block text-sm p-2 border rounded-xl mt-1"></select></label><button type="button" id="qrp-load" class="text-sm rounded-xl bg-emerald-700 text-white font-bold px-4 py-2">Show</button></div><div id="qrp-report"></div></section>'
  +'</div></div>';
  document.body.appendChild(overlay);
- [["queue","Queue"],["counters","Counters"],["users","Users"],["report","Report"]].forEach(([k,l])=>{const b=$("qrp-tab-"+k);b.textContent=l;b.onclick=()=>showTab(k);});
+ [["queue","Queue"],["counters","Counters"],["users","Users"]].forEach(([k,l])=>{const b=$("qrp-tab-"+k);b.textContent=l;b.onclick=()=>showTab(k);});
  const stop=()=>{if(timer){clearInterval(timer);timer=null;}};
  const close=()=>{stop();for(const k in newKeys)delete newKeys[k];overlay.classList.add("hidden");window.hideAdminUtilityPage?.("qr-print",overlay);};
  window.openAdminQrPrint=function(){
@@ -244,7 +216,6 @@ function install(){
  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
  $("qrp-refresh").addEventListener("click",()=>loadQueue());
  $("qrp-filter").addEventListener("change",e=>{filterId=e.target.value;loadQueue();});
- $("qrp-load").addEventListener("click",loadReport);
 }
 function boot(){
  let queued=false;
