@@ -68,10 +68,16 @@ Deno.serve(async (req) => {
     await admin.from("qr_print_events").insert(rows.map((r) => ({ job_id: r.id, customer_name: r.customer_name, file_name: r.file_name, event: "FILE_DELETED", printer_name: r.printer_name || null, station_name: r.station_name || null, detail })));
   };
 
-  // A customer's QR carries the counter id; an old QR without one uses the oldest counter.
+  // Customer QR supports the original full UUID and an 8-character short station code.
+  // Prefix lookup is collision-safe: ambiguous prefixes are rejected, never routed to another counter.
   const resolveStation = async (raw: unknown) => {
-    const sid = String(raw || "");
+    const sid = String(raw || "").trim();
     if (sid) {
+      if (/^[0-9a-f]{8}$/i.test(sid)) {
+        const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled").like("id", sid + "%").limit(2);
+        if (error || !data || data.length !== 1) return null;
+        return data[0];
+      }
       if (!UUID.test(sid)) return null;
       const { data } = await admin.from("qr_print_stations").select("id,name,enabled").eq("id", sid).maybeSingle();
       return data;
