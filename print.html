@@ -61,10 +61,10 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <div id="pvbox" role="status"></div>
     </div>
     <div id="idMode" class="hide">
-      <div class="mut">ID card ki photo chunein. Card apne aap crop hokar A4 page par asli size (85.6 × 54 mm) mein aayega.</div>
+      <div class="mut">ID card ki photo chunein. Card tedha ya table par rakha ho to bhi apne aap pehchan kar seedha aur crop hokar A4 page par asli size (85.6 × 54 mm) mein aayega.</div>
       <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><button type="button" id="rotF">↻ Ghumayein</button></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"></div>
       <div class="slot"><div class="top"><b>Peeche ka hissa (Back)</b><button type="button" id="rotB">↻ Ghumayein</button></div><input type="file" id="fB" accept="image/jpeg,image/png,image/webp"></div>
-      <label class="chk"><input type="checkbox" id="ac" checked> Auto crop (card ke kinare apne aap kaat dein)</label>
+      <label class="chk"><input type="checkbox" id="ac" checked> Auto crop + seedha karein (card apne aap detect hoga)</label>
       <canvas id="idcv" width="2480" height="3508"></canvas>
       <div class="mut">Upar dikha page hi print hoga (A4).</div>
     </div>
@@ -238,37 +238,71 @@ $("pg").oninput=()=>{$("pvbox").replaceChildren();};
 /* ---------- ID card mode ---------- */
 const slots={front:{bmp:null,crop:null,rot:0},back:{bmp:null,crop:null,rot:0}};
 function detectCrop(b){
- const [W,H]=dimsOf(b),s=Math.min(1,700/Math.max(W,H)),w=Math.max(8,Math.round(W*s)),h=Math.max(8,Math.round(H*s));
+ // Finds the card (even if the photo is tilted): background-colour mask -> biggest blob -> minimum-area rotated rectangle.
+ const [W,H]=dimsOf(b),s=Math.min(1,320/Math.max(W,H)),w=Math.max(16,Math.round(W*s)),h=Math.max(16,Math.round(H*s));
  const c=document.createElement("canvas");c.width=w;c.height=h;
  const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(b,0,0,w,h);
- const d=x.getImageData(0,0,w,h).data,bw=Math.max(2,Math.round(Math.min(w,h)*0.03)),R=[],G=[],B=[];
+ const d=x.getImageData(0,0,w,h).data,bw=Math.max(2,Math.round(Math.min(w,h)*0.04)),R=[],G=[],B=[];
  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++)if(xx<bw||xx>=w-bw||y<bw||y>=h-bw){const i=(y*w+xx)*4;R.push(d[i]);G.push(d[i+1]);B.push(d[i+2]);}
  const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1];},br=med(R),bg=med(G),bb=med(B);
- const rows=new Uint32Array(h),cols=new Uint32Array(w);
- for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=(y*w+xx)*4;if(Math.max(Math.abs(d[i]-br),Math.abs(d[i+1]-bg),Math.abs(d[i+2]-bb))>40){rows[y]++;cols[xx]++;}}
- const rt=w*0.05,ct=h*0.05;
- let top=0;while(top<h&&rows[top]<rt)top++;
- let bot=h-1;while(bot>top&&rows[bot]<rt)bot--;
- let left=0;while(left<w&&cols[left]<ct)left++;
- let right=w-1;while(right>left&&cols[right]<ct)right--;
- const cw=right-left+1,ch=bot-top+1;
- if(cw<w*0.2||ch<h*0.2||(cw>w*0.97&&ch>h*0.97))return null; // nothing reliable found: use the whole photo
- const pad=Math.round(Math.min(w,h)*0.005),l=Math.max(0,left-pad),t=Math.max(0,top-pad),r=Math.min(w,right+pad+1),bt=Math.min(h,bot+pad+1);
- return {x:l/s,y:t/s,w:(r-l)/s,h:(bt-t)/s};
+ const dist=new Uint8Array(w*h),hist=new Uint32Array(256);
+ for(let i=0;i<w*h;i++){const j=i*4,v=Math.max(Math.abs(d[j]-br),Math.abs(d[j+1]-bg),Math.abs(d[j+2]-bb));dist[i]=v;hist[v]++;}
+ // Otsu threshold on the distance-from-background histogram
+ let tot=w*h,sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+ let wB=0,sB=0,best=0,thr=40;
+ for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;thr=t;}}
+ thr=Math.max(24,Math.min(80,thr));
+ const mask=new Uint8Array(w*h);for(let i=0;i<w*h;i++)mask[i]=dist[i]>thr?1:0;
+ // biggest connected blob
+ const lab=new Int32Array(w*h);let bestId=0,bestN=0,id=0;const stack=[];
+ for(let st=0;st<w*h;st++){
+  if(!mask[st]||lab[st])continue;
+  id++;let n=0;stack.push(st);lab[st]=id;
+  while(stack.length){const p=stack.pop();n++;const px=p%w,py=(p/w)|0;
+   if(px>0&&mask[p-1]&&!lab[p-1]){lab[p-1]=id;stack.push(p-1);}
+   if(px<w-1&&mask[p+1]&&!lab[p+1]){lab[p+1]=id;stack.push(p+1);}
+   if(py>0&&mask[p-w]&&!lab[p-w]){lab[p-w]=id;stack.push(p-w);}
+   if(py<h-1&&mask[p+w]&&!lab[p+w]){lab[p+w]=id;stack.push(p+w);}}
+  if(n>bestN){bestN=n;bestId=id;}
+ }
+ if(!bestId||bestN<w*h*0.04)return null;
+ const pts=[];
+ for(let py=0;py<h;py++)for(let px=0;px<w;px++){
+  const p=py*w+px;if(lab[p]!==bestId)continue;
+  if(px===0||py===0||px===w-1||py===h-1||lab[p-1]!==bestId||lab[p+1]!==bestId||lab[p-w]!==bestId||lab[p+w]!==bestId)pts.push(px+0.5,py+0.5);
+ }
+ let bestA=Infinity,bt=0,bu0=0,bu1=0,bv0=0,bv1=0;
+ for(let deg=0;deg<90;deg+=0.5){
+  const t=deg*Math.PI/180,cs=Math.cos(t),sn=Math.sin(t);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;
+  for(let i=0;i<pts.length;i+=2){const u=pts[i]*cs+pts[i+1]*sn,v=-pts[i]*sn+pts[i+1]*cs;if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v;}
+  const area=(u1-u0)*(v1-v0);
+  if(area<bestA){bestA=area;bt=t;bu0=u0;bu1=u1;bv0=v0;bv1=v1;}
+ }
+ let rw=bu1-bu0,rh=bv1-bv0;
+ if(bestA<w*h*0.12||bestN<bestA*0.55||bestA>w*h*0.96)return null; // not a clear card shape: use the whole photo
+ // shrink a little so background never shows at the edges
+ const sh=Math.min(rw,rh)*0.012;rw-=2*sh;rh-=2*sh;
+ const cu=(bu0+bu1)/2,cv=(bv0+bv1)/2,cs=Math.cos(bt),sn=Math.sin(bt);
+ let ang=bt,fw=rw,fh=rh;
+ if(fh>fw){ang+=Math.PI/2;[fw,fh]=[fh,fw];} // long side = width
+ ang=((ang+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2; // smallest turn (never flips the card upside down)
+ return {cx:(cu*cs-cv*sn)/s,cy:(cu*sn+cv*cs)/s,w:fw/s,h:fh/s,a:ang};
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function drawCard(ctx,slot,x,y,w,h,auto){
- const [BW,BH]=dimsOf(slot.bmp);
- let sx=0,sy=0,sw=BW,sh=BH;
- if(auto&&slot.crop)({x:sx,y:sy,w:sw,h:sh}=slot.crop);
- const user=slot.rot%360,userAspect=user%180?sh/sw:sw/sh,total=(user+(userAspect<1?90:0))%360;
- const [tw,th]=total%180?[h,w]:[w,h];
- const sa=sw/sh,ta=tw/th;
- let cx=sx,cy=sy,cw=sw,ch=sh;
- if(Math.abs(sa/ta-1)>=0.08){if(sa>ta){cw=sh*ta;cx=sx+(sw-cw)/2;}else{ch=sw/ta;cy=sy+(sh-ch)/2;}}
+ const [BW,BH]=dimsOf(slot.bmp),user=((slot.rot%360)+360)%360,[tw,th]=user%180?[h,w]:[w,h];
  ctx.save();roundRect(ctx,x,y,w,h,36);ctx.clip();
- ctx.translate(x+w/2,y+h/2);ctx.rotate(total*Math.PI/180);
- ctx.drawImage(slot.bmp,cx,cy,cw,ch,-tw/2,-th/2,tw,th);
+ ctx.translate(x+w/2,y+h/2);ctx.rotate(user*Math.PI/180);
+ if(auto&&slot.crop){
+  const r=slot.crop,sa=r.w/r.h,ta=tw/th;
+  let sx,sy;
+  if(Math.abs(sa/ta-1)<0.08){sx=tw/r.w;sy=th/r.h;}else{sx=sy=Math.max(tw/r.w,th/r.h);}
+  ctx.scale(sx,sy);ctx.rotate(-r.a);ctx.drawImage(slot.bmp,-r.cx,-r.cy);
+ }else{
+  // no crop: fit the whole photo (turn it sideways if it is a tall photo)
+  const turn=(user%180?BH/BW:BW/BH)<1?Math.PI/2:0,[pw,ph]=turn?[BH,BW]:[BW,BH],sc=Math.max(tw/pw,th/ph);
+  ctx.rotate(turn);ctx.scale(sc,sc);ctx.drawImage(slot.bmp,-BW/2,-BH/2);
+ }
  ctx.restore();
  ctx.save();ctx.strokeStyle="#9ca3af";ctx.lineWidth=3;roundRect(ctx,x,y,w,h,36);ctx.stroke();ctx.restore();
 }
