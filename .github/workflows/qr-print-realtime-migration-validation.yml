@@ -1,0 +1,43 @@
+name: QR Print Realtime migration validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/**qr_print_counter_realtime*.sql"
+      - "supabase/migrations/**harden_qr_print_realtime_permissions*.sql"
+      - ".github/workflows/qr-print-realtime-migration-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qr-print-realtime-migration-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-local-migrations:
+    name: Validate migrations on free GitHub runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase stack
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector
+
+      - name: Apply all repository migrations to disposable local database
+        run: supabase db reset --local
+
+      - name: Lint QR Print-related schemas
+        run: supabase db lint --local --schema public,private,realtime
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
