@@ -2,7 +2,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 // QR se Print.
 // Public actions (no login):  create-upload, finalize  -> used by print.html
-// Admin actions (SUPER_ADMIN): admin-list, signed-url, mark-printed, delete-job
+// Agent actions (X-Agent-Key = one print counter): agent-poll, agent-report
+// Admin actions (SUPER_ADMIN): admin-list, signed-url, mark-printed, delete-job, print-now, reprint, move-job,
+//   get-settings, save-settings, stations-list, station-create, station-update, station-delete, rotate-agent-key, report
 const BUCKET = "qr-print-files";
 const MAX_BYTES = 15 * 1024 * 1024;
 const MAX_JOBS_PER_HOUR = 10; // per submitter (hashed IP)
@@ -63,10 +65,27 @@ Deno.serve(async (req) => {
     if (!rows.length) return;
     await admin.storage.from(BUCKET).remove(rows.map((r) => r.file_path));
     await admin.from("qr_print_jobs").update({ file_deleted_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
-    await admin.from("qr_print_events").insert(rows.map((r) => ({ job_id: r.id, customer_name: r.customer_name, file_name: r.file_name, event: "FILE_DELETED", printer_name: r.printer_name || null, detail })));
+    await admin.from("qr_print_events").insert(rows.map((r) => ({ job_id: r.id, customer_name: r.customer_name, file_name: r.file_name, event: "FILE_DELETED", printer_name: r.printer_name || null, station_name: r.station_name || null, detail })));
+  };
+
+  // A customer's QR carries the counter id; an old QR without one uses the oldest counter.
+  const resolveStation = async (raw: unknown) => {
+    const sid = String(raw || "");
+    if (sid) {
+      if (!UUID.test(sid)) return null;
+      const { data } = await admin.from("qr_print_stations").select("id,name,enabled").eq("id", sid).maybeSingle();
+      return data;
+    }
+    const { data } = await admin.from("qr_print_stations").select("id,name,enabled").eq("enabled", true).order("created_at", { ascending: true }).limit(1).maybeSingle();
+    return data;
   };
 
   /* ---------------- Public: customer upload ---------------- */
+  if (action === "station-info") {
+    const st = await resolveStation(input.station_id);
+    if (!st || !st.enabled) return send({ error: "This print counter is not available right now." }, 404);
+    return send({ id: st.id, name: st.name });
+  }
   if (action === "create-upload") {
     const name = String(input.customer_name || "").trim();
     const phone = String(input.phone || "").trim().slice(0, 20);
@@ -91,13 +110,16 @@ Deno.serve(async (req) => {
     const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING");
     if (!pending.error && (pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please visit the office." }, 429);
 
+    const station = await resolveStation(input.station_id);
+    if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
+
     const id = crypto.randomUUID();
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
     const path = id + "/" + safe;
     const ins = await admin.from("qr_print_jobs").insert({
       id, customer_name: name, phone: phone || null, file_name: fileName, file_path: path, mime_type: mime,
       byte_size: Math.floor(size), copies, paper, is_color: input.is_color === true, is_duplex: input.is_duplex === true,
-      note: note || null, status: "UPLOADING", submitter_hash: submitter,
+      note: note || null, status: "UPLOADING", submitter_hash: submitter, station_id: station.id, station_name: station.name,
     });
     if (ins.error) return send({ error: "Could not start upload" }, 500);
     const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
@@ -129,56 +151,60 @@ Deno.serve(async (req) => {
     if (!head.length || !signatureOk(job.mime_type, head)) return fail("File content does not match its type.");
     const upd = await admin.from("qr_print_jobs").update({ status: "PENDING" }).eq("id", id).eq("status", "UPLOADING");
     if (upd.error) return send({ error: "Could not save your request" }, 500);
-    const meta = await admin.from("qr_print_jobs").select("customer_name,file_name").eq("id", id).maybeSingle();
-    await admin.from("qr_print_events").insert({ job_id: id, customer_name: meta.data?.customer_name, file_name: meta.data?.file_name, event: "UPLOADED" });
+    const meta = await admin.from("qr_print_jobs").select("customer_name,file_name,station_name").eq("id", id).maybeSingle();
+    await admin.from("qr_print_events").insert({ job_id: id, customer_name: meta.data?.customer_name, file_name: meta.data?.file_name, station_name: meta.data?.station_name, event: "UPLOADED" });
     return send({ success: true });
   }
 
   /* ---------------- Print agent (school computer) ---------------- */
   if (action === "agent-poll" || action === "agent-report") {
     const agentKey = String(req.headers.get("x-agent-key") || "");
-    const { data: settings } = await admin.from("qr_print_settings").select("*").eq("id", true).maybeSingle();
-    if (!settings?.agent_key_hash || agentKey.length < 20 || (await sha256(agentKey)) !== settings.agent_key_hash) return send({ error: "Invalid agent key" }, 401);
-    const log = (row: Record<string, unknown>) => admin.from("qr_print_events").insert(row);
+    const stationRow = agentKey.length >= 20 ? await admin.from("qr_print_stations").select("*").eq("agent_key_hash", await sha256(agentKey)).maybeSingle() : null;
+    const st = stationRow?.data;
+    if (!st) return send({ error: "Invalid agent key" }, 401);
+    const { data: gs } = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
+    const retention = gs?.file_retention || "DAYS_7";
+    const log = (row: Record<string, unknown>) => admin.from("qr_print_events").insert({ station_name: st.name, ...row });
 
     if (action === "agent-poll") {
-      const printers = Array.isArray(input.printers) ? input.printers.map((p) => String(p).slice(0, 120)).filter(Boolean).slice(0, 50) : settings.printers;
-      await admin.from("qr_print_settings").update({ printers, agent_last_seen: new Date().toISOString() }).eq("id", true);
+      const printers = Array.isArray(input.printers) ? input.printers.map((p) => String(p).slice(0, 120)).filter(Boolean).slice(0, 50) : st.printers;
+      await admin.from("qr_print_stations").update({ printers, agent_last_seen: new Date().toISOString() }).eq("id", st.id);
       // Jobs stuck in PRINTING (agent crashed) are failed after 5 minutes.
-      const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name").eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
+      const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name").eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
       for (const j of stuck.data || []) {
         await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Agent did not report back (timed out)" }).eq("id", j.id).eq("status", "PRINTING");
-        await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, detail: "Agent did not report back (timed out)" });
+        await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, detail: "Agent did not report back (timed out)" });
       }
-      const keepDays = ({ DAYS_7: 7, DAYS_30: 30 } as Record<string, number>)[settings.file_retention];
+      const keepDays = ({ DAYS_7: 7, DAYS_30: 30 } as Record<string, number>)[retention];
       if (keepDays) {
-        const old = await admin.from("qr_print_jobs").select("id,file_path,customer_name,file_name,printer_name").eq("status", "PRINTED").is("file_deleted_at", null).lt("printed_at", new Date(Date.now() - keepDays * 86400_000).toISOString()).limit(50);
+        const old = await admin.from("qr_print_jobs").select("id,file_path,customer_name,file_name,printer_name,station_name").eq("status", "PRINTED").is("file_deleted_at", null).lt("printed_at", new Date(Date.now() - keepDays * 86400_000).toISOString()).limit(50);
         await purgeFiles(old.data || [], "Auto-deleted " + keepDays + " days after printing");
       }
-      if (!settings.selected_printer) return send({ job: null, reason: "no-printer-selected" });
-      const { data: pending } = await admin.from("qr_print_jobs").select("*").eq("status", "PENDING").order("created_at", { ascending: true }).limit(10);
-      const next = (pending || []).find((j: any) => settings.auto_print || j.release);
+      if (!st.enabled) return send({ job: null, reason: "counter-disabled" });
+      if (!st.selected_printer) return send({ job: null, reason: "no-printer-selected" });
+      const { data: pending } = await admin.from("qr_print_jobs").select("*").eq("status", "PENDING").eq("station_id", st.id).order("created_at", { ascending: true }).limit(10);
+      const next = (pending || []).find((j: any) => st.auto_print || j.release);
       if (!next) return send({ job: null });
-      const claim = await admin.from("qr_print_jobs").update({ status: "PRINTING", printer_name: settings.selected_printer, started_at: new Date().toISOString(), attempts: next.attempts + 1, error_message: null }).eq("id", next.id).eq("status", "PENDING").select("id").maybeSingle();
+      const claim = await admin.from("qr_print_jobs").update({ status: "PRINTING", printer_name: st.selected_printer, started_at: new Date().toISOString(), attempts: next.attempts + 1, error_message: null }).eq("id", next.id).eq("status", "PENDING").eq("station_id", st.id).select("id").maybeSingle();
       if (!claim.data) return send({ job: null }); // another poll took it
       const signed = await admin.storage.from(BUCKET).createSignedUrl(next.file_path, 600);
       if (signed.error || !signed.data) {
         await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Could not read the file from storage" }).eq("id", next.id);
-        await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "FAILED", printer_name: settings.selected_printer, detail: "Could not read the file from storage" });
+        await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "FAILED", printer_name: st.selected_printer, detail: "Could not read the file from storage" });
         return send({ job: null });
       }
-      await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "STARTED", printer_name: settings.selected_printer });
-      return send({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: settings.selected_printer } });
+      await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "STARTED", printer_name: st.selected_printer });
+      return send({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: st.selected_printer } });
     }
 
     // agent-report
     const jobId = String(input.job_id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request" }, 400);
     const ok = input.ok === true, errText = EVENT_TEXT(input.error, 300);
-    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").select("id,file_path,customer_name,file_name,printer_name").maybeSingle();
+    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").eq("station_id", st.id).select("id,file_path,customer_name,file_name,printer_name,station_name").maybeSingle();
     if (!upd.data) return send({ error: "Job is not being printed" }, 409);
     await log({ job_id: jobId, customer_name: upd.data.customer_name, file_name: upd.data.file_name, event: ok ? "PRINTED" : "FAILED", printer_name: upd.data.printer_name, detail: ok ? null : errText });
-    if (ok && settings.file_retention === "NOW") await purgeFiles([upd.data], "Deleted right after printing (setting)");
+    if (ok && retention === "NOW") await purgeFiles([upd.data], "Deleted right after printing (setting)");
     return send({ success: true });
   }
 
@@ -193,7 +219,7 @@ Deno.serve(async (req) => {
       isAdmin = !error && !!row;
     }
   }
-  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "get-settings", "save-settings", "rotate-agent-key", "report"].includes(action)) return send({ error: "Unsupported action" }, 400);
+  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "move-job", "get-settings", "save-settings", "stations-list", "station-create", "station-update", "station-delete", "rotate-agent-key", "report"].includes(action)) return send({ error: "Unsupported action" }, 400);
   if (!isAdmin) return send({ error: "Admin permission required" }, 403);
 
   if (action === "admin-list") {
@@ -204,47 +230,89 @@ Deno.serve(async (req) => {
       await admin.from("qr_print_jobs").delete().in("id", stale.data.map((j: any) => j.id));
     }
     const { data, error } = await admin.from("qr_print_jobs")
-      .select("id,customer_name,phone,file_name,mime_type,byte_size,copies,paper,is_color,is_duplex,note,status,created_at,printed_at,printer_name,error_message,attempts,release,file_deleted_at")
+      .select("id,customer_name,phone,file_name,mime_type,byte_size,copies,paper,is_color,is_duplex,note,status,created_at,printed_at,printer_name,error_message,attempts,release,file_deleted_at,station_id,station_name")
       .neq("status", "UPLOADING").order("created_at", { ascending: false }).limit(200);
     if (error) return send({ error: "Could not load print queue" }, 500);
     return send({ jobs: data || [] });
   }
 
   if (action === "get-settings") {
-    const { data } = await admin.from("qr_print_settings").select("selected_printer,auto_print,printers,agent_key_hash,agent_last_seen,file_retention").eq("id", true).maybeSingle();
-    if (!data) return send({ error: "Settings unavailable" }, 500);
-    const seen = data.agent_last_seen ? new Date(data.agent_last_seen).getTime() : 0;
-    return send({ selected_printer: data.selected_printer, auto_print: data.auto_print, file_retention: data.file_retention, printers: data.printers, has_agent_key: !!data.agent_key_hash, agent_last_seen: data.agent_last_seen, agent_online: Date.now() - seen < 60_000 });
+    const { data } = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
+    return data ? send({ file_retention: data.file_retention }) : send({ error: "Settings unavailable" }, 500);
   }
   if (action === "save-settings") {
-    const printer = String(input.selected_printer || "").trim().slice(0, 120);
-    const { data: cur } = await admin.from("qr_print_settings").select("printers").eq("id", true).maybeSingle();
-    if (printer && !(Array.isArray(cur?.printers) && cur.printers.includes(printer))) return send({ error: "Choose a printer reported by the print agent" }, 400);
     const retention = String(input.file_retention || "DAYS_7");
     if (!["NOW", "DAYS_7", "DAYS_30", "KEEP"].includes(retention)) return send({ error: "Invalid file retention option" }, 400);
-    const { error } = await admin.from("qr_print_settings").update({ selected_printer: printer || null, auto_print: input.auto_print === true, file_retention: retention, updated_at: new Date().toISOString() }).eq("id", true);
+    const { error } = await admin.from("qr_print_settings").update({ file_retention: retention, updated_at: new Date().toISOString() }).eq("id", true);
     return error ? send({ error: "Could not save settings" }, 500) : send({ success: true });
   }
-  if (action === "rotate-agent-key") {
-    const raw = crypto.getRandomValues(new Uint8Array(24));
-    const agentKey = "qpa_" + Array.from(raw).map((b) => b.toString(16).padStart(2, "0")).join("");
-    const { error } = await admin.from("qr_print_settings").update({ agent_key_hash: await sha256(agentKey), agent_last_seen: null, updated_at: new Date().toISOString() }).eq("id", true);
-    return error ? send({ error: "Could not create key" }, 500) : send({ agent_key: agentKey });
+
+  /* ---- Counters (one per PC / printer) ---- */
+  if (action === "stations-list") {
+    const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print,printers,agent_key_hash,agent_last_seen,created_at").order("created_at", { ascending: true });
+    if (error) return send({ error: "Could not load counters" }, 500);
+    const open = await admin.from("qr_print_jobs").select("station_id,status").in("status", ["PENDING", "PRINTING"]);
+    const count: Record<string, number> = {};
+    for (const j of open.data || []) if (j.station_id) count[j.station_id] = (count[j.station_id] || 0) + 1;
+    const now = Date.now();
+    return send({ stations: (data || []).map((r: any) => ({ id: r.id, name: r.name, enabled: r.enabled, selected_printer: r.selected_printer, auto_print: r.auto_print, printers: r.printers, has_agent_key: !!r.agent_key_hash, agent_last_seen: r.agent_last_seen, agent_online: !!r.agent_last_seen && now - new Date(r.agent_last_seen).getTime() < 60_000, open_jobs: count[r.id] || 0 })) });
+  }
+  if (action === "station-create") {
+    const name = String(input.name || "").trim();
+    if (name.length < 2 || name.length > 60) return send({ error: "Counter name must be 2 to 60 characters" }, 400);
+    const total = await admin.from("qr_print_stations").select("id", { count: "exact", head: true });
+    if ((total.count || 0) >= 20) return send({ error: "You can add up to 20 counters" }, 400);
+    const { data, error } = await admin.from("qr_print_stations").insert({ name }).select("id").maybeSingle();
+    return error || !data ? send({ error: "Could not create counter" }, 500) : send({ success: true, id: data.id });
+  }
+  if (action === "station-update" || action === "station-delete" || action === "rotate-agent-key") {
+    const sid = String(input.id || "");
+    if (!UUID.test(sid)) return send({ error: "Invalid request" }, 400);
+    const { data: cur } = await admin.from("qr_print_stations").select("id,name,printers").eq("id", sid).maybeSingle();
+    if (!cur) return send({ error: "Counter not found" }, 404);
+    if (action === "rotate-agent-key") {
+      const raw = crypto.getRandomValues(new Uint8Array(24));
+      const agentKey = "qpa_" + Array.from(raw).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { error } = await admin.from("qr_print_stations").update({ agent_key_hash: await sha256(agentKey), agent_last_seen: null, updated_at: new Date().toISOString() }).eq("id", sid);
+      return error ? send({ error: "Could not create key" }, 500) : send({ agent_key: agentKey });
+    }
+    if (action === "station-delete") {
+      const open = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("station_id", sid).in("status", ["PENDING", "PRINTING"]);
+      if ((open.count || 0) > 0) return send({ error: "This counter still has pending jobs. Move or finish them first." }, 400);
+      const { error } = await admin.from("qr_print_stations").delete().eq("id", sid);
+      return error ? send({ error: "Could not delete counter" }, 500) : send({ success: true });
+    }
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (input.name !== undefined) {
+      const name = String(input.name).trim();
+      if (name.length < 2 || name.length > 60) return send({ error: "Counter name must be 2 to 60 characters" }, 400);
+      patch.name = name;
+    }
+    if (input.enabled !== undefined) patch.enabled = input.enabled === true;
+    if (input.auto_print !== undefined) patch.auto_print = input.auto_print === true;
+    if (input.selected_printer !== undefined) {
+      const printer = String(input.selected_printer || "").trim().slice(0, 120);
+      if (printer && !(Array.isArray(cur.printers) && cur.printers.includes(printer))) return send({ error: "Choose a printer reported by this counter's print agent" }, 400);
+      patch.selected_printer = printer || null;
+    }
+    const { error } = await admin.from("qr_print_stations").update(patch).eq("id", sid);
+    if (!error && patch.name) await admin.from("qr_print_jobs").update({ station_name: patch.name }).eq("station_id", sid);
+    return error ? send({ error: "Could not update counter" }, 500) : send({ success: true });
   }
   if (action === "report") {
     const day = /^\d{4}-\d{2}-\d{2}$/;
     const from = day.test(String(input.from || "")) ? String(input.from) : new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
     const to = day.test(String(input.to || "")) ? String(input.to) : new Date().toISOString().slice(0, 10);
     const start = new Date(from + "T00:00:00+05:30").toISOString(), end = new Date(new Date(to + "T00:00:00+05:30").getTime() + 86400_000).toISOString();
-    const jobs = await admin.from("qr_print_jobs").select("id,customer_name,phone,file_name,copies,paper,is_color,is_duplex,status,printer_name,error_message,attempts,created_at,printed_at").neq("status", "UPLOADING").gte("created_at", start).lt("created_at", end).order("created_at", { ascending: false }).limit(2000);
-    const events = await admin.from("qr_print_events").select("id,job_id,customer_name,file_name,event,printer_name,detail,created_at").gte("created_at", start).lt("created_at", end).order("created_at", { ascending: false }).limit(3000);
+    const jobs = await admin.from("qr_print_jobs").select("id,customer_name,phone,file_name,copies,paper,is_color,is_duplex,status,printer_name,error_message,attempts,created_at,printed_at,station_name").neq("status", "UPLOADING").gte("created_at", start).lt("created_at", end).order("created_at", { ascending: false }).limit(2000);
+    const events = await admin.from("qr_print_events").select("id,job_id,customer_name,file_name,event,printer_name,station_name,detail,created_at").gte("created_at", start).lt("created_at", end).order("created_at", { ascending: false }).limit(3000);
     if (jobs.error || events.error) return send({ error: "Could not load report" }, 500);
     return send({ from, to, jobs: jobs.data, events: events.data });
   }
 
   const id = String(input.id || "");
   if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at").eq("id", id).maybeSingle();
+  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name").eq("id", id).maybeSingle();
   if (!job) return send({ error: "Job not found" }, 404);
 
   if (action === "signed-url") {
@@ -253,7 +321,7 @@ Deno.serve(async (req) => {
     if (error || !data) return send({ error: "Could not open file" }, 500);
     return send({ url: data.signedUrl, mime_type: job.mime_type, file_name: job.file_name });
   }
-  const ev = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, detail: detail || null });
+  const ev = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, detail: detail || null });
   if (action === "mark-printed") {
     const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", id);
     if (!error) {
@@ -265,13 +333,26 @@ Deno.serve(async (req) => {
   }
   if (action === "print-now") {
     if (job.status !== "PENDING") return send({ error: "Only pending jobs can be sent to the printer" }, 400);
+    if (!job.station_id) return send({ error: "This job has no counter. Move it to a counter first." }, 400);
     const { error } = await admin.from("qr_print_jobs").update({ release: true }).eq("id", id);
     if (!error) await ev("RELEASED", "Sent to printer by admin");
     return error ? send({ error: "Could not update job" }, 500) : send({ success: true });
   }
+  if (action === "move-job") {
+    if (!["PENDING", "FAILED"].includes(job.status)) return send({ error: "Only pending or failed jobs can be moved" }, 400);
+    if (job.file_deleted_at) return send({ error: "The file was deleted, so this job cannot be moved." }, 410);
+    const target = String(input.station_id || "");
+    if (!UUID.test(target)) return send({ error: "Invalid request" }, 400);
+    const { data: dest } = await admin.from("qr_print_stations").select("id,name").eq("id", target).maybeSingle();
+    if (!dest) return send({ error: "Counter not found" }, 404);
+    const { error } = await admin.from("qr_print_jobs").update({ station_id: dest.id, station_name: dest.name, status: "PENDING", error_message: null, printed_at: null, printer_name: null }).eq("id", id);
+    if (!error) await admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event: "MOVED", station_name: dest.name, detail: "Moved from " + (job.station_name || "no counter") + " to " + dest.name });
+    return error ? send({ error: "Could not move job" }, 500) : send({ success: true });
+  }
   if (action === "reprint") {
     if (!["PRINTED", "FAILED"].includes(job.status)) return send({ error: "Job is not finished yet" }, 400);
     if (job.file_deleted_at) return send({ error: "The file was deleted after printing, so it cannot be reprinted. Ask the customer to send it again." }, 410);
+    if (!job.station_id) return send({ error: "This job has no counter. Move it to a counter first." }, 400);
     const { error } = await admin.from("qr_print_jobs").update({ status: "PENDING", release: true, error_message: null, printed_at: null }).eq("id", id);
     if (!error) await ev("REPRINT", "Re-queued by admin");
     return error ? send({ error: "Could not update job" }, 500) : send({ success: true });

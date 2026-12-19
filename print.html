@@ -29,7 +29,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 </style>
 </head>
 <body>
-<header><b>🖨️ QR se Print</b><span>Ashiana Public School · Office print service</span></header>
+<header><b>🖨️ QR se Print</b><span id="hsub">Ashiana Public School · Office print service</span></header>
 <main>
   <div class="card mut">File chunein, details bharein aur bhej dein. Office se print ke baad apna naam batakar le lein.</div>
   <div class="card">
@@ -81,6 +81,13 @@ inp.onchange=()=>{add([...inp.files]);inp.value="";};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add("on");};
 drop.ondragleave=()=>drop.classList.remove("on");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");add([...e.dataTransfer.files]);};
+const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice(0,64);
+(async()=>{
+ try{
+  const d=await call({action:"station-info",station_id:stationId||undefined});
+  $("hsub").textContent="Ashiana Public School · "+d.name;
+ }catch(e){say(e.message||"Yeh print counter abhi available nahi hai.","err");$("send").disabled=true;}
+})();
 async function call(body){
  const {data,error}=await client.functions.invoke("qr-print",{body});
  if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error;}catch(_){}throw Error(m);}
@@ -97,7 +104,7 @@ $("send").onclick=async()=>{
   for(const f of [...files]){
    say("Bhej rahe hain ("+(done+1)+"/"+(done+files.length)+")… page band na karein.","info");
    const mime=typeOf(f);
-   const job=await call({action:"create-upload",customer_name:name,phone:$("ph").value.trim(),file_name:f.name,mime_type:mime,byte_size:f.size,
+   const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:name,phone:$("ph").value.trim(),file_name:f.name,mime_type:mime,byte_size:f.size,
     copies:Math.max(1,Math.min(200,parseInt($("cp").value,10)||1)),paper:$("pp").value,is_color:$("cl").value==="1",is_duplex:$("dx").value==="1",note:$("nt").value.trim()});
    const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,f,{contentType:mime});
    if(up.error)throw Error("File upload nahi ho payi. Dobara koshish karein.");
