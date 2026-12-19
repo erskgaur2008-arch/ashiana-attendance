@@ -78,7 +78,7 @@ Documents listed in the form instructions: self-attested birth certificate; rele
 The form includes an undertaking by parent/guardian and signature fields. The school’s original PDF is linked below; use the current session’s approved form.',
 'https://www.ashianapublicschool.com/storage/page_pdf/4jlutssKcdoVTB55SdcX15ubZCMVEsuA9re0j49P.pdf','2026-27',true),
 ('admission-enquiry','Admission Enquiry',
-'Parents and guardians can submit an enquiry with their name, mobile number, email, child’s name, class sought, address and message. Enquiries submitted through this form are sent to the existing Admission Leads workspace in the Admin Portal for school follow-up. Submitting an enquiry does not confirm admission or create a student account.',
+'',
 null,null,true)
 on conflict (slug) do update set title=excluded.title, body=excluded.body,
  document_url=excluded.document_url, academic_session=excluded.academic_session,
