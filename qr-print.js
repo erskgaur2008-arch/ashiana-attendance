@@ -179,11 +179,10 @@ async function loadUsers(){
 /* ---------- Shell ---------- */
 async function showTab(t){
  tab=t;
- ["queue","counters","users"].forEach(k=>{
+ ["counters","users"].forEach(k=>{
   $("qrp-pane-"+k).classList.toggle("hidden",k!==t);
   const b=$("qrp-tab-"+k);b.className="flex-1 text-sm font-bold rounded-xl px-3 py-2 "+(k===t?"bg-emerald-700 text-white":"bg-white border");
  });
- if(t==="queue"){await loadStations();loadQueue();}
  if(t==="counters"){if(await loadStations())renderCounters();}
  if(t==="users"){if(await loadStations())await loadUsers();}
 }
@@ -193,14 +192,13 @@ function install(){
  const overlay=document.createElement("div");
  overlay.id="admin-qr-print-overlay";
  overlay.className="fixed inset-0 z-[240] hidden overflow-y-auto bg-slate-950/60 p-3 sm:p-6";
-  overlay.innerHTML='<div class="max-w-4xl mx-auto my-4 bg-slate-50 rounded-2xl shadow-2xl overflow-hidden"><div class="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white border-b px-4 py-3"><div><h2 class="font-extrabold text-slate-900">QR se Print</h2><p class="text-xs text-slate-500">Print counters, queue and users</p></div><button type="button" data-close class="rounded-xl px-4 py-2 bg-slate-100 text-slate-800 font-bold" aria-label="Close QR se Print">Close ✕</button></div><div class="p-3 sm:p-5 space-y-4">'
- +'<div class="flex gap-2"><button type="button" id="qrp-tab-queue"></button><button type="button" id="qrp-tab-counters"></button><button type="button" id="qrp-tab-users"></button></div>'
- +'<section id="qrp-pane-queue" class="bg-white rounded-2xl border border-slate-200 p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-900">Print queue <span id="qrp-count" class="text-xs font-bold text-amber-700"></span></h3><div class="flex items-center gap-2"><select id="qrp-filter" class="text-xs p-2 border rounded-lg" aria-label="Filter by counter"></select><button type="button" id="qrp-refresh" class="text-xs text-emerald-700 font-bold">Refresh</button></div></div><div id="qrp-list" class="space-y-3"></div></section>'
+  overlay.innerHTML='<div class="max-w-4xl mx-auto my-4 bg-slate-50 rounded-2xl shadow-2xl overflow-hidden"><div class="sticky top-0 z-10 flex items-center justify-between gap-3 bg-white border-b px-4 py-3"><div><h2 class="font-extrabold text-slate-900">QR se Print</h2><p class="text-xs text-slate-500">Manage print counters and users</p></div><button type="button" data-close class="rounded-xl px-4 py-2 bg-slate-100 text-slate-800 font-bold" aria-label="Close QR se Print">Close ✕</button></div><div class="p-3 sm:p-5 space-y-4">'
+ +'<div class="flex gap-2"><button type="button" id="qrp-tab-counters"></button><button type="button" id="qrp-tab-users"></button></div>'
  +'<section id="qrp-pane-counters" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">Counters (PCs &amp; printers)</h3><div id="qrp-counters"></div></section>'
  +'<section id="qrp-pane-users" class="hidden bg-white rounded-2xl border border-slate-200 p-4"><h3 class="font-extrabold text-slate-900 mb-3">QR Print counter users</h3><div id="qrp-users"></div></section>'
  +'</div></div>';
  document.body.appendChild(overlay);
- [["queue","Queue"],["counters","Counters"],["users","Users"]].forEach(([k,l])=>{const b=$("qrp-tab-"+k);b.textContent=l;b.onclick=()=>showTab(k);});
+ [["counters","Counters"],["users","Users"]].forEach(([k,l])=>{const b=$("qrp-tab-"+k);b.textContent=l;b.onclick=()=>showTab(k);});
  const stop=()=>{if(timer){clearInterval(timer);timer=null;}};
  const close=()=>{stop();for(const k in newKeys)delete newKeys[k];overlay.classList.add("hidden");window.hideAdminUtilityPage?.("qr-print",overlay);};
  window.openAdminQrPrint=function(){
@@ -208,7 +206,6 @@ function install(){
   showTab(tab);
   stop();timer=setInterval(async()=>{
    if(overlay.classList.contains("hidden"))return stop();
-   if(tab==="queue"){await loadStations();loadQueue(true);}
    if(tab==="counters"&&!Object.keys(newKeys).length&&!document.activeElement?.closest?.("#qrp-counters")){if(await loadStations())renderCounters();}
   },10000);
   if(window.lucide)window.lucide.createIcons();
@@ -216,8 +213,6 @@ function install(){
  window.closeAdminQrPrint=close;
  overlay.querySelector("[data-close]").addEventListener("click",close);
  overlay.addEventListener("click",e=>{if(e.target===overlay)close();});
- $("qrp-refresh").addEventListener("click",()=>loadQueue());
- $("qrp-filter").addEventListener("change",e=>{filterId=e.target.value;loadQueue();});
 }
 function boot(){
  let queued=false;
