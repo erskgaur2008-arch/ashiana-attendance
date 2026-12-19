@@ -59,7 +59,10 @@ $p=New-Object -ComObject PowerPoint.Application
 try{ $s=$p.Presentations.Open($Path,-1,0,0); $s.PrintOptions.ActivePrinter=$Printer; $s.PrintOptions.NumberOfCopies=[int]$Copies; $s.PrintOptions.PrintInBackground=0; $s.PrintOut(); $s.Close() } finally { $p.Quit() }`;
 
 async function printFile(job, file) {
-  const printer = job.printer, ext = EXT[job.mime_type];
+  const printer = String(job.printer || "").trim(), ext = EXT[job.mime_type];
+  if (!printer) throw new Error("No printer was assigned to this job.");
+  const installed = await listPrinters();
+  if (!installed.includes(printer)) throw new Error("Selected printer is not currently installed/available: " + printer);
   if (DRY) { log("[dry-run] would print", file, "on", printer, JSON.stringify({ copies: job.copies, paper: job.paper, color: job.is_color, duplex: job.is_duplex })); return; }
   if (ext === ".pdf" || ext === ".jpg" || ext === ".png" || ext === ".webp") {
     if (!existsSync(SUMATRA)) throw new Error("SumatraPDF not found at " + SUMATRA);
@@ -109,7 +112,7 @@ log("QR se Print agent started" + (DRY ? " (dry-run)" : ""));
 let lastPollError = "";
 for (;;) {
   try {
-    const reply = await call("agent-poll", { printers: await listPrinters(), printer: cfg.printerName ? String(cfg.printerName) : undefined });
+    const reply = await call("agent-poll", { printers: await listPrinters() });
     const { job } = reply;
     await rememberStation(reply.station);
     if (lastPollError) { log("Connection restored"); lastPollError = ""; }
