@@ -322,7 +322,7 @@ Deno.serve(async (req) => {
       isAdmin = !error && !!row;
     }
   }
-  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "move-job", "get-settings", "save-settings", "stations-list", "station-create", "station-update", "station-delete", "rotate-agent-key", "report", "users-list", "user-create", "user-update", "user-reset-password"].includes(action)) return send({ error: "Unsupported action" }, 400);
+  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "move-job", "get-settings", "save-settings", "stations-list", "station-create", "station-update", "station-delete", "rotate-agent-key", "report", "users-list", "user-create", "user-update", "user-reset-password", "user-delete"].includes(action)) return send({ error: "Unsupported action" }, 400);
   if (!isAdmin) return send({ error: "Admin permission required" }, 403);
 
   if (action === "users-list") {
@@ -371,6 +371,16 @@ Deno.serve(async (req) => {
     const { error } = await admin.from("qr_print_users").update(patch).eq("id", id);
     return error ? send({ error: "Could not update user." }, 500) : send({ success: true });
   }
+  if (action === "user-delete") {
+    const id = String(input.id || "");
+    if (!UUID.test(id)) return send({ error: "Invalid user." }, 400);
+    const { data: row, error: lookupError } = await admin.from("qr_print_users").select("id,auth_user_id").eq("id", id).maybeSingle();
+    if (lookupError) return send({ error: "Could not verify this user." }, 500);
+    if (!row) return send({ error: "User not found." }, 404);
+    // Auth deletion cascades to qr_print_users.auth_user_id and releases the counter assignment.
+    const removed = await admin.auth.admin.deleteUser(row.auth_user_id);
+    return removed.error ? send({ error: "Could not permanently delete this user. No counter assignment was removed." }, 500) : send({ success: true });
+  }
   if (action === "user-reset-password") {
     const id = String(input.id || ""), password = String(input.password || "");
     if (!UUID.test(id) || password.length < 12 || password.length > 128) return send({ error: "Temporary password must be at least 12 characters." }, 400);
@@ -412,8 +422,12 @@ Deno.serve(async (req) => {
     const open = await admin.from("qr_print_jobs").select("station_id,status").in("status", ["PENDING", "PRINTING"]);
     const count: Record<string, number> = {};
     for (const j of open.data || []) if (j.station_id) count[j.station_id] = (count[j.station_id] || 0) + 1;
+    const assigned = await admin.from("qr_print_users").select("station_id").not("station_id", "is", null);
+    if (assigned.error) return send({ error: "Could not load counter assignments." }, 500);
+    const userCount: Record<string, number> = {};
+    for (const u of assigned.data || []) userCount[u.station_id] = (userCount[u.station_id] || 0) + 1;
     const now = Date.now();
-    return send({ stations: (data || []).map((r: any) => ({ id: r.id, name: r.name, enabled: r.enabled, selected_printer: r.selected_printer, auto_print: r.auto_print, printers: r.printers, printer_local: !!r.printer_local, has_agent_key: !!r.agent_key_hash, agent_last_seen: r.agent_last_seen, agent_online: !!r.agent_last_seen && now - new Date(r.agent_last_seen).getTime() < 60_000, open_jobs: count[r.id] || 0 })) });
+    return send({ stations: (data || []).map((r: any) => ({ id: r.id, name: r.name, enabled: r.enabled, selected_printer: r.selected_printer, auto_print: r.auto_print, printers: r.printers, printer_local: !!r.printer_local, has_agent_key: !!r.agent_key_hash, agent_last_seen: r.agent_last_seen, agent_online: !!r.agent_last_seen && now - new Date(r.agent_last_seen).getTime() < 60_000, open_jobs: count[r.id] || 0, assigned_users: userCount[r.id] || 0 })) });
   }
   if (action === "station-create") {
     const name = String(input.name || "").trim();
@@ -436,7 +450,8 @@ Deno.serve(async (req) => {
     }
     if (action === "station-delete") {
       const assigned = await admin.from("qr_print_users").select("id", { count: "exact", head: true }).eq("station_id", sid);
-      if ((assigned.count || 0) > 0) return send({ error: "Is counter par users assigned hain. Pehle Users tab me unhe dusre counter par bhejein ya hata dein." }, 400);
+      if (assigned.error) return send({ error: "Could not verify assigned users. Counter was not deleted." }, 500);
+      if ((assigned.count || 0) > 0) return send({ error: "Is counter par " + assigned.count + " user(s) assigned hain. Users tab me unhe doosre active counter par shift karein ya permanently delete karein. Counter abhi delete nahi hua.", assigned_users: assigned.count }, 400);
       const open = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("station_id", sid).in("status", ["PENDING", "PRINTING"]);
       if ((open.count || 0) > 0) return send({ error: "This counter still has pending jobs. Move or finish them first." }, 400);
       const { error } = await admin.from("qr_print_stations").delete().eq("id", sid);
