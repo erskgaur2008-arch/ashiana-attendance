@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
   }
 
   /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
-  if (["counter-session", "counter-queue", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -226,6 +226,27 @@ Deno.serve(async (req) => {
     const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
     if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station });
+    if (action === "counter-set-auto-print") {
+      if (typeof input.enabled !== "boolean") return send({ error: "Choose whether Auto Print should be on or off." }, 400);
+      const updated = await admin.from("qr_print_stations").update({ auto_print: input.enabled }).eq("id", operator.station_id).select("id,name,enabled,selected_printer,auto_print").maybeSingle();
+      if (updated.error || !updated.data) return send({ error: "Could not update Auto Print for this counter." }, 500);
+      return send({ success: true, auto_print: updated.data.auto_print, station: updated.data });
+    }
+    if (action === "counter-report") {
+      const day = /^\d{4}-\d{2}-\d{2}$/;
+      const from = day.test(String(input.from || "")) ? String(input.from) : new Date(Date.now() - 6 * 86400_000).toISOString().slice(0, 10);
+      const to = day.test(String(input.to || "")) ? String(input.to) : new Date().toISOString().slice(0, 10);
+      const start = new Date(from + "T00:00:00+05:30").toISOString();
+      const end = new Date(new Date(to + "T00:00:00+05:30").getTime() + 86400_000).toISOString();
+      const jobs = await admin.from("qr_print_jobs").select("id,customer_name,file_name,copies,paper,is_color,is_duplex,status,printer_name,error_message,created_at,printed_at")
+        .eq("station_id", operator.station_id).neq("status", "UPLOADING").gte("created_at", start).lt("created_at", end)
+        .order("created_at", { ascending: false }).limit(1000);
+      const events = await admin.from("qr_print_events").select("job_id,customer_name,file_name,event,printer_name,detail,created_at")
+        .eq("station_name", station.name).gte("created_at", start).lt("created_at", end)
+        .order("created_at", { ascending: false }).limit(1500);
+      if (jobs.error || events.error) return send({ error: "Could not load this counter's report." }, 500);
+      return send({ from, to, station: { id: station.id, name: station.name }, jobs: jobs.data || [], events: events.data || [] });
+    }
     if (action === "counter-queue") {
       const { data, error } = await admin.from("qr_print_jobs").select("id,customer_name,file_name,mime_type,byte_size,copies,paper,is_color,is_duplex,note,status,created_at,printed_at,printer_name,error_message,release,file_deleted_at,station_id,station_name").eq("station_id", operator.station_id).neq("status", "UPLOADING").order("created_at", { ascending: false }).limit(200);
       if (error) return send({ error: "Could not load this counter's queue." }, 500);
