@@ -759,7 +759,7 @@ function setMode(m){
  mode=m;
  $("docMode").classList.toggle("hide",m!=="doc");$("idMode").classList.toggle("hide",m!=="id");$("passportMode").classList.toggle("hide",m!=="passport");
  $("tabDoc").classList.toggle("on",m==="doc");$("tabId").classList.toggle("on",m==="id");$("tabPassport").classList.toggle("on",m==="passport");
- $("paperWrap").classList.toggle("hide",m==="id"||m==="passport");
+ $("paperWrap").classList.toggle("hide",m==="id"||m==="passport");$("send").classList.toggle("hide",m==="passport");
  $("out").replaceChildren();
  if(m==="id")renderId();
 }
