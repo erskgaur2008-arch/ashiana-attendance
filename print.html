@@ -602,6 +602,16 @@ $("fF").onchange=e=>pickSlot("front",e.target.files[0]);
 $("fB").onchange=e=>pickSlot("back",e.target.files[0]);
 $("rotF").onclick=()=>{slots.front.rot+=90;renderId();};
 $("rotB").onclick=()=>{slots.back.rot+=90;renderId();};
+function bindFineRotation(key){
+ const cap=key==="front"?"F":"B",slot=slots[key],label=$("angle"+cap);
+ const update=()=>{label.textContent=((slot.rot%360)+360)%360+"°";renderId();};
+ $("less"+cap).onclick=()=>{slot.rot-=1;update();};
+ $("more"+cap).onclick=()=>{slot.rot+=1;update();};
+ $("reset"+cap).onclick=()=>{slot.rot=0;update();};
+ const rotate=$("rot"+cap),old=rotate.onclick;
+ rotate.onclick=()=>{slot.rot+=90;update();};
+}
+bindFineRotation("front");bindFineRotation("back");
 $("ac").onchange=renderId;$("enId").onchange=()=>{for(const k in slots){slots[k].enh=null;}renderId();};
 async function cropSlot(k){
  const sl=slots[k];if(!sl.bmp){say("Pehle is hisse ki photo chunein.","info");return;}
