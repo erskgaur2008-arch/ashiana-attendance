@@ -56,7 +56,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 <header><b>🖨️ QR se Print</b><span id="hsub">Ashiana Public School · Office print service</span></header>
 <main>
   <div class="card mut">File chunein, details bharein aur bhej dein. Office se print ke baad apna naam batakar le lein.</div>
-  <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button></div>
+  <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button><button type="button" class="tab" id="tabPp">🧑 Passport photo</button></div>
   <div class="card">
     <div id="docMode">
       <label class="drop" id="drop" for="file">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></label>
@@ -72,6 +72,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <button type="button" class="btn2" id="pv" disabled>👁 Print preview dekhein</button>
       <div id="pvbox" role="status"></div>
     </div>
+    <div id="ppMode" class="hide"><div id="ppRoot"></div></div>
     <div id="idMode" class="hide">
       <div class="mut">ID card ki photo chunein. Card tedha ya table par rakha ho to bhi apne aap pehchan kar seedha aur crop hokar A4 page par asli size (85.6 × 54 mm) mein aayega.</div>
       <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ Ghumayein</button></span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"><div class="fine"><span class="mut">Seedha karein:</span><button type="button" id="lessF" aria-label="1 degree left">−1°</button><b id="angleF">0°</b><button type="button" id="moreF" aria-label="1 degree right">+1°</button><button type="button" id="resetF">Reset</button></div></div>
@@ -81,6 +82,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <canvas id="idcv" width="2480" height="3508"></canvas>
       <div class="mut">Upar dikha page hi print hoga (A4).</div>
     </div>
+    <div id="commonBox">
     <label for="nm">Aapka naam *</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Naam (student ho to class bhi likhein)">
 
     <div class="row">
@@ -96,6 +98,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
     </div>
     <label for="nt">Note (optional)</label><textarea id="nt" rows="2" maxlength="400" placeholder="Jaise: sirf page 1 se 5"></textarea>
     <button id="send" type="button">Print ke liye bhejein</button>
+    </div>
     <div id="out" role="status"></div>
   </div>
   <p class="mut" style="text-align:center">Aapki file sirf school office dekh sakta hai aur print ke baad hata di jati hai.</p>
@@ -698,14 +701,26 @@ $("cropF").onclick=()=>cropSlot("front");$("cropB").onclick=()=>cropSlot("back")
 /* ---------- mode switch ---------- */
 function setMode(m){
  mode=m;
- $("docMode").classList.toggle("hide",m!=="doc");$("idMode").classList.toggle("hide",m!=="id");
- $("tabDoc").classList.toggle("on",m==="doc");$("tabId").classList.toggle("on",m==="id");
+ $("docMode").classList.toggle("hide",m!=="doc");$("idMode").classList.toggle("hide",m!=="id");$("ppMode").classList.toggle("hide",m!=="pp");
+ $("tabDoc").classList.toggle("on",m==="doc");$("tabId").classList.toggle("on",m==="id");$("tabPp").classList.toggle("on",m==="pp");
+ $("commonBox").classList.toggle("hide",m==="pp");
+ if(m==="pp")initPp();
  $("paperWrap").classList.toggle("hide",m==="id");
  $("out").replaceChildren();
  if(m==="id")renderId();
 }
 $("tabDoc").onclick=()=>setMode("doc");
 $("tabId").onclick=()=>setMode("id");
+$("tabPp").onclick=()=>setMode("pp");
+let ppReady=false;
+function initPp(){
+ if(ppReady)return;ppReady=true;
+ loadScript("./passport-photo.js").then(()=>window.PassportMaker.mount($("ppRoot"),{mode:"customer",onUse(file){
+  files=[file];setMode("doc");draw();
+  say("Passport photo PDF taiyar hai. Apna naam likhkar \"Print ke liye bhejein\" dabayein.","ok");
+  $("nm").focus();
+ }})).catch(e=>{ppReady=false;say(e.message,"err");});
+}
 
 /* ---------- server calls & send ---------- */
 const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice(0,64);
