@@ -468,7 +468,7 @@ function detectCrop(b){
     const cs=Math.cos(rect.a),sn=Math.sin(rect.a),u=(rect.u0+rect.u1)/2,v=(rect.v0+rect.v1)/2;
     // Keep a tiny inset so the tabletop does not appear along the card edge.
     const inset=Math.min(rw,rh)*.008;
-    best={cx:(u*cs-v*sn)/scale,cy:(u*sn+v*cs)/scale,w:(rw-2*inset)/scale,h:(rh-2*inset)/scale,a:((angle+Math.PI/2)%Math.PI+Math.PI)%Math.PI-Math.PI/2,confidence:score};
+    best={cx:(u*cs-v*sn)/scale,cy:(u*sn+v*cs)/scale,w:(rw-2*inset)/scale,h:(rh-2*inset)/scale,a:((angle%Math.PI)+Math.PI/2)%Math.PI-Math.PI/2,confidence:score};
    }
   }
  }
