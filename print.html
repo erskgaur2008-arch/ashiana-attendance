@@ -62,6 +62,8 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <label class="drop" id="drop" for="file">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></label>
       <input type="file" id="file" multiple hidden accept=".pdf,image/jpeg,image/png,image/webp,.txt,.doc,.docx,.ppt,.pptx">
       <div id="flist"></div>
+      <div id="pdfRow" class="hide"><label class="chk"><input type="checkbox" id="toPdf"> 📑 Photos se PDF banao (sab photos ek PDF me, har photo ka alag page)</label><button type="button" class="btn2" id="dlPdf">⬇ Photo PDF download karein</button></div>
+      <div class="mut" id="docTip">Photo chunne par: 📐 Sidha = page apne aap seedha + saaf, ✂ Crop = haath se kaatna, ⟳ = ghumana.</div>
       <div class="row">
         <div><label for="or">Page orientation</label><select id="or"><option value="auto">Auto (file jaisi)</option><option value="portrait">Portrait (khadi)</option><option value="landscape">Landscape (leti)</option></select></div>
         <div><label for="pgMode">Page print</label><select id="pgMode"><option value="all">All Pages</option><option value="range">Page range</option><option value="custom">Custom Pages</option></select></div>
@@ -295,13 +297,89 @@ async function preparePdf(f,range,orient){
  const notes=[];if(sel)notes.push("Pages "+range.replace(/\s+/g,""));if(orient!=="auto")notes.push(orient==="landscape"?"Landscape":"Portrait");
  return {blob:new Blob([bytes],{type:"application/pdf"}),name:sel?f.name.replace(/\.pdf$/i,"")+" (pages "+range.replace(/\s+/g,"")+").pdf":f.name,mime:"application/pdf",labels:sel||Array.from({length:n},(_,i)=>i+1),total:n,note:notes.join(" · ")};
 }
+/* ---------- document straighten (page detect + perspective fix) ---------- */
+async function rotOf(f){
+ let b=await loadBitmap(f);const r=((f._rot||0)%360+360)%360;
+ if(!r)return b;
+ const [W,H]=dimsOf(b),c=document.createElement("canvas"),sw=r%180;c.width=sw?H:W;c.height=sw?W:H;
+ const x=c.getContext("2d");x.translate(c.width/2,c.height/2);x.rotate(r*Math.PI/180);x.drawImage(b,-W/2,-H/2);return c;
+}
+async function baseOf(f){const b=await rotOf(f);return f._quad?warpQuad(b,f._quad):b;}
+function solveH(src,dst){ // homography mapping src[i]->dst[i] (4 points), Gaussian elimination
+ const A=[];
+ for(let i=0;i<4;i++){const [x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y,u]);A.push([0,0,0,x,y,1,-v*x,-v*y,v]);}
+ for(let c=0;c<8;c++){
+  let m=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[m][c]))m=r;
+  [A[c],A[m]]=[A[m],A[c]];
+  if(Math.abs(A[c][c])<1e-12)return null;
+  for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/A[c][c];for(let k=c;k<9;k++)A[r][k]-=f*A[c][k];}
+ }
+ return A.map((row,i)=>row[8]/row[i]);
+}
+function warpQuad(b,q){ // q = [TL,TR,BR,BL] in source pixels -> straight rectangle
+ const d=(p,r)=>Math.hypot(p[0]-r[0],p[1]-r[1]);
+ let W=Math.round((d(q[0],q[1])+d(q[3],q[2]))/2),H=Math.round((d(q[0],q[3])+d(q[1],q[2]))/2);
+ const k=Math.min(1,MAXPX/Math.max(W,H));W=Math.max(8,Math.round(W*k));H=Math.max(8,Math.round(H*k));
+ const h=solveH([[0,0],[W,0],[W,H],[0,H]],q);if(!h)return b;
+ const [sw,sh]=dimsOf(b),sc=document.createElement("canvas");sc.width=sw;sc.height=sh;
+ const sx=sc.getContext("2d",{willReadFrequently:true});sx.drawImage(b,0,0);
+ const sd=sx.getImageData(0,0,sw,sh).data,out=document.createElement("canvas");out.width=W;out.height=H;
+ const ox=out.getContext("2d"),od=ox.createImageData(W,H),o=od.data;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const den=h[6]*x+h[7]*y+1,u=(h[0]*x+h[1]*y+h[2])/den,v=(h[3]*x+h[4]*y+h[5])/den,i=(y*W+x)*4;
+  const x0=Math.floor(u),y0=Math.floor(v);
+  if(x0<0||y0<0||x0>=sw-1||y0>=sh-1){o[i]=o[i+1]=o[i+2]=255;o[i+3]=255;continue;}
+  const fx=u-x0,fy=v-y0,a=(y0*sw+x0)*4,bb=a+4,c=a+sw*4,e=c+4;
+  for(let ch=0;ch<3;ch++)o[i+ch]=(sd[a+ch]*(1-fx)+sd[bb+ch]*fx)*(1-fy)+(sd[c+ch]*(1-fx)+sd[e+ch]*fx)*fy;
+  o[i+3]=255;
+ }
+ ox.putImageData(od,0,0);return out;
+}
+function detectDocQuad(b){ // returns [TL,TR,BR,BL] in b's pixels, or null
+ const [W,H]=dimsOf(b),sc=Math.min(1,420/Math.max(W,H)),w=Math.max(32,Math.round(W*sc)),h=Math.max(32,Math.round(H*sc));
+ const cv=document.createElement("canvas");cv.width=w;cv.height=h;const cx=cv.getContext("2d",{willReadFrequently:true});cx.drawImage(b,0,0,w,h);
+ const px=cx.getImageData(0,0,w,h).data,n=w*h;let g=new Float32Array(n);
+ for(let i=0;i<n;i++)g[i]=px[i*4]*.3+px[i*4+1]*.59+px[i*4+2]*.11;
+ g=blurPlane(g,w,h,Math.max(2,Math.round(w/80)));
+ // Otsu threshold
+ const hist=new Float64Array(256);for(let i=0;i<n;i++)hist[Math.max(0,Math.min(255,g[i]|0))]++;
+ let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let wB=0,sB=0,best=0,thr=128;
+ for(let t=0;t<256;t++){wB+=hist[t];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=t*hist[t];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;thr=t;}}
+ // paper is the brighter class unless the centre is clearly darker than the threshold
+ let cs=0,cn=0;for(let y=Math.floor(h*.35);y<h*.65;y++)for(let x=Math.floor(w*.35);x<w*.65;x++){cs+=g[y*w+x];cn++;}
+ const bright=cs/cn>=thr,mask=new Uint8Array(n);
+ for(let i=0;i<n;i++)mask[i]=(g[i]>=thr)===bright?1:0;
+ // largest connected blob
+ const lab=new Int32Array(n),stack=new Int32Array(n);let bestL=0,bestA=0,L=0;
+ for(let i=0;i<n;i++){
+  if(!mask[i]||lab[i])continue;L++;let sp=0,area=0;stack[sp++]=i;lab[i]=L;
+  while(sp){const p=stack[--sp];area++;const x=p%w;
+   if(x>0&&mask[p-1]&&!lab[p-1]){lab[p-1]=L;stack[sp++]=p-1;}
+   if(x<w-1&&mask[p+1]&&!lab[p+1]){lab[p+1]=L;stack[sp++]=p+1;}
+   if(p>=w&&mask[p-w]&&!lab[p-w]){lab[p-w]=L;stack[sp++]=p-w;}
+   if(p<n-w&&mask[p+w]&&!lab[p+w]){lab[p+w]=L;stack[sp++]=p+w;}}
+  if(area>bestA){bestA=area;bestL=L;}
+ }
+ if(bestA<n*.15||bestA>n*.985)return null;
+ // corners: extreme points along the two diagonals of the blob
+ let tl,tr,br,bl,a=1e9,bb=-1e9,c=-1e9,d=1e9;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(lab[y*w+x]!==bestL)continue;const s=x+y,t=x-y;
+  if(s<a){a=s;tl=[x,y];}if(s>c){c=s;br=[x,y];}if(t>bb){bb=t;tr=[x,y];}if(t<d){d=t;bl=[x,y];}
+ }
+ const q=[tl,tr,br,bl].map(p=>[p[0]/sc,p[1]/sc]);
+ // sanity: quad must cover a decent share and be convex-ish
+ const area=Math.abs((q[0][0]*q[1][1]-q[1][0]*q[0][1])+(q[1][0]*q[2][1]-q[2][0]*q[1][1])+(q[2][0]*q[3][1]-q[3][0]*q[2][1])+(q[3][0]*q[0][1]-q[0][0]*q[3][1]))/2;
+ if(area<W*H*.12)return null;
+ return q;
+}
 async function prepareImage(f,orient,paper){
  const en=$("en").value,cr=f._crop||null;
- if(orient==="auto"&&en==="off"&&!cr)return {blob:f,name:f.name,mime:typeOf(f),note:""};
- const b=await loadBitmap(f);
+ if(orient==="auto"&&en==="off"&&!cr&&!f._quad&&!f._rot)return {blob:f,name:f.name,mime:typeOf(f),note:""};
+ const b=await baseOf(f);
  let src=b;
- if(en!=="off"||cr){src=toCanvas(b,cr);if(ENHANCERS[en])ENHANCERS[en](src);}
- const notes=[];if(cr)notes.push("Cropped");if(en!=="off")notes.push(enLabel(en));
+ if(en!=="off"||cr||f._quad||f._rot){src=toCanvas(b,cr);if(ENHANCERS[en])ENHANCERS[en](src);}
+ const notes=[];if(f._quad)notes.push("Sidha kiya");if(cr)notes.push("Cropped");if(en!=="off")notes.push(enLabel(en));
  const base=f.name.replace(/\.[^.]+$/,"");
  if(orient==="auto")return {blob:await toBlob(src,.93),name:base+".jpg",mime:"image/jpeg",note:notes.join(" · ")};
  const [w,h]=dimsOf(src);
@@ -313,6 +391,26 @@ async function prepareImage(f,orient,paper){
  x.drawImage(src,(cv.width-dw)/2,(cv.height-dh)/2,dw,dh);
  notes.push(orient==="landscape"?"Landscape":"Portrait");
  return {blob:await toBlob(cv,0.92),name:base+".jpg",mime:"image/jpeg",note:notes.join(" · ")};
+}
+async function photosPdf(list){
+ await needPdfLib();
+ const doc=await window.PDFLib.PDFDocument.create(),paper=$("pp").value,orient=$("or").value;
+ let [pw,ph]=PAPER_MM[paper]||PAPER_MM.A4;
+ for(const f of list){
+  const it=await prepareImage(f,"auto",paper),bm=await loadBitmap(it.blob),[w,h]=dimsOf(bm);
+  const land=orient==="landscape"||(orient==="auto"&&w>h);
+  const [a,b]=land?[Math.max(pw,ph),Math.min(pw,ph)]:[Math.min(pw,ph),Math.max(pw,ph)];
+  const W=a*72/25.4,H=b*72/25.4,m=0.04,sc=Math.min(W*(1-2*m)/w,H*(1-2*m)/h);
+  const img=await doc.embedJpg(new Uint8Array(await (await toBlobJpg(it.blob,f)).arrayBuffer()));
+  const pg=doc.addPage([W,H]);pg.drawImage(img,{x:(W-w*sc)/2,y:(H-h*sc)/2,width:w*sc,height:h*sc});
+ }
+ return new Blob([await doc.save()],{type:"application/pdf"});
+}
+// pdf-lib embeds JPEG directly; prepareImage can return a PNG/WebP original, so convert those to JPEG first
+async function toBlobJpg(blob){
+ if(blob.type==="image/jpeg")return blob;
+ const bm=await loadBitmap(blob),[w,h]=dimsOf(bm),c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(bm,0,0);return toBlob(c,.93);
 }
 async function prepare(f){
  const orient=$("or").value,range=files.length===1?selectedPageSpec():"";
@@ -378,9 +476,21 @@ function updatePageControls(){
 function draw(){
  const box=$("flist");box.replaceChildren();
  files.forEach((f,i)=>{const r=document.createElement("div");r.className="file";const s=document.createElement("span");s.textContent=f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";const b=document.createElement("button");b.type="button";b.textContent="✕";b.setAttribute("aria-label","Remove "+f.name);b.onclick=()=>{files.splice(i,1);draw();};const acts=document.createElement("span");acts.className="acts";
-  if(isImg(f)){const c=document.createElement("button");c.type="button";c.className="cropbtn";c.textContent=f._crop?"✂ Crop ✓":"✂ Crop";c.onclick=async()=>{try{const bm=await loadBitmap(f),res=await cropDialog(bm,f._crop,false);if(res){f._crop=res;c.textContent="✂ Crop ✓";$("pvbox").replaceChildren();}}catch(e){say(e.message,"err");}};acts.append(c);}
+  if(isImg(f)){
+   const mkb=(t,fn)=>{const x=document.createElement("button");x.type="button";x.className="cropbtn";x.textContent=t;x.onclick=fn;acts.append(x);return x;};
+   mkb("⟳",()=>{f._rot=((f._rot||0)+90)%360;f._quad=null;f._crop=null;draw();$("pvbox").replaceChildren();});
+   const sb=mkb(f._quad?"📐 Sidha ✓":"📐 Sidha",async()=>{
+    if(f._quad){f._quad=null;f._crop=null;draw();$("pvbox").replaceChildren();return;}
+    try{sb.textContent="…";const q=detectDocQuad(await rotOf(f));
+     if(!q){say("Page ke kone pehchan nahi paye. ✂ Crop se haath se set karein, ya photo mein page ke peeche alag rang ki jagah rakhein.","err");sb.textContent="📐 Sidha";return;}
+     f._quad=q;f._crop=null;if($("en").value==="off")$("en").value="doc";draw();$("pvbox").replaceChildren();say("Page seedha ho gaya. Neeche Print preview se check karein.","ok");
+    }catch(e){say(e.message,"err");sb.textContent="📐 Sidha";}
+   });
+   const c=mkb(f._crop?"✂ Crop ✓":"✂ Crop",async()=>{try{const bm=await baseOf(f),res=await cropDialog(bm,f._crop,false);if(res){f._crop=res;c.textContent="✂ Crop ✓";$("pvbox").replaceChildren();}}catch(e){say(e.message,"err");}});
+  }
   acts.append(b);r.append(s,acts);box.appendChild(r);});
  $("enRow").classList.toggle("hide",!files.some(isImg));
+ $("pdfRow").classList.toggle("hide",!files.some(isImg));
  $("pvbox").replaceChildren();
  $("pv").disabled=!files.length;
  const pg=$("pg"),hint=$("pghint"),one=files.length===1&&isPdf(files[0]);
@@ -407,6 +517,12 @@ drop.ondragover=e=>{e.preventDefault();drop.classList.add("on");};
 drop.ondragleave=()=>drop.classList.remove("on");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");add([...e.dataTransfer.files]);};
 $("pv").onclick=renderPreview;
+$("dlPdf").onclick=async()=>{
+ const imgs=files.filter(isImg);if(!imgs.length)return;const b=$("dlPdf"),t=b.textContent;b.disabled=true;b.textContent="PDF ban rahi hai…";
+ try{const blob=await photosPdf(imgs),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Photos.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+ catch(e){say(e.message||"PDF nahi ban payi.","err");}
+ b.disabled=false;b.textContent=t;
+};
 $("or").onchange=()=>{$("pvbox").replaceChildren();};
 $("en").onchange=()=>{$("pvbox").replaceChildren();};
 $("pg").oninput=()=>{$("pvbox").replaceChildren();};
@@ -761,6 +877,13 @@ $("send").onclick=async()=>{
    say("✅ ID card bhej diya gaya. Office se apna naam batakar print le lein.","ok");
   }else{
    let done=0;
+   if($("toPdf").checked&&files.some(isImg)){
+    const imgs=files.filter(isImg);
+    say("Photos se PDF bana rahe hain…","info");
+    const blob=await photosPdf(imgs);
+    await sendOne({blob,name:(imgs.length===1?imgs[0].name.replace(/\.[^.]+$/,""):"Photos")+".pdf",mime:"application/pdf",note:imgs.length+" photo se PDF"},common);
+    files=files.filter(f=>!isImg(f));done++;draw();
+   }
    for(const f of [...files]){
     say("Taiyar kar rahe hain ("+(done+1)+"/"+(done+files.length)+")… page band na karein.","info");
     const item=await prepare(f);
