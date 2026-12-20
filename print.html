@@ -472,7 +472,40 @@ function detectCrop(b){
    }
   }
  }
- return bestScore>=.48?best:null;
+ return bestScore>=.48?best:detectAxisAlignedCardCrop(b);
+}
+function detectAxisAlignedCardCrop(b){
+ // Fallback for busy backgrounds: score all four card edges instead of
+ // assuming the pixels around the photo border share one background colour.
+ const [W,H]=dimsOf(b),scale=Math.min(1,640/Math.max(W,H)),w=Math.max(24,Math.round(W*scale)),h=Math.max(24,Math.round(H*scale));
+ const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+ const ctx=cv.getContext("2d",{willReadFrequently:true});ctx.drawImage(b,0,0,w,h);
+ const px=ctx.getImageData(0,0,w,h).data,gray=new Uint8Array(w*h);
+ for(let i=0;i<w*h;i++){const j=i*4;gray[i]=(px[j]*.299+px[j+1]*.587+px[j+2]*.114)|0;}
+ // Integral images of horizontal and vertical gradients make rectangle scoring fast.
+ const hi=new Float32Array(w*h),vi=new Float32Array(w*h);
+ for(let y=0;y<h;y++){let sum=0;for(let x=0;x<w;x++){const up=gray[Math.max(0,y-1)*w+x],dn=gray[Math.min(h-1,y+1)*w+x];sum+=Math.abs(dn-up);hi[y*w+x]=sum;}}
+ for(let x=0;x<w;x++){let sum=0;for(let y=0;y<h;y++){const lf=gray[y*w+Math.max(0,x-1)],rt=gray[y*w+Math.min(w-1,x+1)];sum+=Math.abs(rt-lf);vi[x*h+y]=sum;}}
+ const hsum=(y,x,n)=>hi[y*w+x+n-1]-(x?hi[y*w+x-1]:0);
+ const vsum=(x,y,n)=>vi[x*h+y+n-1]-(y?vi[x*h+y-1]:0);
+ let best=null,bestScore=0;
+ const minW=Math.max(56,Math.round(w*.22)),maxW=Math.floor(w*.96),step=Math.max(2,Math.round(w/140));
+ for(let rw=minW;rw<=maxW;rw+=step){
+  const rh=Math.round(rw/1.586);if(rh<40||rh>=h-4)continue;
+  for(let y=2;y<=h-rh-2;y+=step)for(let x=2;x<=w-rw-2;x+=step){
+   let top=0,bottom=0,left=0,right=0;
+   for(let d=-1;d<=1;d++){
+    top+=hsum(y+d,x,rw)/rw;bottom+=hsum(y+rh+d,x,rw)/rw;
+    left+=vsum(x+d,y,rh)/rh;right+=vsum(x+rw+d,y,rh)/rh;
+   }
+   top/=3;bottom/=3;left/=3;right/=3;
+   const avg=(top+bottom+left+right)/4,weak=Math.min(top,bottom,left,right);
+   const score=(avg*.65+weak*.35)/255;
+   if(score>bestScore){bestScore=score;best={cx:(x+rw/2)/scale,cy:(y+rh/2)/scale,w:rw/scale,h:rh/scale,a:0,confidence:score};}
+  }
+ }
+ // Reject weak edge matches rather than silently cropping an unrelated object.
+ return bestScore>=.075?best:null;
 }
 function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function drawCard(ctx,slot,x,y,w,h,auto){
