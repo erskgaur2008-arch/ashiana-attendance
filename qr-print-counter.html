@@ -287,6 +287,27 @@ body{background:#edf3f8;color:#10253d}main{max-width:1600px;padding:12px 14px}
  #dashboard .dashboard-rail .qr-card{grid-column:auto!important}
  #dashboard .queue-panel,#dashboard .dashboard-rail .panel{width:100%!important;min-width:0!important}
 }
+
+/* Final polish: readable header on every screen size, centred QR card. */
+#dashboard .counter-topbar{height:auto;min-height:68px;padding:12px 22px}
+#dashboard .counter-title{min-width:0}
+#dashboard .counter-title>div{min-width:0}
+#dashboard #countername{color:#fff;font-size:20px;font-weight:800;line-height:1.25;letter-spacing:-.3px;overflow-wrap:anywhere}
+#dashboard .counter-title .muted{color:#cfe6ea;font-size:12px;line-height:1.3}
+#dashboard .counter-title p{font-size:12px;line-height:1.35;margin:2px 0 0;color:#cfe6ea;overflow-wrap:anywhere}
+#dashboard .qr-card{grid-template-columns:1fr;justify-items:center;gap:8px;padding:0 0 16px}
+#dashboard .qr-card>*:not(h3){max-width:calc(100% - 28px)}
+#dashboard .qr-card h3,#dashboard .qr-card>p.muted{grid-column:1/-1}
+#dashboard .qr-card #counter-qr{grid-column:1;width:auto;height:auto;display:flex;justify-content:center}
+#dashboard .qr-card canvas,#dashboard .qr-card img{width:160px!important;height:160px!important}
+#dashboard .qr-card #counter-link{display:block;grid-column:1;font-size:11px;text-align:center;margin:0;max-width:100%;word-break:break-all}
+#dashboard .qr-card .actions{grid-column:1;display:flex;flex-wrap:wrap;justify-content:center!important;gap:8px;width:100%}
+#dashboard .qr-card .actions button{flex:1 1 120px;max-width:170px;font-size:13px;padding:10px 12px}
+@media(max-width:600px){
+ #dashboard .counter-topbar{padding:12px!important}
+ #dashboard #countername{font-size:18px}
+ #dashboard .qr-card canvas,#dashboard .qr-card img{width:170px!important;height:170px!important}
+}
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
