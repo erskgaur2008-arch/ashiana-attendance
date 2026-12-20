@@ -472,7 +472,10 @@ function detectCrop(b){
    }
   }
  }
- return bestScore>=.48?best:detectAxisAlignedCardCrop(b);
+ const edgeCrop=detectAxisAlignedCardCrop(b);
+ // Prefer a strong four-edge rectangle over a large foreground blob; busy backgrounds
+ // can otherwise make the whole photo look like one connected component.
+ return edgeCrop&&edgeCrop.confidence>=.075?edgeCrop:(bestScore>=.48?best:null);
 }
 function detectAxisAlignedCardCrop(b){
  // Fallback for busy backgrounds: score all four card edges instead of
