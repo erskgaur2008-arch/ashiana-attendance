@@ -50,13 +50,20 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 #cropModal .crow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #cropModal .crow button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
 #cropModal .crow button.pri{background:var(--g);color:#fff;border-color:var(--g)}
+
+#passportMode .preview{width:100%;max-width:320px;display:block;margin:12px auto;border:1px solid var(--bd);background:#fff;touch-action:none}
+#passportMode .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#passportMode .controls label{margin:4px 0}
+#passportMode .actionrow{display:flex;gap:8px;flex-wrap:wrap}
+#passportMode .actionrow button{flex:1;min-width:130px}
+#passportMode .hint{font-size:13px;color:var(--mut);margin-top:8px}
 </style>
 </head>
 <body>
 <header><b>🖨️ QR se Print</b><span id="hsub">Ashiana Public School · Office print service</span></header>
 <main>
   <div class="card mut">File chunein, details bharein aur bhej dein. Office se print ke baad apna naam batakar le lein.</div>
-  <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button></div>
+  <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button><button type="button" class="tab" id="tabPassport">📷 Passport Photo</button></div>
   <div class="card">
     <div id="docMode">
       <label class="drop" id="drop" for="file">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></label>
@@ -80,6 +87,21 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <label class="chk"><input type="checkbox" id="enId"> ✨ Photo saaf karein (andheri / dhundhli photo ke liye)</label>
       <canvas id="idcv" width="2480" height="3508"></canvas>
       <div class="mut">Upar dikha page hi print hoga (A4).</div>
+    </div>
+
+    <div id="passportMode" class="hide">
+      <div class="mut">Passport size photo banayein. Default size 35 × 45 mm hai. Photo upload ya camera se capture karein, phir crop ko adjust karein.</div>
+      <label for="passportFile" class="drop">📷 Photo upload / capture karein</label>
+      <input id="passportFile" type="file" accept="image/*" capture="user">
+      <div class="controls">
+        <div><label for="passportZoom">Zoom</label><input id="passportZoom" type="range" min="1" max="3" step=".01" value="1"></div>
+        <div><label for="passportSize">Photo size</label><select id="passportSize"><option value="35x45">35 × 45 mm (Standard)</option><option value="2x2">2 × 2 inch</option></select></div>
+      </div>
+      <div class="actionrow"><button type="button" class="btn2" id="passportRotate">↻ Rotate</button><button type="button" class="btn2" id="passportReset">Reset crop</button></div>
+      <canvas id="passportPreview" class="preview" width="413" height="531"></canvas>
+      <div class="hint">Photo par ungli/mouse se drag karke position set karein. Zoom slider se size adjust karein. A4 sheet par maximum photos automatic arrange hongi.</div>
+      <div class="actionrow"><button type="button" class="btn2" id="passportPdf" disabled>⬇ Download A4 PDF</button><button type="button" class="btn2" id="passportPrint" disabled>🖨 Print A4 sheet</button></div>
+      <div id="passportStatus" class="hint" role="status"></div>
     </div>
     <label for="nm">Aapka naam *</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Naam (student ho to class bhi likhein)">
 
@@ -692,17 +714,58 @@ async function cropSlot(k){
 }
 $("cropF").onclick=()=>cropSlot("front");$("cropB").onclick=()=>cropSlot("back");
 
+
+/* ---------- independent passport photo maker ---------- */
+const passport={image:null,zoom:1,rotation:0,offsetX:0,offsetY:0,drag:null};
+const passportCanvas=$("passportPreview"),passportCtx=passportCanvas.getContext("2d");
+function passportDims(){return $("passportSize").value==="2x2"?[600,600]:[413,531];}
+function passportDraw(){
+ const [w,h]=passportDims();passportCanvas.width=w;passportCanvas.height=h;
+ passportCtx.fillStyle="#fff";passportCtx.fillRect(0,0,w,h);
+ if(!passport.image){passportCtx.fillStyle="#94a3b8";passportCtx.font="16px sans-serif";passportCtx.textAlign="center";passportCtx.fillText("Photo upload karein",w/2,h/2);$("passportPdf").disabled=$("passportPrint").disabled=true;return;}
+ const im=passport.image,iw=im.naturalWidth||im.width,ih=im.naturalHeight||im.height,rot=passport.rotation*Math.PI/180;
+ passportCtx.save();passportCtx.translate(w/2+passport.offsetX,h/2+passport.offsetY);passportCtx.rotate(rot);
+ const rw=Math.abs(Math.cos(rot))*iw+Math.abs(Math.sin(rot))*ih,rh=Math.abs(Math.sin(rot))*iw+Math.abs(Math.cos(rot))*ih;
+ const scale=Math.max(w/rw,h/rh)*passport.zoom;
+ passportCtx.drawImage(im,-iw*scale/2,-ih*scale/2,iw*scale,ih*scale);
+ passportCtx.restore();$("passportPdf").disabled=$("passportPrint").disabled=false;
+}
+$("passportFile").onchange=async e=>{const file=e.target.files&&e.target.files[0];if(!file)return;if(!file.type.startsWith("image/")){ $("passportStatus").textContent="Kripya image file chunein.";return;}try{passport.image=await loadBitmap(file);passport.zoom=1;passport.rotation=0;passport.offsetX=0;passport.offsetY=0;$("passportZoom").value="1";$("passportStatus").textContent="Photo ready. Drag/zoom karke crop set karein.";passportDraw();}catch(err){$("passportStatus").textContent=err.message;}};
+$("passportZoom").oninput=e=>{passport.zoom=Number(e.target.value);passportDraw();};
+$("passportRotate").onclick=()=>{passport.rotation=(passport.rotation+90)%360;passportDraw();};
+$("passportReset").onclick=()=>{passport.zoom=1;passport.rotation=0;passport.offsetX=0;passport.offsetY=0;$("passportZoom").value="1";passportDraw();};
+function passportPointer(e){const r=passportCanvas.getBoundingClientRect();return {x:(e.clientX-r.left)*passportCanvas.width/r.width,y:(e.clientY-r.top)*passportCanvas.height/r.height};}
+passportCanvas.addEventListener("pointerdown",e=>{if(!passport.image)return;passportCanvas.setPointerCapture(e.pointerId);passport.drag=passportPointer(e);});
+passportCanvas.addEventListener("pointermove",e=>{if(!passport.drag)return;const p=passportPointer(e);passport.offsetX+=p.x-passport.drag.x;passport.offsetY+=p.y-passport.drag.y;passport.drag=p;passportDraw();});
+passportCanvas.addEventListener("pointerup",()=>passport.drag=null);passportCanvas.addEventListener("pointercancel",()=>passport.drag=null);
+$("passportSize").onchange=passportDraw;
+async function passportA4Blob(){
+ if(!passport.image)throw Error("Pehle photo upload karein.");
+ const [pw,ph]=passportDims(),dpi=300,mm= v=>Math.round(v/25.4*dpi),sw=mm(210),sh=mm(297),margin=mm(8),gap=mm(3),cw=mm($("passportSize").value==="2x2"?50.8:35),ch=mm($("passportSize").value==="2x2"?50.8:45);
+ const sheet=document.createElement("canvas");sheet.width=sw;sheet.height=sh;const c=sheet.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,sw,sh);
+ const cols=Math.max(1,Math.floor((sw-2*margin+gap)/(cw+gap))),rows=Math.max(1,Math.floor((sh-2*margin+gap)/(ch+gap))),total=cols*rows;
+ for(let i=0;i<total;i++){const x=margin+(i%cols)*(cw+gap),y=margin+Math.floor(i/cols)*(ch+gap);c.drawImage(passportCanvas,x,y,cw,ch);c.strokeStyle="#cbd5e1";c.lineWidth=2;c.strokeRect(x,y,cw,ch);}
+ return await toBlob(sheet,.98);
+}
+async function passportPdfBlob(){
+ const jpg=await passportA4Blob();await needPdfLib();const doc=await PDFLib.PDFDocument.create(),page=doc.addPage([595.276,841.89]),img=await doc.embedJpg(await jpg.arrayBuffer());page.drawImage(img,{x:0,y:0,width:595.276,height:841.89});return new Blob([await doc.save()],{type:"application/pdf"});
+}
+$("passportPdf").onclick=async()=>{const b=$("passportPdf");b.disabled=true;try{const pdf=await passportPdfBlob(),u=URL.createObjectURL(pdf),a=document.createElement("a");a.href=u;a.download="passport-photo-A4.pdf";a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);$("passportStatus").textContent="A4 PDF download ho gaya.";}catch(e){$("passportStatus").textContent=e.message||"PDF nahi ban paya.";}finally{b.disabled=false;}};
+$("passportPrint").onclick=async()=>{const b=$("passportPrint");b.disabled=true;try{const pdf=await passportPdfBlob(),u=URL.createObjectURL(pdf),w=window.open(u,"_blank");if(!w){$("passportStatus").textContent="Pop-up allow karein, phir Print dobara dabayein.";}else{$("passportStatus").textContent="PDF print window mein khul gaya. Wahan Print karein.";setTimeout(()=>URL.revokeObjectURL(u),60000);}}catch(e){$("passportStatus").textContent=e.message||"Print sheet nahi ban payi.";}finally{b.disabled=false;}};
+passportDraw();
+
 /* ---------- mode switch ---------- */
 function setMode(m){
  mode=m;
- $("docMode").classList.toggle("hide",m!=="doc");$("idMode").classList.toggle("hide",m!=="id");
- $("tabDoc").classList.toggle("on",m==="doc");$("tabId").classList.toggle("on",m==="id");
- $("paperWrap").classList.toggle("hide",m==="id");
+ $("docMode").classList.toggle("hide",m!=="doc");$("idMode").classList.toggle("hide",m!=="id");$("passportMode").classList.toggle("hide",m!=="passport");
+ $("tabDoc").classList.toggle("on",m==="doc");$("tabId").classList.toggle("on",m==="id");$("tabPassport").classList.toggle("on",m==="passport");
+ $("paperWrap").classList.toggle("hide",m==="id"||m==="passport");
  $("out").replaceChildren();
  if(m==="id")renderId();
 }
 $("tabDoc").onclick=()=>setMode("doc");
 $("tabId").onclick=()=>setMode("id");
+$("tabPassport").onclick=()=>setMode("passport");
 
 /* ---------- server calls & send ---------- */
 const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice(0,64);
