@@ -62,6 +62,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <label class="drop" id="drop" for="file">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></label>
       <input type="file" id="file" multiple hidden accept=".pdf,image/jpeg,image/png,image/webp,.txt,.doc,.docx,.ppt,.pptx">
       <div id="flist"></div>
+      <div id="pdfRow" class="hide"><label class="chk"><input type="checkbox" id="toPdf"> 📑 Photos se PDF banao (sab photos ek PDF me, har photo ka alag page)</label><button type="button" class="btn2" id="dlPdf">⬇ Photo PDF download karein</button></div>
       <div class="mut" id="docTip">Photo chunne par: 📐 Sidha = page apne aap seedha + saaf, ✂ Crop = haath se kaatna, ⟳ = ghumana.</div>
       <div class="row">
         <div><label for="or">Page orientation</label><select id="or"><option value="auto">Auto (file jaisi)</option><option value="portrait">Portrait (khadi)</option><option value="landscape">Landscape (leti)</option></select></div>
@@ -391,6 +392,26 @@ async function prepareImage(f,orient,paper){
  notes.push(orient==="landscape"?"Landscape":"Portrait");
  return {blob:await toBlob(cv,0.92),name:base+".jpg",mime:"image/jpeg",note:notes.join(" · ")};
 }
+async function photosPdf(list){
+ await needPdfLib();
+ const doc=await window.PDFLib.PDFDocument.create(),paper=$("pp").value,orient=$("or").value;
+ let [pw,ph]=PAPER_MM[paper]||PAPER_MM.A4;
+ for(const f of list){
+  const it=await prepareImage(f,"auto",paper),bm=await loadBitmap(it.blob),[w,h]=dimsOf(bm);
+  const land=orient==="landscape"||(orient==="auto"&&w>h);
+  const [a,b]=land?[Math.max(pw,ph),Math.min(pw,ph)]:[Math.min(pw,ph),Math.max(pw,ph)];
+  const W=a*72/25.4,H=b*72/25.4,m=0.04,sc=Math.min(W*(1-2*m)/w,H*(1-2*m)/h);
+  const img=await doc.embedJpg(new Uint8Array(await (await toBlobJpg(it.blob,f)).arrayBuffer()));
+  const pg=doc.addPage([W,H]);pg.drawImage(img,{x:(W-w*sc)/2,y:(H-h*sc)/2,width:w*sc,height:h*sc});
+ }
+ return new Blob([await doc.save()],{type:"application/pdf"});
+}
+// pdf-lib embeds JPEG directly; prepareImage can return a PNG/WebP original, so convert those to JPEG first
+async function toBlobJpg(blob){
+ if(blob.type==="image/jpeg")return blob;
+ const bm=await loadBitmap(blob),[w,h]=dimsOf(bm),c=document.createElement("canvas");c.width=w;c.height=h;
+ const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,h);x.drawImage(bm,0,0);return toBlob(c,.93);
+}
 async function prepare(f){
  const orient=$("or").value,range=files.length===1?selectedPageSpec():"";
  if(isPdf(f))return preparePdf(f,range,orient);
@@ -469,6 +490,7 @@ function draw(){
   }
   acts.append(b);r.append(s,acts);box.appendChild(r);});
  $("enRow").classList.toggle("hide",!files.some(isImg));
+ $("pdfRow").classList.toggle("hide",!files.some(isImg));
  $("pvbox").replaceChildren();
  $("pv").disabled=!files.length;
  const pg=$("pg"),hint=$("pghint"),one=files.length===1&&isPdf(files[0]);
@@ -495,6 +517,12 @@ drop.ondragover=e=>{e.preventDefault();drop.classList.add("on");};
 drop.ondragleave=()=>drop.classList.remove("on");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");add([...e.dataTransfer.files]);};
 $("pv").onclick=renderPreview;
+$("dlPdf").onclick=async()=>{
+ const imgs=files.filter(isImg);if(!imgs.length)return;const b=$("dlPdf"),t=b.textContent;b.disabled=true;b.textContent="PDF ban rahi hai…";
+ try{const blob=await photosPdf(imgs),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Photos.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+ catch(e){say(e.message||"PDF nahi ban payi.","err");}
+ b.disabled=false;b.textContent=t;
+};
 $("or").onchange=()=>{$("pvbox").replaceChildren();};
 $("en").onchange=()=>{$("pvbox").replaceChildren();};
 $("pg").oninput=()=>{$("pvbox").replaceChildren();};
@@ -849,6 +877,13 @@ $("send").onclick=async()=>{
    say("✅ ID card bhej diya gaya. Office se apna naam batakar print le lein.","ok");
   }else{
    let done=0;
+   if($("toPdf").checked&&files.some(isImg)){
+    const imgs=files.filter(isImg);
+    say("Photos se PDF bana rahe hain…","info");
+    const blob=await photosPdf(imgs);
+    await sendOne({blob,name:(imgs.length===1?imgs[0].name.replace(/\.[^.]+$/,""):"Photos")+".pdf",mime:"application/pdf",note:imgs.length+" photo se PDF"},common);
+    files=files.filter(f=>!isImg(f));done++;draw();
+   }
    for(const f of [...files]){
     say("Taiyar kar rahe hain ("+(done+1)+"/"+(done+files.length)+")… page band na karein.","info");
     const item=await prepare(f);
