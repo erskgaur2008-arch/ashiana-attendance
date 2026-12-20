@@ -43,6 +43,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 .file .acts{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .file .acts .cropbtn{color:var(--g);border:1px solid var(--bd);border-radius:8px;padding:2px 9px;background:#fff}
 .slot .acts{display:flex;gap:6px}
+.slot .fine{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}.slot .fine b{min-width:44px;text-align:center;font-size:14px}
 #cropModal{position:fixed;inset:0;z-index:50;background:rgba(2,20,42,.88);display:flex;align-items:center;justify-content:center;padding:12px}
 #cropModal .cbox{display:flex;flex-direction:column;gap:10px;align-items:center;max-width:100%}
 #cropModal canvas{touch-action:none;background:#000;border-radius:8px;max-width:100%}
@@ -73,8 +74,8 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
     </div>
     <div id="idMode" class="hide">
       <div class="mut">ID card ki photo chunein. Card tedha ya table par rakha ho to bhi apne aap pehchan kar seedha aur crop hokar A4 page par asli size (85.6 × 54 mm) mein aayega.</div>
-      <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ Ghumayein</button></span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"></div>
-      <div class="slot"><div class="top"><b>Peeche ka hissa (Back)</b><span class="acts"><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ Ghumayein</button></span></div><input type="file" id="fB" accept="image/jpeg,image/png,image/webp"></div>
+      <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ Ghumayein</button></span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"><div class="fine"><span class="mut">Seedha karein:</span><button type="button" id="lessF" aria-label="1 degree left">−1°</button><b id="angleF">0°</b><button type="button" id="moreF" aria-label="1 degree right">+1°</button><button type="button" id="resetF">Reset</button></div></div>
+      <div class="slot"><div class="top"><b>Peeche ka hissa (Back)</b><span class="acts"><button type="button" id="cropB">✂ Crop</button><button type="button" id="rotB">↻ Ghumayein</button></span></div><input type="file" id="fB" accept="image/jpeg,image/png,image/webp"><div class="fine"><span class="mut">Seedha karein:</span><button type="button" id="lessB" aria-label="1 degree left">−1°</button><b id="angleB">0°</b><button type="button" id="moreB" aria-label="1 degree right">+1°</button><button type="button" id="resetB">Reset</button></div></div>
       <label class="chk"><input type="checkbox" id="ac" checked> Auto crop + seedha karein (card apne aap detect hoga)</label>
       <label class="chk"><input type="checkbox" id="enId"> ✨ Photo saaf karein (andheri / dhundhli photo ke liye)</label>
       <canvas id="idcv" width="2480" height="3508"></canvas>
@@ -611,6 +612,7 @@ $("rotF").onclick=()=>{slots.front.rot+=90;renderId();};
 $("rotB").onclick=()=>{slots.back.rot+=90;renderId();};
 function bindFineRotation(key){
  const cap=key==="front"?"F":"B",slot=slots[key],label=$("angle"+cap);
+ if(!label||!$("less"+cap)||!$("more"+cap)||!$("reset"+cap)||!$("rot"+cap))return; // never let a missing control break the whole page
  const update=()=>{label.textContent=((slot.rot%360)+360)%360+"°";renderId();};
  $("less"+cap).onclick=()=>{slot.rot-=1;update();};
  $("more"+cap).onclick=()=>{slot.rot+=1;update();};
