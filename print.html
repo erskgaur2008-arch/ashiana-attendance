@@ -408,7 +408,7 @@ $("pgMode").onchange=()=>{updatePageControls();$("pvbox").replaceChildren();};
 
 /* ---------- ID card mode ---------- */
 const slots={front:{bmp:null,crop:null,rot:0,enh:null},back:{bmp:null,crop:null,rot:0,enh:null}};
-function detectCrop(b){
+function detectCropRaw(b){
  // Detect the card as one foreground object against the photo background.
  // Several thresholds are tried because lighting, shadows and coloured tables vary.
  const [W,H]=dimsOf(b),scale=Math.min(1,640/Math.max(W,H)),w=Math.max(24,Math.round(W*scale)),h=Math.max(24,Math.round(H*scale));
@@ -480,6 +480,8 @@ function detectCrop(b){
    }
   }
  }
+ // A clean, correctly-proportioned (1.586:1) foreground blob is the most precise result and keeps the card tilt.
+ if(best&&bestScore>=.93)return best;
  const brightCrop=detectBrightCardCrop(b);
  if(brightCrop&&brightCrop.confidence>=.60)return brightCrop;
  const edgeCrop=detectAxisAlignedCardCrop(b);
@@ -487,6 +489,62 @@ function detectCrop(b){
  // can otherwise make the whole photo look like one connected component.
  return edgeCrop&&edgeCrop.confidence>=.075?edgeCrop:(bestScore>=.48?best:null);
 }
+
+function refineCropEdges(b,crop){
+ // Snap each side of a detected card rectangle onto the real card edge (strongest straight light/dark
+ // change near that side), so no table/fabric ring is left around the card. Also fine-tunes the tilt a little.
+ try{
+  const [W,H]=dimsOf(b),sc=Math.min(1,900/Math.max(W,H)),w=Math.max(24,Math.round(W*sc)),h=Math.max(24,Math.round(H*sc));
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+  const ctx=cv.getContext("2d",{willReadFrequently:true});ctx.drawImage(b,0,0,w,h);
+  const px=ctx.getImageData(0,0,w,h).data,L=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++)L[i]=px[i*4]*.299+px[i*4+1]*.587+px[i*4+2]*.114;
+  const lum=(x,y)=>{
+   if(x<0||y<0||x>w-1.001||y>h-1.001)return -1;
+   const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=y0*w+x0;
+   return (L[i]*(1-fx)+L[i+1]*fx)*(1-fy)+(L[i+w]*(1-fx)+L[i+w+1]*fx)*fy;
+  };
+  const cx=crop.cx*sc,cy=crop.cy*sc,cw=crop.w*sc,ch=crop.h*sc;
+  const G=Math.max(1.5,Math.min(cw,ch)*.006);
+  // best inward shift (px, scaled) for one side. side: 0:+u 1:-u 2:+v 3:-v
+  const sideBest=(a,side)=>{
+   const ux=Math.cos(a),uy=Math.sin(a),vx=-Math.sin(a),vy=Math.cos(a);
+   const alongU=side<2,half=(alongU?cw:ch)/2,tHalf=(alongU?ch:cw)/2,dim=alongU?cw:ch;
+   const sg=side%2===0?1:-1,nx=(alongU?ux:vx)*sg,ny=(alongU?uy:vy)*sg,tx=alongU?vx:ux,ty=alongU?vy:uy;
+   const px0=cx+nx*half,py0=cy+ny*half,lo=-dim*.03,hi=dim*.07,step=Math.max(.5,dim/400);
+   let bestE=-1,bestD=0,e0=0;
+   for(let d=lo;d<=hi;d+=step){
+    const diffs=[];
+    for(let k=0;k<36;k++){
+     const tau=((k+.5)/36*1.6-.8)*tHalf,qx=px0+tx*tau-nx*d,qy=py0+ty*tau-ny*d;
+     const o=lum(qx+nx*G,qy+ny*G),i2=lum(qx-nx*G,qy-ny*G);
+     if(o<0||i2<0)continue;
+     diffs.push(i2-o);
+    }
+    if(diffs.length<18)continue;
+    diffs.sort((p,q)=>p-q);
+    const m=Math.floor(diffs.length*.2),core=diffs.slice(m,diffs.length-m),e=Math.abs(core.reduce((p,q)=>p+q,0)/core.length);
+    if(Math.abs(d)<step)e0=e;
+    if(e>bestE){bestE=e;bestD=d;}
+   }
+   return {d:bestD,e:bestE,e0};
+  };
+  let bestA=crop.a,bestSum=-1,bestSides=null;
+  for(let da=-3;da<=3;da+=1){
+   const a=crop.a+da*Math.PI/180,sides=[0,1,2,3].map(k=>sideBest(a,k)),sum=sides.reduce((p,q)=>p+q.e,0);
+   if(sum>bestSum){bestSum=sum;bestA=a;bestSides=sides;}
+  }
+  if(!bestSides)return crop;
+  // Only move a side when its edge is clear and clearly stronger than the current position.
+  const sh=bestSides.map(x=>(x.e>=7&&x.e>=x.e0*1.15)?x.d:0);
+  const nw=cw-sh[0]-sh[1],nh=ch-sh[2]-sh[3];
+  if(nw<cw*.7||nh<ch*.7||nw<=0||nh<=0)return crop;
+  const ux=Math.cos(bestA),uy=Math.sin(bestA),vx=-Math.sin(bestA),vy=Math.cos(bestA),du=(sh[1]-sh[0])/2,dv=(sh[3]-sh[2])/2;
+  const ins=Math.min(nw,nh)*.004;
+  return {cx:(cx+ux*du+vx*dv)/sc,cy:(cy+uy*du+vy*dv)/sc,w:(nw-2*ins)/sc,h:(nh-2*ins)/sc,a:bestA,confidence:crop.confidence};
+ }catch(_){return crop;}
+}
+function detectCrop(b){const c=detectCropRaw(b);return c&&!window.__noRefine?refineCropEdges(b,c):c;}
 function detectBrightCardCrop(b){
  // A secondary detector for cards with a pale printed face on a cluttered scene.
  // It isolates the connected low-saturation bright paper area, then expands to
