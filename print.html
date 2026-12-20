@@ -23,6 +23,8 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 .file button{background:none;border:0;color:#be123c;font-weight:700;cursor:pointer}
 #send{width:100%;margin-top:16px;background:var(--g);color:#fff;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:800;cursor:pointer}
 #send:disabled{opacity:.55}
+#tPrint{width:100%;background:var(--g);color:#fff;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:800;cursor:pointer}#tPrint:disabled{opacity:.55}
+body.tool{background:transparent}body.tool .card{box-shadow:none;border:0;padding:0;background:transparent}body.tool #pdfRow>label{display:none}
 .msg{margin-top:12px;padding:12px;border-radius:12px;font-size:14px}
 .err{background:#ffe4e6;color:#9f1239}.ok{background:#d1fae5;color:#065f46}.info{background:#e0f2fe;color:#075985}
 .mut{color:var(--mut);font-size:13px}
@@ -40,6 +42,9 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 #idcv{width:100%;border:1px solid var(--bd);border-radius:8px;margin-top:10px;background:#fff}
 .chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px}.chk input{width:auto}
 .hide{display:none!important}
+body.tool header,body.tool #intro,body.tool .tabs,body.tool #nmBox,body.tool #cpWrap,body.tool #exRow,body.tool #clRow,body.tool #ntBox,body.tool #send,body.tool main>p.mut{display:none!important}
+body.tool #toolActs{display:grid!important;gap:8px;margin-top:12px}body.tool main{padding-top:6px}
+body.tool #pp,body.tool #paperWrap{display:block}
 .file .acts{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .file .acts .cropbtn{color:var(--g);border:1px solid var(--bd);border-radius:8px;padding:2px 9px;background:#fff}
 .slot .acts{display:flex;gap:6px}
@@ -55,7 +60,7 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
 <body>
 <header><b>🖨️ QR se Print</b><span id="hsub">Ashiana Public School · Office print service</span></header>
 <main>
-  <div class="card mut">File chunein, details bharein aur bhej dein. Office se print ke baad apna naam batakar le lein.</div>
+  <div class="card mut" id="intro">File chunein, details bharein aur bhej dein. Office se print ke baad apna naam batakar le lein.</div>
   <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button><button type="button" class="tab" id="tabPp">🧑 Passport photo</button></div>
   <div class="card">
     <div id="docMode">
@@ -85,21 +90,22 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <div class="mut">Upar dikha page hi print hoga (A4).</div>
     </div>
     <div id="commonBox">
-    <label for="nm">Aapka naam *</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Naam (student ho to class bhi likhein)">
+    <div id="nmBox"><label for="nm">Aapka naam *</label><input id="nm" maxlength="80" autocomplete="name" placeholder="Naam (student ho to class bhi likhein)"></div>
 
     <div class="row">
-      <div><label for="cp">Copies</label><input id="cp" type="number" min="1" max="200" value="1" inputmode="numeric"></div>
+      <div id="cpWrap"><label for="cp">Copies</label><input id="cp" type="number" min="1" max="200" value="1" inputmode="numeric"></div>
       <div id="paperWrap"><label for="pp">Paper</label><select id="pp"><option>A4</option><option>A3</option><option>Legal</option><option>Photo 4x6</option></select></div>
     </div>
-    <div class="row">
+    <div class="row" id="exRow">
       <div style="grid-column:1/-1"><label for="ex">File kitni der baad delete ho?</label><select id="ex"><option value="">Default (shop ki setting)</option><option value="0">Print hote hi</option><option value="60">1 ghanta</option><option value="360">6 ghante</option><option value="1440">24 ghante</option><option value="10080">7 din</option></select><div class="hint" style="font-size:12px;opacity:.7;margin-top:4px">Delete hone ke baad file dobara print nahi ho sakti.</div></div>
     </div>
-    <div class="row">
+    <div class="row" id="clRow">
       <div><label for="cl">Rang</label><select id="cl"><option value="0">Black &amp; White</option><option value="1">Colour</option></select></div>
       <div><label for="dx">Side</label><select id="dx"><option value="0">Single side</option><option value="1">Dono side</option></select></div>
     </div>
-    <label for="nt">Note (optional)</label><textarea id="nt" rows="2" maxlength="400" placeholder="Jaise: sirf page 1 se 5"></textarea>
+    <div id="ntBox"><label for="nt">Note (optional)</label><textarea id="nt" rows="2" maxlength="400" placeholder="Jaise: sirf page 1 se 5"></textarea></div>
     <button id="send" type="button">Print ke liye bhejein</button>
+    <div id="toolActs" class="hide"><button type="button" id="tPrint">🖨 Print karein</button><button type="button" class="btn2" id="tPdf">⬇ PDF download</button></div>
     </div>
     <div id="out" role="status"></div>
   </div>
@@ -392,18 +398,20 @@ async function prepareImage(f,orient,paper){
  notes.push(orient==="landscape"?"Landscape":"Portrait");
  return {blob:await toBlob(cv,0.92),name:base+".jpg",mime:"image/jpeg",note:notes.join(" · ")};
 }
+async function addImagePage(doc,f){
+ const paper=$("pp").value,orient=$("or").value;
+ let [pw,ph]=PAPER_MM[paper]||PAPER_MM.A4;
+ const it=await prepareImage(f,"auto",paper),bm=await loadBitmap(it.blob),[w,h]=dimsOf(bm);
+ const land=orient==="landscape"||(orient==="auto"&&w>h);
+ const [a,b]=land?[Math.max(pw,ph),Math.min(pw,ph)]:[Math.min(pw,ph),Math.max(pw,ph)];
+ const W=a*72/25.4,H=b*72/25.4,m=0.04,sc=Math.min(W*(1-2*m)/w,H*(1-2*m)/h);
+ const img=await doc.embedJpg(new Uint8Array(await (await toBlobJpg(it.blob,f)).arrayBuffer()));
+ const pg=doc.addPage([W,H]);pg.drawImage(img,{x:(W-w*sc)/2,y:(H-h*sc)/2,width:w*sc,height:h*sc});
+}
 async function photosPdf(list){
  await needPdfLib();
- const doc=await window.PDFLib.PDFDocument.create(),paper=$("pp").value,orient=$("or").value;
- let [pw,ph]=PAPER_MM[paper]||PAPER_MM.A4;
- for(const f of list){
-  const it=await prepareImage(f,"auto",paper),bm=await loadBitmap(it.blob),[w,h]=dimsOf(bm);
-  const land=orient==="landscape"||(orient==="auto"&&w>h);
-  const [a,b]=land?[Math.max(pw,ph),Math.min(pw,ph)]:[Math.min(pw,ph),Math.max(pw,ph)];
-  const W=a*72/25.4,H=b*72/25.4,m=0.04,sc=Math.min(W*(1-2*m)/w,H*(1-2*m)/h);
-  const img=await doc.embedJpg(new Uint8Array(await (await toBlobJpg(it.blob,f)).arrayBuffer()));
-  const pg=doc.addPage([W,H]);pg.drawImage(img,{x:(W-w*sc)/2,y:(H-h*sc)/2,width:w*sc,height:h*sc});
- }
+ const doc=await window.PDFLib.PDFDocument.create();
+ for(const f of list)await addImagePage(doc,f);
  return new Blob([await doc.save()],{type:"application/pdf"});
 }
 // pdf-lib embeds JPEG directly; prepareImage can return a PNG/WebP original, so convert those to JPEG first
@@ -840,7 +848,32 @@ function initPp(){
 
 /* ---------- server calls & send ---------- */
 const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice(0,64);
+const TOOL=new URLSearchParams(location.search).get("tool");
+async function toolPdf(){
+ await needPdfLib();const PL=window.PDFLib,out=await PL.PDFDocument.create();
+ if(mode==="id"){
+  renderId();const img=await out.embedJpg(new Uint8Array(await(await toBlob($("idcv"),0.93)).arrayBuffer())),pg=out.addPage([595.28,841.89]);
+  pg.drawImage(img,{x:0,y:0,width:595.28,height:841.89});
+ }else{
+  if(!files.length)throw Error("Pehle koi file chunein.");
+  for(const f of files){
+   if(isPdf(f)){const it=await preparePdf(f,files.length===1?selectedPageSpec():"",$("or").value),src=await PL.PDFDocument.load(await it.blob.arrayBuffer());(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));}
+   else if(isImg(f))await addImagePage(out,f);
+   else throw Error("Word/PowerPoint/text yahan se print nahi hote. Unhe PDF banakar chunein.");
+  }
+ }
+ return new Blob([await out.save()],{type:"application/pdf"});
+}
+function toolRun(btn,fn){return async()=>{const t=btn.textContent;btn.disabled=true;btn.textContent="Ban raha hai…";try{await fn(await toolPdf());}catch(e){say(e.message||"Kuch galat ho gaya.","err");}btn.disabled=false;btn.textContent=t;};}
+if(TOOL==="doc"||TOOL==="id"){
+ document.body.classList.add("tool");setMode(TOOL);
+ $("tPdf").onclick=toolRun($("tPdf"),b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(TOOL==="id"?"ID-card":"Document")+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);});
+ $("tPrint").onclick=toolRun($("tPrint"),b=>{const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";fr.src=URL.createObjectURL(b);document.body.append(fr);fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){window.open(fr.src,"_blank");}setTimeout(()=>fr.remove(),60000);};});
+ const tell=()=>{try{parent.postMessage({printTool:TOOL,h:document.documentElement.scrollHeight},location.origin);}catch(_){}};
+ new ResizeObserver(tell).observe(document.body);tell();
+}
 (async()=>{
+ if(TOOL)return;
  try{
   const d=await call({action:"station-info",station_id:stationId||undefined});
   $("hsub").textContent="Ashiana Public School · "+d.name;
