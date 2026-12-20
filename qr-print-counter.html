@@ -332,6 +332,21 @@ body.menu-locked{overflow:hidden}
  @keyframes menuFade{from{opacity:0}to{opacity:1}}
 }
 @media(prefers-reduced-motion:reduce){#dashboard .sidebar,#dashboard .sidebar.mobile-open{transition:none!important}.menu-backdrop{animation:none!important}}
+
+/* Printer settings: compact card, visible Save button, roomier layout on mid-size/desktop-mode screens. */
+#dashboard #printer-settings .actions{display:flex!important;margin:2px 0 0}
+#dashboard #printer-settings .actions button{width:100%;padding:10px 12px;font-size:13px}
+#dashboard #printer-settings select{margin:4px 0 10px!important;min-height:38px}
+#dashboard #printer-settings label{display:block;font-size:12px}
+#dashboard #printer-settings .muted{font-size:11px;line-height:1.4;margin:6px 0 0}
+#dashboard #printer-settings #printer-msg:empty{display:none}
+#dashboard #printer-settings>h3+.muted{margin:0 0 10px}
+#dashboard .qr-card #counter-link{min-width:0;width:calc(100% - 28px);overflow-wrap:anywhere}
+@media(min-width:761px) and (max-width:1180px){
+ #dashboard .dashboard-grid{grid-template-columns:minmax(0,1fr)!important}
+ #dashboard .dashboard-rail{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start}
+ #dashboard .dashboard-rail .qr-card{grid-column:auto!important}
+}
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
