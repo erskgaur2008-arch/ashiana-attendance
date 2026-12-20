@@ -88,6 +88,9 @@ input,select,textarea{width:100%;padding:12px;border:1px solid var(--bd);border-
       <div id="paperWrap"><label for="pp">Paper</label><select id="pp"><option>A4</option><option>A3</option><option>Legal</option><option>Photo 4x6</option></select></div>
     </div>
     <div class="row">
+      <div style="grid-column:1/-1"><label for="ex">File kitni der baad delete ho?</label><select id="ex"><option value="">Default (shop ki setting)</option><option value="0">Print hote hi</option><option value="60">1 ghanta</option><option value="360">6 ghante</option><option value="1440">24 ghante</option><option value="10080">7 din</option></select><div class="hint" style="font-size:12px;opacity:.7;margin-top:4px">Delete hone ke baad file dobara print nahi ho sakti.</div></div>
+    </div>
+    <div class="row">
       <div><label for="cl">Rang</label><select id="cl"><option value="0">Black &amp; White</option><option value="1">Colour</option></select></div>
       <div><label for="dx">Side</label><select id="dx"><option value="0">Single side</option><option value="1">Dono side</option></select></div>
     </div>
@@ -720,7 +723,7 @@ async function call(body){
 async function sendOne(item,common){
  if(item.blob.size>MAX)throw Error("\""+item.name+"\" 15 MB se badi ho gayi. Kam pages chunein ya choti file bhejein.");
  const note=[item.note,common.note].filter(Boolean).join(" | ").slice(0,500);
- const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,note});
+ const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,expire_minutes:common.expire===""?undefined:Number(common.expire),note});
  const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,item.blob,{contentType:item.mime});
  if(up.error)throw Error("File upload nahi ho payi. Dobara koshish karein.");
  await call({action:"finalize",job_id:job.job_id});
@@ -730,7 +733,7 @@ $("send").onclick=async()=>{
  if(name.length<2)return say("Apna naam likhein.","err");
  if(mode==="doc"&&!files.length)return say("Pehle koi file chunein.","err");
  if(mode==="id"&&!slots.front.bmp)return say("Pehle ID card ki Front photo chunein.","err");
- const common={name,copies:Math.max(1,Math.min(200,parseInt($("cp").value,10)||1)),paper:$("pp").value,color:$("cl").value==="1",duplex:$("dx").value==="1",note:$("nt").value.trim()};
+ const common={name,copies:Math.max(1,Math.min(200,parseInt($("cp").value,10)||1)),paper:$("pp").value,color:$("cl").value==="1",duplex:$("dx").value==="1",expire:$("ex").value,note:$("nt").value.trim()};
  btn.disabled=true;
  try{
   if(mode==="id"){

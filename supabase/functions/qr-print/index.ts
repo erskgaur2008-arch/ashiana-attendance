@@ -68,6 +68,17 @@ Deno.serve(async (req) => {
     await admin.from("qr_print_events").insert(rows.map((r) => ({ job_id: r.id, customer_name: r.customer_name, file_name: r.file_name, event: "FILE_DELETED", printer_name: r.printer_name || null, station_name: r.station_name || null, station_id: r.station_id || null, detail })));
   };
 
+  // Customer-chosen file expiry: delete files whose expires_at has passed (not while printing).
+  const sweepExpired = async () => {
+    const nowIso = new Date().toISOString();
+    const due = await admin.from("qr_print_jobs").select("id,file_path,customer_name,file_name,printer_name,station_name,station_id,status").is("file_deleted_at", null).not("expires_at", "is", null).lte("expires_at", nowIso).in("status", ["PENDING", "FAILED", "PRINTED"]).limit(50);
+    const rows = due.data || [];
+    if (!rows.length) return;
+    const open = rows.filter((r: any) => r.status !== "PRINTED").map((r: any) => r.id);
+    if (open.length) await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Customer ne file expiry set ki thi; file hat gayi", release: false }).in("id", open);
+    await purgeFiles(rows, "Auto-deleted: customer ki chuni hui expiry poori ho gayi");
+  };
+
   // Customer QR supports the original full UUID and an 8-character short station code.
   // Prefix lookup is collision-safe: ambiguous prefixes are rejected, never routed to another counter.
   const resolveStation = async (raw: unknown) => {
@@ -101,6 +112,9 @@ Deno.serve(async (req) => {
     const copies = Math.floor(Number(input.copies));
     const paper = String(input.paper || "A4");
     const note = String(input.note || "").trim().slice(0, 500);
+    const expRaw = input.expire_minutes;
+    const expMin = expRaw === undefined || expRaw === null || expRaw === "" ? null : Math.floor(Number(expRaw));
+    if (expMin !== null && ![0, 60, 360, 1440, 10080].includes(expMin)) return send({ error: "Invalid file expiry option" }, 400);
     if (name.length < 2 || name.length > 80 || !fileName) return send({ error: "Please enter your name and choose a file" }, 400);
     if (!MIME_ALLOWED.has(mime)) return send({ error: "This file type is not allowed. Use PDF, photo, Word, PowerPoint or text." }, 400);
     if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return send({ error: "File must be smaller than 15 MB" }, 400);
@@ -126,6 +140,7 @@ Deno.serve(async (req) => {
       id, customer_name: name, phone: phone || null, file_name: fileName, file_path: path, mime_type: mime,
       byte_size: Math.floor(size), copies, paper, is_color: input.is_color === true, is_duplex: input.is_duplex === true,
       note: note || null, status: "UPLOADING", submitter_hash: submitter, station_id: station.id, station_name: station.name,
+      expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null,
     });
     if (ins.error) return send({ error: "Could not start upload" }, 500);
     const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
@@ -185,6 +200,7 @@ Deno.serve(async (req) => {
         await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Agent did not report back (timed out)" }).eq("id", j.id).eq("status", "PRINTING");
         await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, station_id: j.station_id || null, detail: "Agent did not report back (timed out)" });
       }
+      await sweepExpired();
       const keepDays = ({ DAYS_7: 7, DAYS_30: 30 } as Record<string, number>)[retention];
       if (keepDays) {
         const old = await admin.from("qr_print_jobs").select("id,file_path,customer_name,file_name,printer_name,station_name,station_id").eq("status", "PRINTED").is("file_deleted_at", null).lt("printed_at", new Date(Date.now() - keepDays * 86400_000).toISOString()).limit(50);
@@ -215,10 +231,11 @@ Deno.serve(async (req) => {
     const jobId = String(input.job_id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request" }, 400);
     const ok = input.ok === true, errText = EVENT_TEXT(input.error, 300);
-    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").eq("station_id", st.id).select("id,file_path,customer_name,file_name,printer_name,station_name,station_id").maybeSingle();
+    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").eq("station_id", st.id).select("id,file_path,customer_name,file_name,printer_name,station_name,station_id,expire_minutes").maybeSingle();
     if (!upd.data) return send({ error: "Job is not being printed" }, 409);
     await log({ job_id: jobId, customer_name: upd.data.customer_name, file_name: upd.data.file_name, event: ok ? "PRINTED" : "FAILED", printer_name: upd.data.printer_name, detail: ok ? null : errText });
     if (ok && retention === "NOW") await purgeFiles([upd.data], "Deleted right after printing (setting)");
+    else if (ok && upd.data.expire_minutes === 0) await purgeFiles([upd.data], "Deleted right after printing (customer choice)");
     return send({ success: true });
   }
 
@@ -276,6 +293,7 @@ Deno.serve(async (req) => {
       return send({ from, to, station: { id: station.id, name: station.name }, jobs: jobs.data || [], events: events.data || [] });
     }
     if (action === "counter-queue") {
+      await sweepExpired();
       const { data, error } = await admin.from("qr_print_jobs").select("id,customer_name,file_name,mime_type,byte_size,copies,paper,is_color,is_duplex,note,status,created_at,printed_at,printer_name,error_message,release,file_deleted_at,station_id,station_name").eq("station_id", operator.station_id).neq("status", "UPLOADING").order("created_at", { ascending: false }).limit(200);
       if (error) return send({ error: "Could not load this counter's queue." }, 500);
       const jobs = data || [];
@@ -283,7 +301,7 @@ Deno.serve(async (req) => {
     }
     const jobId = String(input.id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request." }, 400);
-    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
     if (!job) return send({ error: "This request does not belong to your counter." }, 404);
     const log = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, station_id: job.station_id || null, detail: detail || null });
     if (action === "counter-signed-url") {
@@ -301,6 +319,7 @@ Deno.serve(async (req) => {
       if (!["PENDING", "FAILED"].includes(job.status)) return send({ error: "Only pending or failed requests can be marked printed." }, 400);
       const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", job.id).eq("station_id", operator.station_id);
       if (!error) await log("MARKED_PRINTED", "Marked printed by counter user " + operator.display_name);
+      if (!error && job.expire_minutes === 0 && !job.file_deleted_at) await purgeFiles([job], "Deleted right after printing (customer choice)");
       return error ? send({ error: "Could not update request." }, 500) : send({ success: true });
     }
     if (action === "counter-reprint") {
@@ -391,6 +410,7 @@ Deno.serve(async (req) => {
   }
 
   if (action === "admin-list") {
+    await sweepExpired();
     // Drop abandoned uploads (never finalized) older than 1 hour.
     const stale = await admin.from("qr_print_jobs").select("id,file_path").eq("status", "UPLOADING").lt("created_at", new Date(Date.now() - 3600_000).toISOString()).limit(100);
     if (stale.data?.length) {
@@ -488,7 +508,7 @@ Deno.serve(async (req) => {
 
   const id = String(input.id || "");
   if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name").eq("id", id).maybeSingle();
+  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", id).maybeSingle();
   if (!job) return send({ error: "Job not found" }, 404);
 
   if (action === "signed-url") {
@@ -503,7 +523,7 @@ Deno.serve(async (req) => {
     if (!error) {
       await ev("MARKED_PRINTED", "Marked printed manually by admin");
       const { data: st } = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
-      if (st?.file_retention === "NOW" && !job.file_deleted_at) await purgeFiles([job], "Deleted right after printing (setting)");
+      if ((st?.file_retention === "NOW" || job.expire_minutes === 0) && !job.file_deleted_at) await purgeFiles([job], "Deleted right after printing (setting)");
     }
     return error ? send({ error: "Could not update job" }, 500) : send({ success: true });
   }
