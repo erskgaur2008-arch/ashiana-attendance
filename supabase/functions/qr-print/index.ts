@@ -341,7 +341,7 @@ Deno.serve(async (req) => {
       isAdmin = !error && !!row;
     }
   }
-  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "move-job", "get-settings", "save-settings", "stations-list", "station-create", "station-update", "station-delete", "rotate-agent-key", "report", "users-list", "user-create", "user-update", "user-reset-password", "user-delete"].includes(action)) return send({ error: "Unsupported action" }, 400);
+  if (!["admin-list", "signed-url", "mark-printed", "delete-job", "print-now", "reprint", "move-job", "get-settings", "save-settings", "stations-list", "station-create", "station-update", "station-delete", "rotate-agent-key", "get-agent-key", "report", "users-list", "user-create", "user-update", "user-reset-password", "user-delete"].includes(action)) return send({ error: "Unsupported action" }, 400);
   if (!isAdmin) return send({ error: "Admin permission required" }, 403);
 
   if (action === "users-list") {
@@ -437,7 +437,7 @@ Deno.serve(async (req) => {
 
   /* ---- Counters (one per PC / printer) ---- */
   if (action === "stations-list") {
-    const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print,printers,printer_local,agent_key_hash,agent_last_seen,created_at").order("created_at", { ascending: true });
+    const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,auto_print,printers,printer_local,agent_key_hash,agent_key_plain,agent_last_seen,created_at").order("created_at", { ascending: true });
     if (error) return send({ error: "Could not load counters" }, 500);
     const open = await admin.from("qr_print_jobs").select("station_id,status").in("status", ["PENDING", "PRINTING"]);
     const count: Record<string, number> = {};
@@ -447,7 +447,7 @@ Deno.serve(async (req) => {
     const userCount: Record<string, number> = {};
     for (const u of assigned.data || []) userCount[u.station_id] = (userCount[u.station_id] || 0) + 1;
     const now = Date.now();
-    return send({ stations: (data || []).map((r: any) => ({ id: r.id, name: r.name, enabled: r.enabled, selected_printer: r.selected_printer, auto_print: r.auto_print, printers: r.printers, printer_local: !!r.printer_local, has_agent_key: !!r.agent_key_hash, agent_last_seen: r.agent_last_seen, agent_online: !!r.agent_last_seen && now - new Date(r.agent_last_seen).getTime() < 60_000, open_jobs: count[r.id] || 0, assigned_users: userCount[r.id] || 0 })) });
+    return send({ stations: (data || []).map((r: any) => ({ id: r.id, name: r.name, enabled: r.enabled, selected_printer: r.selected_printer, auto_print: r.auto_print, printers: r.printers, printer_local: !!r.printer_local, has_agent_key: !!r.agent_key_hash, has_stored_key: !!r.agent_key_plain, agent_last_seen: r.agent_last_seen, agent_online: !!r.agent_last_seen && now - new Date(r.agent_last_seen).getTime() < 60_000, open_jobs: count[r.id] || 0, assigned_users: userCount[r.id] || 0 })) });
   }
   if (action === "station-create") {
     const name = String(input.name || "").trim();
@@ -457,15 +457,19 @@ Deno.serve(async (req) => {
     const { data, error } = await admin.from("qr_print_stations").insert({ name }).select("id").maybeSingle();
     return error || !data ? send({ error: "Could not create counter" }, 500) : send({ success: true, id: data.id });
   }
-  if (action === "station-update" || action === "station-delete" || action === "rotate-agent-key") {
+  if (action === "station-update" || action === "station-delete" || action === "rotate-agent-key" || action === "get-agent-key") {
     const sid = String(input.id || "");
     if (!UUID.test(sid)) return send({ error: "Invalid request" }, 400);
     const { data: cur } = await admin.from("qr_print_stations").select("id,name,printers").eq("id", sid).maybeSingle();
     if (!cur) return send({ error: "Counter not found" }, 404);
+    if (action === "get-agent-key") {
+      const { data: kr } = await admin.from("qr_print_stations").select("agent_key_plain").eq("id", sid).maybeSingle();
+      return kr?.agent_key_plain ? send({ agent_key: kr.agent_key_plain }) : send({ error: "Is counter ki key stored nahi hai. \"New agent key\" se nayi key banayein." }, 404);
+    }
     if (action === "rotate-agent-key") {
       const raw = crypto.getRandomValues(new Uint8Array(24));
       const agentKey = "qpa_" + Array.from(raw).map((b) => b.toString(16).padStart(2, "0")).join("");
-      const { error } = await admin.from("qr_print_stations").update({ agent_key_hash: await sha256(agentKey), agent_last_seen: null, updated_at: new Date().toISOString() }).eq("id", sid);
+      const { error } = await admin.from("qr_print_stations").update({ agent_key_hash: await sha256(agentKey), agent_key_plain: agentKey, agent_last_seen: null, updated_at: new Date().toISOString() }).eq("id", sid);
       return error ? send({ error: "Could not create key" }, 500) : send({ agent_key: agentKey });
     }
     if (action === "station-delete") {
