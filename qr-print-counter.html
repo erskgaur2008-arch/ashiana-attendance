@@ -351,6 +351,7 @@ body.menu-locked{overflow:hidden}
 .sv-badge{padding:10px 12px;border-radius:10px;font-weight:800;margin:10px 0}.sv-badge.ok{background:#dcfce7;color:#166534}.sv-badge.warn{background:#fef3c7;color:#92400e}.sv-badge.bad{background:#fee2e2;color:#991b1b}
 .sv-card{border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin:10px 0;background:#fff}.sv-tbl{width:100%;border-collapse:collapse;font-size:14px}.sv-tbl th{text-align:left;color:#64748b;width:38%;padding:5px 8px 5px 0;vertical-align:top}.sv-tbl td{padding:5px 0;word-break:break-word}
 .sv-chain{margin-top:10px}.sv-step{padding:6px 0;border-top:1px dashed #e2e8f0;font-size:14px}.sv-step code,.sv-tbl code{font-size:11px;word-break:break-all}.sv-trust{margin:12px 0}
+.sv-copy{margin:14px 0}.sv-btn{display:inline-block;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:800;cursor:pointer;text-decoration:none}.sv-btn:disabled{opacity:.6}.sv-prev{width:100%;height:560px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
 .tool-frame{width:100%;border:0;min-height:700px;background:transparent;display:block}
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
@@ -438,10 +439,75 @@ function initSign(){
    return h+'</div>';
   }).join("");
  }
+ const green=s=>s&&!s.error&&s.cryptoOk&&s.coversWholeFile&&s.chainComplete&&s.rootTrusted&&s.certValidAtSigning!==false;
+ const ascii=t=>String(t==null?"":t).replace(/[^\x20-\x7e\u00a0-\u00ff]/g,"?");
+ const hexOf=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("");
+ let cur=null,prevUrl="";
+ async function needPdfLib(){if(window.PDFLib)return;await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf-lib.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("PDF tool load nahi hua."));document.head.appendChild(sc);});}
+ async function needPdfJs(){if(!window.pdfjsLib)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("PDF tool load nahi hua."));document.head.appendChild(sc);});window.pdfjsLib.GlobalWorkerOptions.workerSrc=new URL("./assets/vendor/pdf.worker.min.js",location.href).href;}
+ async function verifiedCopy(buf,name,r){
+  await needPdfLib();const PL=window.PDFLib,sig=r.signatures.find(green);
+  let doc;
+  try{doc=await PL.PDFDocument.load(buf.slice(0));}
+  catch(e){ // password protected (e.g. Aadhaar): redraw pages with pdf.js
+   await needPdfJs();
+   let task=null,pdf=null,pw=undefined;
+   for(let tries=0;tries<3&&!pdf;tries++){
+    try{task=window.pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0)),password:pw});pdf=await task.promise;}
+    catch(err){if(err&&err.name==="PasswordException"){pw=window.prompt("PDF password likhein (Aadhaar: naam ke pehle 4 akshar CAPITAL + janam ka saal, jaise RAHU1990):");if(pw==null)throw new Error("Password nahi diya gaya.");}else throw err;}
+   }
+   if(!pdf)throw new Error("Password galat hai.");
+   doc=await PL.PDFDocument.create();
+   for(let i=1;i<=pdf.numPages;i++){
+    const pg=await pdf.getPage(i),vp=pg.getViewport({scale:2}),cv=document.createElement("canvas");cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+    await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+    const jb=await new Promise(res=>cv.toBlob(res,"image/jpeg",.92)),im=await doc.embedJpg(new Uint8Array(await jb.arrayBuffer())),v1=pg.getViewport({scale:1}),page=doc.addPage([v1.width,v1.height]);
+    page.drawImage(im,{x:0,y:0,width:v1.width,height:v1.height});
+   }
+  }
+  const font=await doc.embedFont(PL.StandardFonts.Helvetica),bold=await doc.embedFont(PL.StandardFonts.HelveticaBold),rgb=PL.rgb;
+  const when=new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),sg=sig.signer||{};
+  // green tick stamp on the first page (top right)
+  const p0=doc.getPage(0),{width:W,height:H}=p0.getSize(),bw=150,bh=34,x0=W-bw-12,y0=H-bh-12;
+  p0.drawRectangle({x:x0,y:y0,width:bw,height:bh,color:rgb(.92,.98,.93),borderColor:rgb(.09,.55,.25),borderWidth:1});
+  p0.drawCircle({x:x0+17,y:y0+bh/2,size:11,color:rgb(.09,.55,.25)});
+  p0.drawLine({start:{x:x0+11,y:y0+bh/2},end:{x:x0+15.5,y:y0+bh/2-5},thickness:2.2,color:rgb(1,1,1)});
+  p0.drawLine({start:{x:x0+15.5,y:y0+bh/2-5},end:{x:x0+24,y:y0+bh/2+6},thickness:2.2,color:rgb(1,1,1)});
+  p0.drawText("Digitally Verified",{x:x0+34,y:y0+bh-14,size:9.5,font:bold,color:rgb(.06,.4,.18)});
+  p0.drawText(ascii(String(sg.subjectCn||"").slice(0,26)),{x:x0+34,y:y0+bh-25,size:7,font,color:rgb(.2,.2,.2)});
+  // report page
+  const pg=doc.addPage([595.28,841.89]);let y=800;
+  const line=(t,o)=>{o=o||{};const sz=o.size||10,f=o.bold?bold:font,max=Math.floor(500/(sz*.5));String(ascii(t)).match(new RegExp(".{1,"+max+"}(?:\\s|$)|\\S+","g"))?.forEach(l=>{pg.drawText(l,{x:48+(o.indent||0),y,size:sz,font:f,color:o.color||rgb(.1,.1,.1)});y-=sz+4;});};
+  line("Digital Signature Verification Report",{size:18,bold:true,color:rgb(.06,.4,.18)});y-=6;
+  line("RESULT: Signature valid. Document is unchanged since it was signed. Certificate chain ends at a trusted root.",{bold:true});y-=6;
+  const origHash=hexOf(await crypto.subtle.digest("SHA-256",buf));
+  line("File: "+name);line("Original file SHA-256: "+origHash,{size:8});line("Verified on: "+when+" (Ashiana QR se Print - counter portal)");y-=6;
+  line("Signer: "+(sg.subjectCn||""),{bold:true});line("Issuer: "+(sg.issuerCn||""));line("Certificate serial: "+(sg.serial||""),{size:8});
+  line("Certificate valid: "+(sg.notBefore?new Date(sg.notBefore).toDateString():"")+" to "+(sg.notAfter?new Date(sg.notAfter).toDateString():""));
+  if(sig.signingTime)line("Signing time: "+new Date(sig.signingTime).toLocaleString("en-IN"));
+  if(sig.meta&&sig.meta.reason)line("Reason: "+sig.meta.reason);if(sig.meta&&sig.meta.location)line("Location: "+sig.meta.location);
+  y-=6;line("Certificate chain",{bold:true});
+  (sig.chain||[]).forEach((c,k)=>{line((k?"> ":"")+c.cn+(c.selfSigned?" (root)":"")+(c.pinnedName?" - trusted: "+c.pinnedName:c.trusted?" - trusted root":""),{indent:k*8});line("SHA-256: "+c.sha256,{size:7,indent:k*8+8});});
+  y-=10;line("Note: This copy was created after verification and carries a visual stamp only. It does NOT contain the original digital signature. Keep the original signed PDF for legal use, and revocation (OCSP/CRL) was not checked online.",{size:8,color:rgb(.4,.4,.4)});
+  return new Blob([await doc.save()],{type:"application/pdf"});
+ }
  $("sv-file").onchange=async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
   out.innerHTML='<div class="sv-badge warn">Jaanch ho rahi hai…</div>';
-  try{await lib();const r=await window.PdfSignVerify.verifyPdf(await f.arrayBuffer(),load().map(unb64));out.innerHTML='<p><b>'+esc(f.name)+'</b></p>'+render(r,f.name);}
+  try{
+   await lib();const buf=await f.arrayBuffer(),r=await window.PdfSignVerify.verifyPdf(buf,load().map(unb64));cur={buf,name:f.name,r};
+   const ok=r.signatures&&r.signatures.some(green);
+   out.innerHTML='<p><b>'+esc(f.name)+'</b></p>'+render(r,f.name)+(ok?'<div class="sv-copy"><button type="button" id="sv-make" class="sv-btn">🟢 Hare tick wali verified copy banayein</button><div id="sv-copyout"></div></div>':'');
+   if(ok)$("sv-make").onclick=async()=>{
+    const b=$("sv-make"),box=$("sv-copyout");b.disabled=true;b.textContent="Ban rahi hai…";
+    try{
+     const blob=await verifiedCopy(cur.buf,cur.name,cur.r);if(prevUrl)URL.revokeObjectURL(prevUrl);prevUrl=URL.createObjectURL(blob);
+     const dn=cur.name.replace(/\.pdf$/i,"")+"-verified.pdf";
+     box.innerHTML='<p class="muted">Preview (pehle page par hara tick, aakhri page par verification report):</p><iframe class="sv-prev" title="Verified copy preview" src="'+prevUrl+'"></iframe><p><a class="sv-btn" href="'+prevUrl+'" download="'+esc(dn)+'">⬇ Verified copy download karein</a></p><p class="muted">Is copy me original digital signature nahi hota, sirf hara tick stamp aur report hoti hai. Kanooni kaam ke liye original signed PDF sambhal kar rakhein.</p>';
+    }catch(err){box.innerHTML='<div class="sv-badge bad">'+esc(err.message||"Copy nahi ban payi.")+'</div>';}
+    b.disabled=false;b.textContent="🟢 Hare tick wali verified copy banayein";
+   };
+  }
   catch(err){out.innerHTML='<div class="sv-badge bad">'+esc(err.message||"Jaanch nahi ho payi.")+'</div>';}
  };
 }
