@@ -403,7 +403,7 @@ function initSign(){
  const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}};
  const b64=b=>{let s="";const u=new Uint8Array(b);for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);};
  const unb64=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;};
- const lib=()=>window.PdfSignVerify?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf-sign-verify.js?v=1";sc.onload=res;sc.onerror=()=>rej(new Error("Verify tool load nahi hua."));document.head.appendChild(sc);});
+ const lib=()=>window.PdfSignVerify?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf-sign-verify.js?v=2";sc.onload=res;sc.onerror=()=>rej(new Error("Verify tool load nahi hua."));document.head.appendChild(sc);});
  const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const fd=d=>d?new Date(d).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
  const roots=()=>{$("sv-roots").textContent=load().length?load().length+" trusted root jodi gayi hai.":"";};
@@ -424,8 +424,8 @@ function initSign(){
    else if(!s.cryptoOk){cls="bad";head=s.digestMismatch?"❌ Document signing ke baad badla gaya":"❌ Signature galat hai";if(s.cryptoMessage)notes.push(s.cryptoMessage);}
    else{
     if(!s.coversWholeFile){cls="warn";head="⚠ Signature sahi hai, par file me signing ke BAAD kuch jodha gaya hai";notes.push("Signature sirf file ke shuru ke hisse ko cover karta hai.");}
-    if(!s.chainComplete){if(cls==="ok")cls="warn";notes.push("Certificate chain poori nahi mili (root certificate PDF me nahi hai).");}
-    else if(!s.rootTrusted){if(cls==="ok")cls="warn";head=head.replace("✅","⚠")+" — par root trust aapne confirm nahi kiya";notes.push("Root certificate ka fingerprint authority ki official site se milakar confirm karein, ya upar 'Trusted root' me jod dein.");}
+    if(!s.chainComplete){if(cls==="ok")cls="warn";notes.push("Certificate chain poori nahi mili: root certificate PDF me nahi hai"+(s.chain&&s.chain.length&&/CCA India/i.test(s.chain[s.chain.length-1].issuerName||"")?" aur cca.gov.in se apne aap nahi aa paya (internet/site block). Root .cer download karke neeche 'Trusted root' me jodein.":"."));}
+    else if(!s.rootTrusted){if(cls==="ok")cls="warn";head=head.replace("✅","⚠")+" — par root trust aapne confirm nahi kiya";notes.push("Yeh root app me built-in list (CCA India 2022 / 2022 SPL) me nahi hai. Uska fingerprint authority ki official site se milakar confirm karein, ya neeche 'Trusted root' me jod dein.");}
     if(s.certValidAtSigning===false){cls="bad";notes.push("Signing ke samay certificate valid nahi tha.");}
    }
    const sg=s.signer;
@@ -434,7 +434,7 @@ function initSign(){
    if(sg){h+=row("Signer",esc(sg.subjectCn))+row("Jari karne wala (Issuer)",esc(sg.issuerCn))+row("Certificate valid",fd(sg.notBefore)+" se "+fd(sg.notAfter)+(s.certExpiredNow?" <b>(ab expire)</b>":""))+row("Serial",'<code>'+esc(sg.serial)+'</code>');}
    h+=row("Signing time",fd(s.signingTime))+(s.meta.reason?row("Reason",esc(s.meta.reason)):"")+(s.meta.location?row("Location",esc(s.meta.location)):"")+(s.meta.name?row("Naam (PDF me)",esc(s.meta.name)):"")+row("Cover",s.coversWholeFile?"Poori file":"Sirf file ka shuru ka hissa");
    h+='</table>';
-   if(s.chain&&s.chain.length)h+='<div class="sv-chain"><b>Certificate chain</b>'+s.chain.map((c,k)=>'<div class="sv-step">'+(k?'↳ ':'')+esc(c.cn)+(c.selfSigned?' <i>(root)</i>':'')+(c.trusted?' ✔ trusted':'')+'<br><small>SHA-256: <code>'+esc(c.sha256.match(/.{1,2}/g).join(":"))+'</code></small></div>').join("")+'</div>';
+   if(s.chain&&s.chain.length)h+='<div class="sv-chain"><b>Certificate chain</b>'+s.chain.map((c,k)=>'<div class="sv-step">'+(k?'↳ ':'')+esc(c.cn)+(c.selfSigned?' <i>(root)</i>':'')+(c.trusted?' ✔ trusted'+(c.pinnedName?' (built-in: '+esc(c.pinnedName)+(c.fetched?', cca.gov.in se liya':'')+')':''):'')+'<br><small>SHA-256: <code>'+esc(c.sha256.match(/.{1,2}/g).join(":"))+'</code></small></div>').join("")+'</div>';
    return h+'</div>';
   }).join("");
  }
