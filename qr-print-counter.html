@@ -347,13 +347,18 @@ body.menu-locked{overflow:hidden}
  #dashboard .dashboard-rail{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start}
  #dashboard .dashboard-rail .qr-card{grid-column:auto!important}
 }
+.sv-drop{display:block;border:2px dashed #94a3b8;border-radius:12px;padding:22px;text-align:center;cursor:pointer;font-weight:700;background:#f8fafc;margin:10px 0}
+.sv-badge{padding:10px 12px;border-radius:10px;font-weight:800;margin:10px 0}.sv-badge.ok{background:#dcfce7;color:#166534}.sv-badge.warn{background:#fef3c7;color:#92400e}.sv-badge.bad{background:#fee2e2;color:#991b1b}
+.sv-card{border:1px solid #e2e8f0;border-radius:12px;padding:10px 14px;margin:10px 0;background:#fff}.sv-tbl{width:100%;border-collapse:collapse;font-size:14px}.sv-tbl th{text-align:left;color:#64748b;width:38%;padding:5px 8px 5px 0;vertical-align:top}.sv-tbl td{padding:5px 0;word-break:break-word}
+.sv-chain{margin-top:10px}.sv-step{padding:6px 0;border-top:1px dashed #e2e8f0;font-size:14px}.sv-step code,.sv-tbl code{font-size:11px;word-break:break-all}.sv-trust{margin:12px 0}
+.tool-frame{width:100%;border:0;min-height:700px;background:transparent;display:block}
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
 <section id="login" class="panel" style="max-width:420px;margin:40px auto"><h2>Counter User Login</h2><p class="muted">Sign in using the account provided by the school office.</p><form id="loginform"><label>Email</label><input id="email" type="email" autocomplete="username" required><label>Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" style="width:100%">Sign in</button></form><p id="loginmsg" class="error" role="status"></p></section>
 <section id="dashboard" class="hidden"><div id="menu-backdrop" class="menu-backdrop" hidden></div><div id="mobile-bar" class="mobile-bar hidden"><button id="mobile-bar-menu" class="secondary" type="button" aria-label="Open counter menu">☰</button><b id="mobile-bar-title">Profile</b></div><div class="layout">
 <aside class="sidebar" aria-label="Counter portal menu"><div class="sidebar-brand"><strong>QR se Print</strong><span>Counter Portal</span><button id="menu-close" class="menu-close" type="button" aria-label="Close menu">✕</button></div>
-<button class="sidebtn active" data-view="printer">▣ &nbsp; Printer</button><button class="sidebtn" data-view="profile">♙ &nbsp; Profile</button><button class="sidebtn" data-view="photo">▣ &nbsp; Passport Photo</button><button class="sidebtn" data-view="report">▥ &nbsp; Reports</button><button class="sidebtn" id="menu-logout">↪ &nbsp; Sign out</button><div class="sidebar-status"><i></i><b>Online</b><span>Background Sync</span></div>
+<button class="sidebtn active" data-view="printer">▣ &nbsp; Printer</button><button class="sidebtn" data-view="profile">♙ &nbsp; Profile</button><button class="sidebtn" data-view="docprint">▤ &nbsp; Document Print</button><button class="sidebtn" data-view="idcard">▭ &nbsp; ID Card Print</button><button class="sidebtn" data-view="signverify">✔ &nbsp; PDF Sign Verify</button><button class="sidebtn" data-view="photo">▣ &nbsp; Passport Photo</button><button class="sidebtn" data-view="report">▥ &nbsp; Reports</button><button class="sidebtn" id="menu-logout">↪ &nbsp; Sign out</button><div class="sidebar-status"><i></i><b>Online</b><span>Background Sync</span></div>
 </aside><div class="view">
 <section id="view-profile" class="hidden"><div class="panel"><h2>Profile</h2><p class="muted">Operator and shop details for this counter</p><h3 id="profile-name">—</h3><p id="profile-email" class="muted"></p><p>Counter name: <b id="profile-counter">—</b></p><p>Selected printer: <b id="profile-printer">Not selected</b></p></div>
 <div class="panel"><h3>Shop details</h3><p class="muted">These details identify your shop on this counter profile. They are saved only for your assigned counter.</p><form id="shopprofileform"><label for="shop-name">Shop name</label><input id="shop-name" type="text" maxlength="100" placeholder="Enter shop name"><label for="shop-address">Address</label><textarea id="shop-address" rows="3" maxlength="300" placeholder="Enter shop address"></textarea><button id="save-shop-profile" type="submit">Save shop details</button><span id="shopprofilemsg" class="muted" role="status"></span></form></div>
@@ -367,6 +372,13 @@ body.menu-locked{overflow:hidden}
 <div class="panel auto-panel"><p id="autoprint-help" class="muted">When enabled, new requests print automatically.</p><p id="autoprint-msg" class="muted" role="status"></p></div>
 <div class="qr-card"><h3>Customer QR Code</h3><p class="muted">Scan to upload and print</p><div id="counter-qr" aria-label="QR code for this counter"></div><p id="counter-link" class="muted" style="overflow-wrap:anywhere"></p><div class="actions" style="justify-content:center"><button id="copy-counter-link" type="button" class="secondary">Copy link</button><button id="print-counter-qr" type="button">Print QR</button></div></div>
 </aside></div></section>
+<section id="view-docprint" class="hidden"><div class="panel"><h2>Document print</h2><p class="muted">Photo ya PDF chunein, page seedha/crop/enhance karein, photos se PDF banayein aur seedha print karein.</p><iframe id="frame-docprint" class="tool-frame" title="Document print" data-src="./print.html?tool=doc"></iframe></div></section>
+<section id="view-idcard" class="hidden"><div class="panel"><h2>ID card print</h2><p class="muted">Front/back photo chunein, card apne aap crop hoga, A4 par asli size me print karein.</p><iframe id="frame-idcard" class="tool-frame" title="ID card print" data-src="./print.html?tool=id"></iframe></div></section>
+<section id="view-signverify" class="hidden"><div class="panel"><h2>PDF digital signature verify</h2><p class="muted">Aadhaar jaise digitally signed PDF ko yahan chunein. File sirf is browser me check hoti hai, kahin upload nahi hoti.</p>
+<label class="sv-drop" for="sv-file">📄 Signed PDF chunne ke liye tap karein<input id="sv-file" type="file" accept="application/pdf,.pdf" hidden></label>
+<div id="sv-result" aria-live="polite"></div>
+<details class="sv-trust"><summary>Trusted root certificate (optional)</summary><p class="muted">Agar aapke paas signing authority ka official root certificate (.cer/.crt/.pem) hai, to yahan jodein. Phir chain "Trusted" dikhegi. Ye certificate sirf is browser me save hota hai.</p><input id="sv-root" type="file" accept=".cer,.crt,.pem,.der" multiple><div id="sv-roots" class="muted"></div></details>
+<p class="muted">Dhyan: yeh signature ki mathematical jaanch hai (file badli to nahi) aur certificate chain dikhata hai. Certificate revoke hua ya nahi (OCSP/CRL) online check nahi hota.</p></div></section>
 <section id="view-photo" class="hidden"><div class="panel"><h2>Passport / Stamp / Photo maker</h2><p class="muted">Photo chunein, size select karein, A4 sheet banayein, PDF export ya seedha print karein.</p><div id="photo-root"></div></div></section>
 <section id="view-report" class="hidden"><div class="panel"><h2>Counter report</h2><div class="actions"><label>From<input id="report-from" type="date"></label><label>To<input id="report-to" type="date"></label><button id="report-load">Show report</button></div><div id="report-output"><p class="muted">Choose dates and load the report.</p></div></div></section>
 </div></div></section></main>
@@ -381,7 +393,58 @@ const dt=s=>s?new Date(s).toLocaleString("en-IN",{day:"2-digit",month:"short",ho
 async function api(action,extra={},retried=false){const {data,error}=await db.functions.invoke("qr-print",{body:{action,...extra}});if(error){let m=error.message,status=Number(error.context?.status||error.status||0);try{const j=await error.context?.clone?.().json?.();if(j?.error)m=j.error;}catch(_){}if(status===401&&!retried){const refreshed=await db.auth.refreshSession();if(!refreshed.error&&refreshed.data?.session?.access_token)return api(action,extra,true);status=401;}const failure=new Error(m||"Request failed");failure.status=status;throw failure;}if(data?.error){const failure=new Error(data.error);failure.status=Number(data.status||0);throw failure;}return data||{};}
 function showLogin(message=""){if(timer)clearInterval(timer);timer=null;disconnectCounterRealtime();$("dashboard").classList.add("hidden");$("login").classList.remove("hidden");$("logout").classList.add("hidden");$("loginmsg").textContent=message;}
 function showDashboard(){ $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");$("logout").classList.add("hidden"); }
-function showView(name){const mb=$("mobile-bar");if(mb){mb.classList.toggle("hidden",name==="printer");$("mobile-bar-title").textContent=name==="report"?"Reports":name==="photo"?"Passport Photo":"Profile";}["profile","printer","photo","report"].forEach(v=>{$("view-"+v).classList.toggle("hidden",v!==name);document.querySelector('[data-view="'+v+'"]').classList.toggle("active",v===name);});if(name==="report")loadReport();if(name==="printer")renderCounterQr();if(name==="photo")initPhoto();}
+function showView(name){const mb=$("mobile-bar");if(mb){mb.classList.toggle("hidden",name==="printer");$("mobile-bar-title").textContent=({signverify:"PDF Sign Verify",report:"Reports",photo:"Passport Photo",docprint:"Document Print",idcard:"ID Card Print"})[name]||"Profile";}["profile","printer","photo","docprint","idcard","signverify","report"].forEach(v=>{$("view-"+v).classList.toggle("hidden",v!==name);document.querySelector('[data-view="'+v+'"]').classList.toggle("active",v===name);});if(name==="report")loadReport();if(name==="printer")renderCounterQr();if(name==="photo")initPhoto();if(name==="signverify")initSign();if(name==="docprint"||name==="idcard"){const fr=$("frame-"+name);if(!fr.src)fr.src=fr.dataset.src;}}
+window.addEventListener("message",e=>{if(e.origin!==location.origin||!e.data||!e.data.printTool)return;const fr=$("frame-"+(e.data.printTool==="id"?"idcard":"docprint"));if(fr&&e.data.h)fr.style.height=Math.max(500,Math.min(6000,e.data.h+10))+"px";});
+let signReady=false;
+function initSign(){
+ if(signReady)return;signReady=true;
+ const KEY="qrPrintTrustedRoots",out=$("sv-result");
+ const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"[]");}catch(_){return[];}};
+ const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}};
+ const b64=b=>{let s="";const u=new Uint8Array(b);for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);};
+ const unb64=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;};
+ const lib=()=>window.PdfSignVerify?Promise.resolve():new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf-sign-verify.js?v=1";sc.onload=res;sc.onerror=()=>rej(new Error("Verify tool load nahi hua."));document.head.appendChild(sc);});
+ const esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const fd=d=>d?new Date(d).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"—";
+ const roots=()=>{$("sv-roots").textContent=load().length?load().length+" trusted root jodi gayi hai.":"";};
+ roots();
+ $("sv-root").onchange=async e=>{
+  try{await lib();const a=load();
+   for(const f of e.target.files){const buf=window.PdfSignVerify.parseCert(await f.arrayBuffer());a.push(b64(buf));}
+   save(a);roots();out.innerHTML='<div class="sv-badge ok">Root certificate jod diya gaya. Ab PDF dobara chunein.</div>';
+  }catch(err){out.innerHTML='<div class="sv-badge bad">Yeh valid certificate file nahi hai.</div>';}
+  e.target.value="";
+ };
+ function render(r,name){
+  if(r.error)return '<div class="sv-badge bad">'+esc(r.error)+'</div>';
+  if(!r.signatures.length)return '<div class="sv-badge warn">Is PDF me koi digital signature nahi mila.</div><p class="muted">Agar Aadhaar ya kisi aur PDF me sign dikhta hai par yahan nahi mila, to wo sirf tasveer (image) ho sakti hai, asli digital signature nahi.</p>';
+  return r.signatures.map((s,i)=>{
+   let cls="ok",head="✅ Signature sahi hai aur document badla nahi gaya";const notes=[];
+   if(s.error){cls="bad";head="❌ Signature padh/verify nahi ho paya";notes.push(s.error);}
+   else if(!s.cryptoOk){cls="bad";head=s.digestMismatch?"❌ Document signing ke baad badla gaya":"❌ Signature galat hai";if(s.cryptoMessage)notes.push(s.cryptoMessage);}
+   else{
+    if(!s.coversWholeFile){cls="warn";head="⚠ Signature sahi hai, par file me signing ke BAAD kuch jodha gaya hai";notes.push("Signature sirf file ke shuru ke hisse ko cover karta hai.");}
+    if(!s.chainComplete){if(cls==="ok")cls="warn";notes.push("Certificate chain poori nahi mili (root certificate PDF me nahi hai).");}
+    else if(!s.rootTrusted){if(cls==="ok")cls="warn";head=head.replace("✅","⚠")+" — par root trust aapne confirm nahi kiya";notes.push("Root certificate ka fingerprint authority ki official site se milakar confirm karein, ya upar 'Trusted root' me jod dein.");}
+    if(s.certValidAtSigning===false){cls="bad";notes.push("Signing ke samay certificate valid nahi tha.");}
+   }
+   const sg=s.signer;
+   const row=(k,v)=>'<tr><th>'+k+'</th><td>'+v+'</td></tr>';
+   let h='<div class="sv-card"><div class="sv-badge '+cls+'">'+esc(head)+'</div>'+(notes.length?'<ul>'+notes.map(n=>'<li>'+esc(n)+'</li>').join("")+'</ul>':'')+'<table class="sv-tbl">';
+   if(sg){h+=row("Signer",esc(sg.subjectCn))+row("Jari karne wala (Issuer)",esc(sg.issuerCn))+row("Certificate valid",fd(sg.notBefore)+" se "+fd(sg.notAfter)+(s.certExpiredNow?" <b>(ab expire)</b>":""))+row("Serial",'<code>'+esc(sg.serial)+'</code>');}
+   h+=row("Signing time",fd(s.signingTime))+(s.meta.reason?row("Reason",esc(s.meta.reason)):"")+(s.meta.location?row("Location",esc(s.meta.location)):"")+(s.meta.name?row("Naam (PDF me)",esc(s.meta.name)):"")+row("Cover",s.coversWholeFile?"Poori file":"Sirf file ka shuru ka hissa");
+   h+='</table>';
+   if(s.chain&&s.chain.length)h+='<div class="sv-chain"><b>Certificate chain</b>'+s.chain.map((c,k)=>'<div class="sv-step">'+(k?'↳ ':'')+esc(c.cn)+(c.selfSigned?' <i>(root)</i>':'')+(c.trusted?' ✔ trusted':'')+'<br><small>SHA-256: <code>'+esc(c.sha256.match(/.{1,2}/g).join(":"))+'</code></small></div>').join("")+'</div>';
+   return h+'</div>';
+  }).join("");
+ }
+ $("sv-file").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  out.innerHTML='<div class="sv-badge warn">Jaanch ho rahi hai…</div>';
+  try{await lib();const r=await window.PdfSignVerify.verifyPdf(await f.arrayBuffer(),load().map(unb64));out.innerHTML='<p><b>'+esc(f.name)+'</b></p>'+render(r,f.name);}
+  catch(err){out.innerHTML='<div class="sv-badge bad">'+esc(err.message||"Jaanch nahi ho payi.")+'</div>';}
+ };
+}
 let photoReady=false;function initPhoto(){if(photoReady)return;photoReady=true;const s=document.createElement("script");s.src="./passport-photo.js?v=1";s.onload=()=>window.PassportMaker.mount($("photo-root"),{mode:"counter"});s.onerror=()=>{photoReady=false;};document.head.appendChild(s);}
 function renderCounterQr(){if(!profile?.station?.id)return;const base=/github\\.io$/i.test(location.hostname)?new URL("./p.html",document.baseURI).href:"https://erskgaur2008-arch.github.io/ashiana-attendance/p.html";const url=new URL(base);url.searchParams.set("c",profile.station.id.slice(0,8));if($("counter-qr").dataset.renderedUrl===url.href)return;$("counter-qr").dataset.renderedUrl=url.href;$("counter-link").textContent=url.href;$("counter-qr").replaceChildren();if(typeof window.QRCode==="function")new window.QRCode($("counter-qr"),{text:url.href,width:180,height:180,correctLevel:window.QRCode.CorrectLevel.M});}
 function renderPrinterSettings(){const list=Array.isArray(profile?.station?.printers)?profile.station.printers:[];const bw=profile?.station?.selected_bw_printer||"not set",colour=profile?.station?.selected_color_printer||"not set";$("selected-printer").textContent="B&W: "+bw+" · Colour: "+colour;for(const [id,key] of [["bw-printer","selected_bw_printer"],["color-printer","selected_color_printer"]]){const el=$(id),current=el.value||profile?.station?.[key]||"";el.replaceChildren();const empty=document.createElement("option");empty.value="";empty.textContent=list.length?"Select printer":"Agent not connected — printer list unavailable";el.append(empty);for(const name of list){const opt=document.createElement("option");opt.value=name;opt.textContent=name;el.append(opt);}el.value=current;if(current&&!list.includes(current)){const stale=document.createElement("option");stale.value=current;stale.textContent=current+" (not currently detected)";el.append(stale);el.value=current;}el.disabled=!list.length;}const seen=profile?.station?.agent_last_seen;$("printer-last-seen").textContent=seen?"Printer list last reported: "+dt(seen):"Waiting for the school computer to report installed printers.";}
