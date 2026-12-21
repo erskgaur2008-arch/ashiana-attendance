@@ -64,11 +64,8 @@ var
 
 procedure InitializeWizard;
 begin
-  KeyPage := CreateInputQueryPage(wpSelectDir, 'Agent key',
-    'Connect this computer to your QR se Print admin page',
-    'In the app open: Admin > QR se Print > Counters > (your counter) > "Create agent key". Each PC needs its own counter and its own key. Copy the key (it starts with qpa_) and paste it below.' + #13#10 +
-    'If you are updating an existing installation you can leave this empty to keep the current key.');
-  KeyPage.Add('Agent key:', False);
+  KeyPage := CreateInputQueryPage(wpSelectDir, 'Enter Agent Key (Provided by Company)', '', '');
+  KeyPage.Add('', False);
 end;
 
 function KeyLooksValid(const K: String): Boolean;
