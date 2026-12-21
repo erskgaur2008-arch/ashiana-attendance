@@ -52,6 +52,20 @@ jobs:
           if (-not $exe) { throw "SumatraPDF exe not found in archive" }
           Copy-Item $exe.FullName print-agent/installer/build/SumatraPDF.exe
 
+      - name: Build "QR se Print" desktop app (Electron)
+        shell: pwsh
+        run: |
+          $tmp = Join-Path $env:RUNNER_TEMP "appbuild"
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          Push-Location $tmp
+          npm init -y | Out-Null
+          npm i electron@33.2.1 rcedit@4.0.1 --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "npm install failed" }
+          node "$env:GITHUB_WORKSPACE/print-agent/app/build-app.js" "$env:GITHUB_WORKSPACE/print-agent/installer/build/app" "$env:GITHUB_WORKSPACE/print-agent"
+          if ($LASTEXITCODE -ne 0) { throw "app build failed" }
+          Pop-Location
+          if (-not (Test-Path "print-agent/installer/build/app/QR se Print.exe")) { throw "app exe missing" }
+
       - name: Build installer
         shell: pwsh
         run: |

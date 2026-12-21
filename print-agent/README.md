@@ -20,3 +20,10 @@ Double-click `install-autostart.bat`. It adds the agent to Windows Startup (hidd
 - Failed jobs show the reason; press **Reprint** to retry.
 - A new agent key stops the old one. `config.json` holds a secret, so do not share or commit it (it is git-ignored).
 - Test without a printer: set `"dryRun": true` in `config.json`; the agent only logs what it would print.
+
+## Desktop app
+The installer (`QR-se-Print-Setup.exe`) installs **QR se Print**, a normal Windows app (Electron) with a printer icon:
+- **QR se Print** on the Desktop and in the Start menu opens the counter portal in its own window with its own taskbar entry.
+- Closing the window keeps it in the system tray; the tray menu has Customer QR, change printer, agent log and Quit. Printing is done by the background agent, so it continues even when the window is closed.
+- **Customer QR**, **change printer** and **open log** shortcuts are also in the Start menu; the agent starts automatically with Windows.
+- Uninstall from Windows Settings > Apps. Source: `print-agent/app/` (built in CI by `app/build-app.js`).

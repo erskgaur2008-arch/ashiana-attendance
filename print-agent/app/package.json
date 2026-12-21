@@ -1,0 +1,8 @@
+{
+  "name": "qr-se-print",
+  "productName": "QR se Print",
+  "version": "1.0.0",
+  "description": "QR se Print counter app",
+  "main": "main.js",
+  "author": "Ashiana Public School"
+}
