@@ -447,8 +447,8 @@ function initSign(){
  async function needPdfJs(){if(!window.pdfjsLib)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("PDF tool load nahi hua."));document.head.appendChild(sc);});window.pdfjsLib.GlobalWorkerOptions.workerSrc=new URL("./assets/vendor/pdf.worker.min.js",location.href).href;}
  async function verifiedCopy(buf,name,r){
   await needPdfLib();const PL=window.PDFLib,sig=r.signatures.find(green);
-  let doc;
-  try{doc=await PL.PDFDocument.load(buf.slice(0));}
+  let doc,pdfjsDoc=null;
+  try{doc=await PL.PDFDocument.load(buf.slice(0));try{await needPdfJs();pdfjsDoc=await window.pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0))}).promise;}catch(_){pdfjsDoc=null;}}
   catch(e){ // password protected (e.g. Aadhaar): redraw pages with pdf.js
    await needPdfJs();
    let task=null,pdf=null,pw=undefined;
@@ -457,6 +457,7 @@ function initSign(){
     catch(err){if(err&&err.name==="PasswordException"){pw=window.prompt("PDF password likhein (Aadhaar: naam ke pehle 4 akshar CAPITAL + janam ka saal, jaise RAHU1990):");if(pw==null)throw new Error("Password nahi diya gaya.");}else throw err;}
    }
    if(!pdf)throw new Error("Password galat hai.");
+   pdfjsDoc=pdf;
    doc=await PL.PDFDocument.create();
    for(let i=1;i<=pdf.numPages;i++){
     const pg=await pdf.getPage(i),vp=pg.getViewport({scale:2}),cv=document.createElement("canvas");cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
@@ -467,14 +468,46 @@ function initSign(){
   }
   const font=await doc.embedFont(PL.StandardFonts.Helvetica),bold=await doc.embedFont(PL.StandardFonts.HelveticaBold),rgb=PL.rgb;
   const when=new Date().toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}),sg=sig.signer||{};
-  // green tick stamp on the first page (top right)
-  const p0=doc.getPage(0),{width:W,height:H}=p0.getSize(),bw=150,bh=34,x0=W-bw-12,y0=H-bh-12;
-  p0.drawRectangle({x:x0,y:y0,width:bw,height:bh,color:rgb(.92,.98,.93),borderColor:rgb(.09,.55,.25),borderWidth:1});
-  p0.drawCircle({x:x0+17,y:y0+bh/2,size:11,color:rgb(.09,.55,.25)});
-  p0.drawLine({start:{x:x0+11,y:y0+bh/2},end:{x:x0+15.5,y:y0+bh/2-5},thickness:2.2,color:rgb(1,1,1)});
-  p0.drawLine({start:{x:x0+15.5,y:y0+bh/2-5},end:{x:x0+24,y:y0+bh/2+6},thickness:2.2,color:rgb(1,1,1)});
-  p0.drawText("Digitally Verified",{x:x0+34,y:y0+bh-14,size:9.5,font:bold,color:rgb(.06,.4,.18)});
-  p0.drawText(ascii(String(sg.subjectCn||"").slice(0,26)),{x:x0+34,y:y0+bh-25,size:7,font,color:rgb(.2,.2,.2)});
+  // Where is the signature box (the "?" / "Signature Not Verified" area)? Draw the green tick right there.
+  const boxes=[];
+  if(pdfjsDoc){
+   try{for(let i=1;i<=pdfjsDoc.numPages&&i<=doc.getPageCount();i++){
+    const pg=await pdfjsDoc.getPage(i),vp=pg.getViewport({scale:1}),pdfPage=doc.getPage(i-1);
+    if(pdfPage.getRotation().angle)continue;
+    for(const an of await pg.getAnnotations()){
+     if(an.subtype!=="Widget"||an.fieldType!=="Sig"||!an.rect)continue;
+     const q=vp.convertToViewportRectangle(an.rect),w=Math.abs(q[2]-q[0]),h=Math.abs(q[3]-q[1]);
+     if(w>=40&&h>=20)boxes.push({page:i-1,x:Math.min(q[0],q[2]),y:vp.height-Math.min(q[1],q[3])-h,w,h});
+    }}}catch(_){}
+  }
+  const gcol=rgb(.09,.55,.25),fit=(t,sz,f,max)=>{t=ascii(t);while(t.length>3&&f.widthOfTextAtSize(t,sz)>max)t=t.slice(0,-2);return t;};
+  const sd=sig.signingTime?new Date(sig.signingTime).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"}):"";
+  if(boxes.length){
+   for(const bx of boxes){
+    const pg0=doc.getPage(bx.page),{x,y,w,h}=bx,pad=1.5;
+    try{ // remove the original signature widget so its "Signature Not Verified" / "?" appearance cannot show on top
+     const an=pg0.node.Annots();
+     if(an)for(let k=an.size()-1;k>=0;k--){const d=doc.context.lookup(an.get(k));if(d&&d.get&&d.get(PL.PDFName.of("FT"))&&String(d.get(PL.PDFName.of("FT")))==="/Sig")an.remove(k);}
+    }catch(_){}
+    pg0.drawRectangle({x:x-pad,y:y-pad,width:w+2*pad,height:h+2*pad,color:rgb(1,1,1)}); // hides "Signature Not Verified" and the "?"
+    pg0.drawRectangle({x,y,width:w,height:h,color:rgb(.94,.99,.95),borderColor:gcol,borderWidth:.8});
+    const r=Math.max(6,Math.min(h*.3,12)),cx=x+r+4,cy=y+h/2;
+    pg0.drawCircle({x:cx,y:cy,size:r,color:gcol});
+    pg0.drawLine({start:{x:cx-r*.5,y:cy},end:{x:cx-r*.1,y:cy-r*.42},thickness:Math.max(1.4,r*.2),color:rgb(1,1,1)});
+    pg0.drawLine({start:{x:cx-r*.1,y:cy-r*.42},end:{x:cx+r*.55,y:cy+r*.45},thickness:Math.max(1.4,r*.2),color:rgb(1,1,1)});
+    const tx=cx+r+4,mw=x+w-tx-3,fs=Math.max(4,Math.min(7.5,h/8)),lines=[["Signature valid",bold,fs*1.15,rgb(.06,.4,.18)],["Digitally signed by",font,fs,rgb(.25,.25,.25)],[sg.subjectCn||"",bold,fs,rgb(.1,.1,.1)],[sd?"Date: "+sd:"",font,fs,rgb(.25,.25,.25)],["Verified by Ashiana counter",font,fs*.9,rgb(.06,.4,.18)]].filter(l=>l[0]);
+    let ty=y+h-fs*1.5;
+    for(const l of lines){if(ty<y+2)break;pg0.drawText(fit(l[0],l[2],l[1],mw),{x:tx,y:ty,size:l[2],font:l[1],color:l[3]});ty-=l[2]+1.8;}
+   }
+  }else{
+   const p0=doc.getPage(0),{width:W,height:H}=p0.getSize(),bw=150,bh=34,x0=W-bw-12,y0=H-bh-12;
+   p0.drawRectangle({x:x0,y:y0,width:bw,height:bh,color:rgb(.92,.98,.93),borderColor:gcol,borderWidth:1});
+   p0.drawCircle({x:x0+17,y:y0+bh/2,size:11,color:gcol});
+   p0.drawLine({start:{x:x0+11,y:y0+bh/2},end:{x:x0+15.5,y:y0+bh/2-5},thickness:2.2,color:rgb(1,1,1)});
+   p0.drawLine({start:{x:x0+15.5,y:y0+bh/2-5},end:{x:x0+24,y:y0+bh/2+6},thickness:2.2,color:rgb(1,1,1)});
+   p0.drawText("Digitally Verified",{x:x0+34,y:y0+bh-14,size:9.5,font:bold,color:rgb(.06,.4,.18)});
+   p0.drawText(ascii(String(sg.subjectCn||"").slice(0,26)),{x:x0+34,y:y0+bh-25,size:7,font,color:rgb(.2,.2,.2)});
+  }
   // report page
   const pg=doc.addPage([595.28,841.89]);let y=800;
   const line=(t,o)=>{o=o||{};const sz=o.size||10,f=o.bold?bold:font,max=Math.floor(500/(sz*.5));String(ascii(t)).match(new RegExp(".{1,"+max+"}(?:\\s|$)|\\S+","g"))?.forEach(l=>{pg.drawText(l,{x:48+(o.indent||0),y,size:sz,font:f,color:o.color||rgb(.1,.1,.1)});y-=sz+4;});};
