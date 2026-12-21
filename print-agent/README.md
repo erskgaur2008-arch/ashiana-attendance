@@ -20,3 +20,9 @@ Double-click `install-autostart.bat`. It adds the agent to Windows Startup (hidd
 - Failed jobs show the reason; press **Reprint** to retry.
 - A new agent key stops the old one. `config.json` holds a secret, so do not share or commit it (it is git-ignored).
 - Test without a printer: set `"dryRun": true` in `config.json`; the agent only logs what it would print.
+
+## Installer shortcuts
+The installer (`QR-se-Print-Setup.exe`) adds a printer icon to every shortcut. After installing you get:
+- **QR se Print - Counter Portal** on the Desktop and in the Start menu (opens the counter portal like an app window using Edge/Chrome, or the default browser).
+- **QR se Print - Customer QR** (Desktop + Start menu), **change printer**, and **open log** in the Start menu.
+- The print agent itself starts automatically with Windows.

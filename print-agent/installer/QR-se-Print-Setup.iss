@@ -22,10 +22,14 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#AppName}
+SetupIconFile=printer.ico
+UninstallDisplayIcon={app}\printer.ico
 
 [Files]
 Source: "..\agent.mjs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\run-hidden.vbs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\open-portal.vbs"; DestDir: "{app}"; Flags: ignoreversion
+Source: "printer.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\choose-printer.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\show-qr.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "start-agent.bat"; DestDir: "{app}"; Flags: ignoreversion
@@ -33,14 +37,19 @@ Source: "build\node.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\SumatraPDF.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userstartup}\QR se Print Agent"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"
-Name: "{userprograms}\QR se Print - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"
-Name: "{userdesktop}\QR se Print - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"
-Name: "{userprograms}\QR se Print - change printer"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\choose-printer.ps1"""; WorkingDir: "{app}"
-Name: "{userprograms}\QR se Print Agent - open log"; Filename: "{win}\notepad.exe"; Parameters: """{app}\agent.log"""
+; Counter portal launcher (opens like an app window) - desktop + Start menu
+Name: "{userdesktop}\QR se Print - Counter Portal"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\open-portal.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"; Comment: "Open the QR se Print counter portal"
+Name: "{userprograms}\QR se Print - Counter Portal"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\open-portal.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"; Comment: "Open the QR se Print counter portal"
+; Print agent starts with Windows (no window)
+Name: "{userstartup}\QR se Print Agent"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userprograms}\QR se Print - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userdesktop}\QR se Print - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userprograms}\QR se Print - change printer"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\choose-printer.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userprograms}\QR se Print Agent - open log"; Filename: "{win}\notepad.exe"; Parameters: """{app}\agent.log"""; IconFilename: "{app}\printer.ico"
 
 [Run]
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; Flags: nowait runhidden; StatusMsg: "Starting the print agent..."
+Filename: "{sys}\wscript.exe"; Parameters: """{app}\open-portal.vbs"""; WorkingDir: "{app}"; Description: "Open the QR se Print counter portal"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.ProcessId -ne $PID -and ($_.CommandLine -match 'agent\.mjs' -or $_.CommandLine -match 'start-agent\.bat') } | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"""; Flags: runhidden; RunOnceId: "StopAgent"
