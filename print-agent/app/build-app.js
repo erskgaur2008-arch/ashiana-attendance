@@ -12,7 +12,7 @@ const appDir = path.join(out, "resources", "app");
 fs.mkdirSync(appDir, { recursive: true });
 for (const f of ["main.js", "package.json"]) fs.copyFileSync(path.join(agentRoot, "app", f), path.join(appDir, f));
 fs.rmSync(path.join(out, "resources", "default_app.asar"), { force: true });
-require("rcedit")(exe, {
+require(path.join(process.cwd(), "node_modules", "rcedit"))(exe, {
   icon: path.join(agentRoot, "installer", "printer.ico"),
   "version-string": { ProductName: "QR se Print", FileDescription: "QR se Print", CompanyName: "Ashiana Public School", OriginalFilename: "QR se Print.exe", InternalName: "QR se Print" },
   "file-version": "1.0.0.0", "product-version": "1.0.0.0",
