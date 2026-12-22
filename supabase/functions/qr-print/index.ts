@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
   }
 
   /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
-  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-set-printers", "counter-update-profile", "counter-save-settings", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-set-printers", "counter-update-profile", "counter-upload-shop-logo", "counter-remove-shop-logo", "counter-save-settings", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -255,9 +255,48 @@ Deno.serve(async (req) => {
     if (!authData.user) return send({ error: "Your session has expired. Please sign in again." }, 401);
     const { data: operator } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active").eq("auth_user_id", authData.user.id).eq("active", true).maybeSingle();
     if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
-    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
+    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address,shop_logo_path,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
-    if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station, settings: stationSettings(station) });
+    if (action === "counter-session") {
+      let shopLogoUrl: string | null = null;
+      if (station.shop_logo_path) {
+        const signedLogo = await admin.storage.from(BUCKET).createSignedUrl(station.shop_logo_path, 3600);
+        if (!signedLogo.error && signedLogo.data?.signedUrl) shopLogoUrl = signedLogo.data.signedUrl;
+      }
+      return send({ user: { name: operator.display_name, email: operator.email }, station: { ...station, shop_logo_url: shopLogoUrl }, settings: stationSettings(station) });
+    }
+    if (action === "counter-upload-shop-logo") {
+      const dataUrl = String(input.data_url || "");
+      const mime = String(input.mime_type || "");
+      const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+      if (!match || match[1] !== mime) return send({ error: "Choose a valid PNG, JPG or WebP image." }, 400);
+      const raw = atob(match[2]);
+      if (raw.length < 16 || raw.length > 2 * 1024 * 1024) return send({ error: "Logo must be between 16 bytes and 2 MB." }, 400);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const valid = mime === "image/png" ? bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+        : mime === "image/jpeg" ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+        : String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+      if (!valid) return send({ error: "The selected file is not a valid image of the declared type." }, 400);
+      const ext = mime === "image/png" ? "png" : mime === "image/jpeg" ? "jpg" : "webp";
+      const path = "shop-logos/" + operator.station_id + "/logo." + ext;
+      const uploaded = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: mime, upsert: true, cacheControl: "3600" });
+      if (uploaded.error) return send({ error: "Could not upload the logo. Please try again." }, 500);
+      const saved = await admin.from("qr_print_stations").update({ shop_logo_path: path }).eq("id", operator.station_id).select("id,name,shop_logo_path").maybeSingle();
+      if (saved.error || !saved.data) { await admin.storage.from(BUCKET).remove([path]); return send({ error: "Could not save the logo for this counter." }, 500); }
+      const signed = await admin.storage.from(BUCKET).createSignedUrl(path, 3600);
+      return send({ success: true, station: saved.data, logo_url: signed.data?.signedUrl || null });
+    }
+    if (action === "counter-remove-shop-logo") {
+      const current = String(station.shop_logo_path || "");
+      if (current) {
+        const removed = await admin.storage.from(BUCKET).remove([current]);
+        if (removed.error) return send({ error: "Could not remove the saved logo file." }, 500);
+      }
+      const cleared = await admin.from("qr_print_stations").update({ shop_logo_path: null }).eq("id", operator.station_id);
+      if (cleared.error) return send({ error: "Could not clear the logo setting for this counter." }, 500);
+      return send({ success: true });
+    }
     if (action === "counter-save-settings") {
       // Scoped to this operator's own counter only -- never shared with other counters.
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -288,7 +327,7 @@ Deno.serve(async (req) => {
       const shopName = String(input.shop_name ?? "").trim();
       const shopAddress = String(input.shop_address ?? "").trim();
       if (shopName.length > 100 || shopAddress.length > 300) return send({ error: "Shop name must be 100 characters or less and address 300 characters or less." }, 400);
-      const updated = await admin.from("qr_print_stations").update({ shop_name: shopName || null, shop_address: shopAddress || null }).eq("id", operator.station_id).select("id,name,enabled,selected_printer,auto_print,shop_name,shop_address").maybeSingle();
+      const updated = await admin.from("qr_print_stations").update({ shop_name: shopName || null, shop_address: shopAddress || null }).eq("id", operator.station_id).select("id,name,enabled,selected_printer,auto_print,shop_name,shop_address,shop_logo_path").maybeSingle();
       if (updated.error || !updated.data) return send({ error: "Could not save shop details for this counter." }, 500);
       return send({ success: true, station: updated.data });
     }
