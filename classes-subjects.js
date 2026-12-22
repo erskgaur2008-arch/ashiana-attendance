@@ -280,6 +280,8 @@
     if (!subjectCode || !subjectName) return;
     saving = true;
     try {
+      const classIds = Array.from(document.querySelectorAll('[data-subject-target-class]:checked')).map(input => input.dataset.subjectTargetClass);
+      if (!classIds.length) throw new Error('Select at least one class for this subject.');
       const client = await db();
       let subject = subjects.find(row => row.subject_code.toLowerCase() === subjectCode.toLowerCase() || row.subject_name.toLowerCase() === subjectName.toLowerCase());
       if (subject) {
@@ -292,8 +294,6 @@
         if (created.error) throw created.error;
         subject = { id: created.data.id };
       }
-      const classIds = Array.from(document.querySelectorAll('[data-subject-target-class]:checked')).map(input => input.dataset.subjectTargetClass);
-      if (!classIds.length) throw new Error('Select at least one class for this subject.');
       const assigned = await client.rpc('admin_assign_subject_to_classes', { p_subject_id: subject.id, p_class_ids: classIds });
       if (assigned.error) throw assigned.error;
       await load();
