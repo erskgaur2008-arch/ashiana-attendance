@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>QR se Print · Counter Portal</title><link rel="icon" href="./favicon.svg"><style>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>PrintSetu · Counter Portal</title><link rel="icon" href="./favicon.svg"><style>
 :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;background:#f1f5f9}*{box-sizing:border-box}body{margin:0}header{background:#065f46;color:white;padding:18px max(16px,calc((100% - 1080px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px}.sidebar{background:#064e3b;color:white;border-radius:16px;padding:12px;height:max-content;position:sticky;top:14px}.sidebtn{display:block;width:100%;text-align:left;background:transparent;color:#d1fae5;margin:3px 0}.sidebtn.active{background:#047857;color:white}.view{min-width:0}@media(max-width:720px){.layout{grid-template-columns:1fr}.sidebar{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.sidebtn{text-align:center;padding:10px 4px;font-size:12px}}header h1{font-size:20px;margin:0}header small{opacity:.8}main{max-width:1080px;margin:22px auto;padding:0 14px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;margin-bottom:14px}input,button{font:inherit}input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;margin:5px 0 12px}button{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:#047857;color:white}button.secondary{background:white;color:#334155;border:1px solid #cbd5e1}button:disabled{opacity:.5}.hidden{display:none!important}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.kpi{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px}.kpi b{display:block;font-size:26px}.muted{color:#64748b;font-size:13px}.job{border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:10px 0;background:#fff}.counter-tools{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.counter-tools{grid-template-columns:1fr}}.qr-card{text-align:center;border:1px solid #e2e8f0;border-radius:14px;padding:14px;background:#fff}.qr-card canvas,.qr-card img{max-width:100%;height:auto!important}.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px}.jobtop{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.status{font-size:12px;font-weight:800;padding:4px 8px;border-radius:99px;background:#fef3c7;color:#92400e}.status.PRINTED{background:#d1fae5;color:#065f46}.status.FAILED{background:#ffe4e6;color:#9f1239}.status.PRINTING{background:#e0f2fe;color:#075985}.error{color:#be123c;font-size:13px}.success{color:#047857;font-size:13px}label{font-size:13px;font-weight:700}@media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding:16px}main{margin:12px auto}.panel{padding:14px}}
 
 /* Counter Portal visual refresh: responsive, touch-friendly and consistent. */
@@ -355,7 +355,7 @@ body.menu-locked{overflow:hidden}
 .tool-frame{width:100%;border:0;min-height:700px;background:transparent;display:block}
 
 /* ============================================================
-   SchoolHub Redesign for QR se Print · Counter Portal
+   SchoolHub Redesign for PrintSetu · Counter Portal
    Unifies all 6 views (Printer, Profile, Document Print,
    ID Card Print, Passport Photo, Reports) & fixes collisions.
    ============================================================ */
@@ -838,7 +838,7 @@ main:has(> #login:not(.hidden)) {
   .qrp-login-form { padding: 26px 22px; }
 }
 </style></head><body>
-<header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
+<header><div><h1>🖨️ PrintSetu</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
 <section id="login" class="panel" aria-label="Counter User Login">
   <div class="qrp-login-brand">
@@ -846,7 +846,7 @@ main:has(> #login:not(.hidden)) {
       <div class="qrp-login-emblem" aria-hidden="true">
         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
       </div>
-      <h1>QR se Print</h1>
+      <h1>PrintSetu</h1>
       <div class="qrp-login-accent"></div>
       <p>Counter operator portal for live QR print requests, printer routing, ID card printing and passport photo sheets.</p>
     </div>
@@ -874,7 +874,7 @@ main:has(> #login:not(.hidden)) {
   </div>
 </section>
 <section id="dashboard" class="hidden"><div id="menu-backdrop" class="menu-backdrop" hidden></div><div id="mobile-bar" class="mobile-bar hidden"><button id="mobile-bar-menu" class="secondary" type="button" aria-label="Open counter menu">☰</button><b id="mobile-bar-title">Profile</b></div><div class="layout">
-<aside class="sidebar" aria-label="Counter portal menu"><div class="sidebar-brand"><strong>QR se Print</strong><span>Counter Portal</span><button id="menu-close" class="menu-close" type="button" aria-label="Close menu">✕</button></div>
+<aside class="sidebar" aria-label="Counter portal menu"><div class="sidebar-brand"><strong>PrintSetu</strong><span>Counter Portal</span><button id="menu-close" class="menu-close" type="button" aria-label="Close menu">✕</button></div>
 <button class="sidebtn active" data-view="printer">▣ &nbsp; Printer</button><button class="sidebtn" data-view="profile">♙ &nbsp; Profile</button><button class="sidebtn" data-view="docprint">▤ &nbsp; Document Print</button><button class="sidebtn" data-view="idcard">▭ &nbsp; ID Card Print</button><button class="sidebtn" data-view="signverify">✔ &nbsp; PDF Sign Verify</button><button class="sidebtn" data-view="photo">▣ &nbsp; Passport Photo</button><button class="sidebtn" data-view="report">▥ &nbsp; Reports</button><button class="sidebtn" data-view="settings">⚙ &nbsp; Settings</button><button class="sidebtn" id="menu-logout">↪ &nbsp; Sign out</button><div class="sidebar-status"><i></i><b>Online</b><span>Background Sync</span></div>
 </aside><div class="view">
 <section id="view-profile" class="hidden"><div class="panel"><h2>Profile</h2><p class="muted">Operator and shop details for this counter</p><h3 id="profile-name">—</h3><p id="profile-email" class="muted"></p><p>Counter name: <b id="profile-counter">—</b></p><p>Selected printer: <b id="profile-printer">Not selected</b></p></div>
@@ -1041,7 +1041,7 @@ function initSign(){
   line("Digital Signature Verification Report",{size:18,bold:true,color:rgb(.06,.4,.18)});y-=6;
   line("RESULT: Signature valid. Document is unchanged since it was signed. Certificate chain ends at a trusted root.",{bold:true});y-=6;
   const origHash=hexOf(await crypto.subtle.digest("SHA-256",buf));
-  line("File: "+name);line("Original file SHA-256: "+origHash,{size:8});line("Verified on: "+when+" (Ashiana QR se Print - counter portal)");y-=6;
+  line("File: "+name);line("Original file SHA-256: "+origHash,{size:8});line("Verified on: "+when+" (Ashiana PrintSetu - counter portal)");y-=6;
   line("Signer: "+(sg.subjectCn||""),{bold:true});line("Issuer: "+(sg.issuerCn||""));line("Certificate serial: "+(sg.serial||""),{size:8});
   line("Certificate valid: "+(sg.notBefore?new Date(sg.notBefore).toDateString():"")+" to "+(sg.notAfter?new Date(sg.notAfter).toDateString():""));
   if(sig.signingTime)line("Signing time: "+new Date(sig.signingTime).toLocaleString("en-IN"));
