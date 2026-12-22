@@ -1,4 +1,4 @@
-// QR se Print - print agent. Runs on the school computer that is connected to the printer.
+// PrintSetu - print agent. Runs on the school computer that is connected to the printer.
 // It polls the qr-print Edge Function, downloads each job, prints it silently on the printer
 // selected in the admin page, and reports Printed / Failed back (shown in the admin report).
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
@@ -108,7 +108,7 @@ async function rememberStation(st) {
   try { await writeFile(join(here, "station.json"), text); savedStation = text; } catch (e) { log("Could not save station.json:", e.message); }
 }
 
-log("QR se Print agent started" + (DRY ? " (dry-run)" : ""));
+log("PrintSetu agent started" + (DRY ? " (dry-run)" : ""));
 let lastPollError = "";
 for (;;) {
   try {
