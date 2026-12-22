@@ -70,6 +70,7 @@ jobs:
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
           cp "logo 2.png" mobile/www/
+          cp favicon.svg print.html passport-photo.js mobile/www/
           cp -R assets/vendor/. mobile/www/assets/vendor
           python3 - <<'PY'
           import os
@@ -123,6 +124,12 @@ jobs:
           if [ "$APP_ROLE" = "counter" ]; then
             grep -q "PrintSetu · Counter Portal" mobile/www/index.html
             grep -q "qrcode.min.js" mobile/www/index.html
+            test -s mobile/www/print.html
+            test -s mobile/www/passport-photo.js
+            test -s mobile/www/favicon.svg
+            test -s mobile/www/assets/vendor/pdf-sign-verify.js
+            test -s mobile/www/assets/vendor/pdf-lib.min.js
+            test -s mobile/www/assets/vendor/pdf.min.js
             ! grep -q "Ashiana Attendance" mobile/www/index.html
           fi
           test -s mobile/www/event-photo-gallery.js
