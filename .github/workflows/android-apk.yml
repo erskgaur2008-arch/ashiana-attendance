@@ -110,14 +110,14 @@ jobs:
               raise SystemExit("Could not find expected Supabase script insertion point")
           if role != "counter":
               additions = (
-                  '  <link rel="stylesheet" href="./dark-mode.css?v=3">\\n'
-                  + anchor + '\\n'
+                  '  <link rel="stylesheet" href="./dark-mode.css?v=3">\n'
+                  + anchor + '\n'
                   + '  <script src="./dark-mode.js?v=3" defer></script>'
               )
               if 'dark-mode.js' not in html:
                   html = html.replace(anchor, additions, 1)
               if 'role-permissions.js' not in html:
-                  html = html.replace(anchor, anchor + '\\n  <script src="./role-permissions.js?v=1" defer></script>', 1)
+                  html = html.replace(anchor, anchor + '\n  <script src="./role-permissions.js?v=1" defer></script>', 1)
           path.write_text(html)
           PY
           test -s mobile/www/assets/vendor/supabase.js
@@ -346,7 +346,7 @@ jobs:
       - name: Download all role APKs
         uses: actions/download-artifact@v4
         with:
-          pattern: *-APK
+          pattern: '*-APK'
           path: release-apks
           merge-multiple: true
       - name: Verify APK set
