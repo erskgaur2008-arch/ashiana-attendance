@@ -158,10 +158,15 @@ jobs:
           from pathlib import Path
           path = Path("mobile/www/index.html")
           html = path.read_text()
-          anchor = '  <script src="./assets/vendor/supabase.js" defer></script>'
-          bridge = '  <script src="./assets/vendor/ashiana-native-bridge.js"></script>'
-          if html.count(anchor) != 1:
-              raise SystemExit("Could not find expected script insertion point")
+          anchors = (
+              '  <script src="./assets/vendor/supabase.js" defer></script>',
+              '<script src="./assets/vendor/supabase.js"></script>',
+          )
+          matches = [anchor for anchor in anchors if html.count(anchor) == 1]
+          if len(matches) != 1:
+              raise SystemExit("Could not find a unique Supabase script insertion point")
+          anchor = matches[0]
+          bridge = '<script src="./assets/vendor/ashiana-native-bridge.js"></script>'
           path.write_text(html.replace(anchor, anchor + '\n' + bridge, 1))
           PY
       - name: Verify Capacitor environment
