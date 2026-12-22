@@ -1,8 +1,8 @@
-; QR se Print Agent - Windows installer (Inno Setup 6).
+; PrintSetu Agent - Windows installer (Inno Setup 6).
 ; Built by .github/workflows/build-print-agent-installer.yml, which first puts node.exe, SumatraPDF.exe and
-; the "QR se Print" desktop app (Electron, renamed + printer icon) into installer\build\. Installs per user (no administrator needed).
+; the "PrintSetu" desktop app (Electron, renamed + printer icon) into installer\build\. Installs per user (no administrator needed).
 
-#define AppName "QR se Print Agent"
+#define AppName "PrintSetu Agent"
 #define AppVersion "1.0.0"
 
 [Setup]
@@ -10,14 +10,14 @@ AppId={{8D3F6A52-7B1C-4E0A-9F25-3C6B1E4A7D90}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=Ashiana Public School
-DefaultDirName={localappdata}\QR se Print Agent
+DefaultDirName={localappdata}\PrintSetu Agent
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 OutputDir=output
-OutputBaseFilename=QR-se-Print-Setup
+OutputBaseFilename=PrintSetu-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -37,22 +37,22 @@ Source: "build\node.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\SumatraPDF.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; The "QR se Print" desktop app (own window + tray icon) - desktop + Start menu
-Name: "{userdesktop}\QR se Print"; Filename: "{app}\app\QR se Print.exe"; WorkingDir: "{app}\app"; IconFilename: "{app}\printer.ico"; Comment: "QR se Print counter"
-Name: "{userprograms}\QR se Print"; Filename: "{app}\app\QR se Print.exe"; WorkingDir: "{app}\app"; IconFilename: "{app}\printer.ico"; Comment: "QR se Print counter"
+; The "PrintSetu" desktop app (own window + tray icon) - desktop + Start menu
+Name: "{userdesktop}\PrintSetu"; Filename: "{app}\app\PrintSetu.exe"; WorkingDir: "{app}\app"; IconFilename: "{app}\printer.ico"; Comment: "PrintSetu counter"
+Name: "{userprograms}\PrintSetu"; Filename: "{app}\app\PrintSetu.exe"; WorkingDir: "{app}\app"; IconFilename: "{app}\printer.ico"; Comment: "PrintSetu counter"
 ; Print agent starts with Windows (no window)
-Name: "{userstartup}\QR se Print Agent"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
-Name: "{userprograms}\QR se Print - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
-Name: "{userdesktop}\QR se Print - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
-Name: "{userprograms}\QR se Print - change printer"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\choose-printer.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
-Name: "{userprograms}\QR se Print Agent - open log"; Filename: "{win}\notepad.exe"; Parameters: """{app}\agent.log"""; IconFilename: "{app}\printer.ico"
+Name: "{userstartup}\PrintSetu Agent"; Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userprograms}\PrintSetu - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userdesktop}\PrintSetu - Customer QR"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\show-qr.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userprograms}\PrintSetu - change printer"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ""{app}\choose-printer.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\printer.ico"
+Name: "{userprograms}\PrintSetu Agent - open log"; Filename: "{win}\notepad.exe"; Parameters: """{app}\agent.log"""; IconFilename: "{app}\printer.ico"
 
 [Run]
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; Flags: nowait runhidden; StatusMsg: "Starting the print agent..."
-Filename: "{app}\app\QR se Print.exe"; WorkingDir: "{app}\app"; Description: "Open QR se Print"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\app\PrintSetu.exe"; WorkingDir: "{app}\app"; Description: "Open PrintSetu"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM ""QR se Print.exe"""; Flags: runhidden; RunOnceId: "StopApp"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM ""PrintSetu.exe"""; Flags: runhidden; RunOnceId: "StopApp"
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Process | Where-Object {{ $_.ProcessId -ne $PID -and ($_.CommandLine -match 'agent\.mjs' -or $_.CommandLine -match 'start-agent\.bat') } | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"""; Flags: runhidden; RunOnceId: "StopAgent"
 
 [UninstallDelete]
@@ -108,9 +108,9 @@ var
   Code: Integer;
 begin
   { Stop an agent that is already running so its files can be replaced. }
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "QR se Print.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "PrintSetu.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(2000);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "QR se Print.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "PrintSetu.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1000);
   Exec('powershell.exe',
     '-NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -match ''agent\.mjs'' -or $_.CommandLine -match ''start-agent\.bat'') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"',
