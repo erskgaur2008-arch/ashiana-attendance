@@ -7,7 +7,7 @@
 <title>QR se Print - Ashiana Public School</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <style>
-:root{--g:#065f46;--bd:#e2e8f0;--mut:#64748b}
+:root{--g:#087ab7;--bd:#dbe6f2;--mut:#64748b}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f1f5f9;color:#0f172a}
 header{background:var(--g);color:#fff;padding:16px 18px}
@@ -55,6 +55,23 @@ body.tool #pp,body.tool #paperWrap{display:block}
 #cropModal .crow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 #cropModal .crow button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
 #cropModal .crow button.pri{background:var(--g);color:#fff;border-color:var(--g)}
+/* SchoolHub polish when embedded in Counter Portal (body.tool) */
+.drop{background:#f8fbff;border-color:#93c5fd;color:#065a8c;transition:background .15s,border-color .15s}
+.drop:hover,.drop.on{background:#e8f4fa;border-color:var(--g)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--g);box-shadow:0 0 0 3px rgba(8,122,183,.15)}
+.slot{background:#f8fbff;border:1px solid var(--bd);border-radius:14px;padding:12px}
+.slot button{background:#fff;border-color:#cbd5e1;color:#334155;font-weight:700}
+.slot button:hover{background:#e8f4fa;border-color:var(--g);color:var(--g)}
+#tPrint:hover:not(:disabled),#send:hover:not(:disabled){background:#065a8c}
+body.tool main{max-width:980px;padding:4px 2px 14px}
+body.tool .btn2:hover:not(:disabled){background:#e8f4fa}
+@media(min-width:720px){
+  body.tool #toolActs{grid-template-columns:1fr 1fr!important;align-items:center}
+  body.tool #idMode{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  body.tool #idMode > .mut,
+  body.tool #idMode > .chk,
+  body.tool #idMode > #idcv{grid-column:1/-1}
+}
 </style>
 </head>
 <body>

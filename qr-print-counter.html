@@ -353,6 +353,230 @@ body.menu-locked{overflow:hidden}
 .sv-chain{margin-top:10px}.sv-step{padding:6px 0;border-top:1px dashed #e2e8f0;font-size:14px}.sv-step code,.sv-tbl code{font-size:11px;word-break:break-all}.sv-trust{margin:12px 0}
 .sv-copy{margin:14px 0}.sv-btn{display:inline-block;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:800;cursor:pointer;text-decoration:none}.sv-btn:disabled{opacity:.6}.sv-prev{width:100%;height:560px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
 .tool-frame{width:100%;border:0;min-height:700px;background:transparent;display:block}
+
+/* ============================================================
+   SchoolHub Redesign for QR se Print · Counter Portal
+   Unifies all 6 views (Printer, Profile, Document Print,
+   ID Card Print, Passport Photo, Reports) & fixes collisions.
+   ============================================================ */
+@keyframes qrpViewEnter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+body {
+  background: #f4f7fb !important;
+  color: #1e293b !important;
+}
+#dashboard .layout {
+  grid-template-columns: 226px minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+#dashboard .sidebar {
+  background:
+    radial-gradient(circle at 85% 6%, rgba(56, 189, 248, .18), transparent 36%),
+    linear-gradient(180deg, #0b2545 0%, #0f365c 68%, #065a8c 100%) !important;
+  border-color: #18426b !important;
+  padding: 16px 12px !important;
+}
+.sidebar-brand {
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+  margin-bottom: 8px;
+  padding-bottom: 14px !important;
+}
+.sidebar-brand strong { font-size: 20px !important; letter-spacing: -.4px !important; }
+.sidebar-brand span { color: #bae6fd !important; font-size: 12px !important; }
+#dashboard .sidebtn {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+  font-size: 13.5px !important;
+  font-weight: 650 !important;
+  padding: 11px 12px !important;
+  border-radius: 11px !important;
+  outline: none !important;
+  transition: background .16s ease, color .16s ease, transform .14s ease !important;
+}
+#dashboard .sidebtn:focus-visible {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, .45) !important;
+}
+#dashboard .sidebtn.active {
+  background: linear-gradient(105deg, #087ab7, #3399c2) !important;
+  box-shadow: 0 6px 16px rgba(8, 122, 183, .38) !important;
+  color: #ffffff !important;
+}
+.view {
+  background: #f4f7fb !important;
+  padding: 0 0 22px !important;
+}
+.view > section:not(.hidden) {
+  animation: qrpViewEnter .28s cubic-bezier(.22,1,.36,1) both;
+}
+.view > section:not(#view-printer) {
+  padding: 16px 18px 0 !important;
+}
+
+/* Unified Top Header */
+.counter-topbar {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(244, 194, 51, .22), transparent 36%),
+    linear-gradient(120deg, #065a8c 0%, #087ab7 58%, #3399c2 100%) !important;
+  border-bottom: 3px solid #f4c233 !important;
+  box-shadow: 0 6px 18px rgba(6, 90, 140, .16) !important;
+  margin-bottom: 16px !important;
+}
+.top-auto #autoprint-toggle {
+  background: #10b981 !important;
+}
+
+/* Cards & Primary Buttons */
+.panel, .qr-card {
+  background: #ffffff !important;
+  border: 1px solid #e3ebf3 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, .04) !important;
+}
+.panel h2 { color: #1e293b !important; font-size: 21px !important; font-weight: 850 !important; margin: 0 0 4px !important; }
+.panel h3 { color: #1e293b !important; font-weight: 800 !important; }
+button:not(.secondary):not(.sidebtn):not(.menu-close):not(#autoprint-toggle) {
+  background: #087ab7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .22) !important;
+}
+button:not(.secondary):not(.sidebtn):not(.menu-close):not(#autoprint-toggle):hover:not(:disabled) {
+  background: #065a8c !important;
+  filter: none !important;
+}
+button.secondary {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #d7e2ed !important;
+}
+button.secondary:hover:not(:disabled) {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: #087ab7 !important;
+  box-shadow: 0 0 0 3px rgba(8, 122, 183, .15) !important;
+}
+
+/* KPI Strip (Printer + Report) */
+#stats, #report-output .grid {
+  gap: 12px !important;
+  margin-bottom: 16px !important;
+}
+.kpi {
+  background: #ffffff !important;
+  border: 1px solid #e3ebf3 !important;
+  border-top: 3px solid #087ab7 !important;
+  border-radius: 15px !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .035) !important;
+}
+.kpi:nth-child(1) { border-top-color: #f4c233 !important; }
+.kpi:nth-child(2) { border-top-color: #087ab7 !important; }
+.kpi:nth-child(3) { border-top-color: #10b981 !important; }
+.kpi:nth-child(4) { border-top-color: #e11d48 !important; }
+.kpi b { color: #0f172a !important; font-variant-numeric: tabular-nums !important; }
+
+/* QR Card Header */
+.qr-card h3 {
+  background: linear-gradient(95deg, #065a8c, #087ab7) !important;
+  color: #ffffff !important;
+}
+
+/* Profile Form Fix — eliminates colliding Address textarea / button / msg! */
+#view-profile #shopprofileform,
+#view-profile #passwordform {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  max-width: 640px !important;
+}
+#view-profile label {
+  display: block !important;
+  margin-top: 8px !important;
+  color: #334155 !important;
+}
+#view-profile input,
+#view-profile textarea {
+  display: block !important;
+  width: 100% !important;
+  margin: 2px 0 6px !important;
+  resize: vertical !important;
+}
+#view-profile #save-shop-profile,
+#view-profile #passwordform button[type="submit"] {
+  align-self: flex-start !important;
+  margin-top: 6px !important;
+  min-width: 180px !important;
+}
+#view-profile #shopprofilemsg,
+#view-profile #passmsg {
+  display: block !important;
+  margin-top: 6px !important;
+  font-weight: 600 !important;
+  color: #047857 !important;
+}
+
+/* Counter Report Filter Bar Fix — aligns From, To & Show report on one baseline! */
+#view-report .actions {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-end !important;
+  gap: 12px !important;
+  margin: 14px 0 20px !important;
+  padding: 14px !important;
+  border-radius: 14px !important;
+  background: #f6f9fc !important;
+  border: 1px solid #e6edf5 !important;
+}
+#view-report .actions label {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  min-width: 170px !important;
+  color: #334155 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+#view-report .actions input {
+  margin: 0 !important;
+  height: 40px !important;
+  background: #ffffff !important;
+}
+#view-report #report-load {
+  height: 40px !important;
+  padding: 0 20px !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+}
+#report-output h3 {
+  margin: 18px 0 8px !important;
+}
+
+/* PDF Sign Verify button alignment */
+.sv-btn {
+  background: #087ab7 !important;
+}
+.sv-btn:hover { background: #065a8c !important; }
+.sv-drop {
+  background: #f8fbff !important;
+  border-color: #93c5fd !important;
+  color: #065a8c !important;
+}
+
+@media (max-width: 720px) {
+  #dashboard .layout { grid-template-columns: 1fr !important; }
+  .view > section:not(#view-printer) { padding: 10px 10px 0 !important; }
+  #view-report .actions label { min-width: 0 !important; flex: 1 1 140px !important; }
+  #view-report #report-load { width: 100% !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view > section:not(.hidden) { animation: none !important; }
+}
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
@@ -550,7 +774,8 @@ function renderPrinterSettings(){const list=Array.isArray(profile?.station?.prin
 async function savePrinters(){const b=$("save-printers"),m=$("printer-msg");b.disabled=true;m.textContent="Saving…";try{const d=await api("counter-set-printers",{bw_printer:$("bw-printer").value,color_printer:$("color-printer").value});profile.station=d.station||profile.station;renderPrinterSettings();m.textContent="Both printer settings saved. B&W and Colour jobs will use their selected printers.";}catch(e){m.textContent=e.message||"Could not save printer settings.";}finally{b.disabled=false;}}
 function updateAutoPrintUI(){const on=profile?.station?.auto_print===true;const b=$("autoprint-toggle");b.setAttribute("aria-pressed",String(on));b.setAttribute("aria-label",on?"Turn Auto Print off":"Turn Auto Print on");b.dataset.enabled=String(on);b.textContent="";$("autoprint-help").textContent=on?"New requests at this counter will print automatically.":"New requests will wait for the operator to print them manually.";}
 async function toggleAutoPrint(){const b=$("autoprint-toggle"),m=$("autoprint-msg");if(!profile?.station?.id){m.textContent="Counter details are not loaded yet. Refresh and try again.";return;}if(b.disabled)return;const previous=profile.station.auto_print===true,enabled=!previous;b.disabled=true;m.textContent=enabled?"Enabling Auto Print…":"Disabling Auto Print…";b.setAttribute("aria-busy","true");try{const d=await api("counter-set-auto-print",{enabled});const saved=typeof d.auto_print==="boolean"?d.auto_print:d.station?.auto_print;if(typeof saved!=="boolean"||saved!==enabled)throw new Error("Server did not confirm the requested Auto Print setting. Please refresh and try again.");profile.station={...profile.station,...(d.station||{}),auto_print:saved};updateAutoPrintUI();m.textContent=saved?"Auto Print is ON. New requests will print automatically.":"Auto Print is OFF. New requests will wait for manual printing.";}catch(e){profile.station.auto_print=previous;updateAutoPrintUI();m.textContent=e.message||"Could not save Auto Print setting.";}finally{b.disabled=false;b.removeAttribute("aria-busy");}}
-async function loadReport(){const host=$("report-output");host.textContent="Loading report…";try{const d=await api("counter-report",{from:$("report-from").value,to:$("report-to").value});const jobs=d.jobs||[],events=d.events||[];const count=s=>jobs.filter(j=>j.status===s).length;host.innerHTML='<div class="grid"><div class="kpi"><b>'+jobs.length+'</b><span class="muted">Requests</span></div><div class="kpi"><b>'+count("PRINTED")+'</b><span class="muted">Printed</span></div><div class="kpi"><b>'+count("FAILED")+'</b><span class="muted">Failed</span></div><div class="kpi"><b>'+jobs.filter(j=>["PENDING","PRINTING"].includes(j.status)).length+'</b><span class="muted">Pending</span></div></div><h3>Requests</h3>'+(jobs.length?jobs.map(j=>'<article class="job"><b>'+esc(j.customer_name)+'</b><div>'+esc(j.file_name)+' · '+esc(j.copies)+' copies</div><div class="muted">'+esc(dt(j.created_at))+' · '+esc(j.status)+' · '+(j.is_color?"Colour":"B&W")+' · '+esc(j.printer_name||"—")+'</div></article>').join(""):'<p class="muted">No requests in this period.</p>')+'<h3>Activity log</h3>'+(events.length?events.map(e=>'<p class="muted">'+esc(dt(e.created_at))+' · '+esc(e.event)+' · '+esc(e.customer_name||"")+' · '+esc(e.file_name||"")+'</p>').join(""):'<p class="muted">No activity in this period.</p>');}catch(e){host.innerHTML='<p class="error">'+esc(e.message)+'</p>';}}
+const copiesLabel=n=>Number(n||0)===1?"1 copy":String(n||0)+" copies";
+async function loadReport(){const host=$("report-output");host.textContent="Loading report…";try{const d=await api("counter-report",{from:$("report-from").value,to:$("report-to").value});const jobs=d.jobs||[],events=d.events||[];const count=s=>jobs.filter(j=>j.status===s).length;host.innerHTML='<div class="grid"><div class="kpi"><b>'+jobs.length+'</b><span class="muted">Requests</span></div><div class="kpi"><b>'+count("PRINTED")+'</b><span class="muted">Printed</span></div><div class="kpi"><b>'+count("FAILED")+'</b><span class="muted">Failed</span></div><div class="kpi"><b>'+jobs.filter(j=>["PENDING","PRINTING"].includes(j.status)).length+'</b><span class="muted">Pending</span></div></div><h3>Requests</h3>'+(jobs.length?jobs.map(j=>'<article class="job"><b>'+esc(j.customer_name)+'</b><div>'+esc(j.file_name)+' · '+esc(copiesLabel(j.copies))+'</div><div class="muted">'+esc(dt(j.created_at))+' · '+esc(j.status)+' · '+(j.is_color?"Colour":"B&W")+' · '+esc(j.printer_name||"—")+'</div></article>').join(""):'<p class="muted">No requests in this period.</p>')+'<h3>Activity log</h3>'+(events.length?events.map(e=>'<p class="muted">'+esc(dt(e.created_at))+' · '+esc(e.event)+' · '+esc(e.customer_name||"")+' · '+esc(e.file_name||"")+'</p>').join(""):'<p class="muted">No activity in this period.</p>');}catch(e){host.innerHTML='<p class="error">'+esc(e.message)+'</p>';}}
 function status(s){return '<span class="status '+esc(s)+'">'+esc(s)+'</span>';}
 async function disconnectCounterRealtime(){realtimeConnected=false;realtimeStationId=null;if(realtimeRefreshTimer){clearTimeout(realtimeRefreshTimer);realtimeRefreshTimer=null;}if(realtimeChannel){const old=realtimeChannel;realtimeChannel=null;try{await db.removeChannel(old);}catch(_){}}}
 async function connectCounterRealtime(){/* Supabase-managed realtime.messages cannot be altered by project migrations. Silent polling is used instead. */}
@@ -562,7 +787,7 @@ async function loadQueue(){
  queueLoadInFlight=true;
  const host=$("queue");try{const d=await api("counter-queue");profile=d;$("countername").textContent=d.station.name;const {data:{session:authSession}}=await db.auth.getSession();const operatorName=d.user?.name||d.user?.email||authSession?.user?.email||"Counter operator";const operatorEmail=d.user?.email||authSession?.user?.email||"";$("operatorname").textContent="Signed in as "+operatorName+(operatorEmail&&operatorEmail!==operatorName?" · "+operatorEmail:"");
  for(const k of ["pending","printing","printed","failed"])$(k).textContent=d.summary[k]||0;
- $("profile-printer").textContent=d.station.selected_printer||"Not selected";profile.station=d.station;updateAutoPrintUI();renderPrinterSettings();renderCounterQr();$("profile-counter").textContent=d.station.name;$("profile-name").textContent=d.user?.name||"—";$("profile-email").textContent=d.user?.email||"";const jobs=d.jobs||[];const queueSignature=JSON.stringify(jobs);if(queueSignature!==lastQueueSignature){lastQueueSignature=queueSignature;host.innerHTML=jobs.length?jobs.map(j=>'<article class="job" data-id="'+esc(j.id)+'"><div class="jobtop"><div><b>'+esc(j.customer_name)+'</b><div>'+esc(j.file_name)+'</div><div class="muted">'+esc(j.copies)+' copies · '+esc(j.paper)+' · '+(j.is_color?"Colour":"B&W")+' · '+(j.is_duplex?"Both sides":"Single side")+'</div><div class="muted">Received '+esc(dt(j.created_at))+(j.printer_name?" · "+esc(j.printer_name):"")+'</div></div><div>'+status(j.status)+'</div></div>'+(j.error_message?'<p class="error">'+esc(j.error_message)+'</p>':"")+(j.note?'<p class="muted">Note: '+esc(j.note)+'</p>':"")+(j.file_deleted_at?'<p class="muted">File already deleted after printing.</p>':"")+'<div class="actions">'+(j.file_deleted_at?"":'<button data-a="open" class="secondary">Open / Preview</button>')+(j.status==="PENDING"?'<button data-a="print">Print now</button>':"")+(["PENDING","FAILED"].includes(j.status)?'<button data-a="done" class="secondary">Mark printed</button>':"")+(["PRINTED","FAILED"].includes(j.status)&&!j.file_deleted_at?'<button data-a="again" class="secondary">Reprint</button>':"")+'</div></article>').join(""):'<p class="muted">No customer requests for this counter yet.</p>';
+ $("profile-printer").textContent=d.station.selected_printer||"Not selected";profile.station=d.station;updateAutoPrintUI();renderPrinterSettings();renderCounterQr();$("profile-counter").textContent=d.station.name;$("profile-name").textContent=d.user?.name||"—";$("profile-email").textContent=d.user?.email||"";const jobs=d.jobs||[];const queueSignature=JSON.stringify(jobs);if(queueSignature!==lastQueueSignature){lastQueueSignature=queueSignature;host.innerHTML=jobs.length?jobs.map(j=>'<article class="job" data-id="'+esc(j.id)+'"><div class="jobtop"><div><b>'+esc(j.customer_name)+'</b><div>'+esc(j.file_name)+'</div><div class="muted">'+esc(copiesLabel(j.copies))+' · '+esc(j.paper)+' · '+(j.is_color?"Colour":"B&W")+' · '+(j.is_duplex?"Both sides":"Single side")+'</div><div class="muted">Received '+esc(dt(j.created_at))+(j.printer_name?" · "+esc(j.printer_name):"")+'</div></div><div>'+status(j.status)+'</div></div>'+(j.error_message?'<p class="error">'+esc(j.error_message)+'</p>':"")+(j.note?'<p class="muted">Note: '+esc(j.note)+'</p>':"")+(j.file_deleted_at?'<p class="muted">File already deleted after printing.</p>':"")+'<div class="actions">'+(j.file_deleted_at?"":'<button data-a="open" class="secondary">Open / Preview</button>')+(j.status==="PENDING"?'<button data-a="print">Print now</button>':"")+(["PENDING","FAILED"].includes(j.status)?'<button data-a="done" class="secondary">Mark printed</button>':"")+(["PRINTED","FAILED"].includes(j.status)&&!j.file_deleted_at?'<button data-a="again" class="secondary">Reprint</button>':"")+'</div></article>').join(""):'<p class="muted">No customer requests for this counter yet.</p>';
  host.querySelectorAll("[data-id]").forEach(card=>{const j=jobs.find(x=>x.id===card.dataset.id);const act=async(a)=>{try{await api(a,{id:j.id});await loadQueue();}catch(e){alert(e.message);}};const b=a=>card.querySelector('[data-a="'+a+'"]');if(b("print"))b("print").onclick=()=>act("counter-print-now");if(b("done"))b("done").onclick=()=>{if(confirm("Mark this request as printed?"))act("counter-mark-printed");};if(b("again"))b("again").onclick=()=>{if(confirm("Send this job to print again?"))act("counter-reprint");};if(b("open"))b("open").onclick=async()=>{try{const x=await api("counter-signed-url",{id:j.id});window.open(x.url,"_blank","noopener");}catch(e){alert(e.message);}};});
  }
  hasLoadedQueue=true;
