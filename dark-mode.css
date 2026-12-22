@@ -5189,3 +5189,569 @@ html[data-ashiana-theme="dark"] #auth-gateway-view button[onclick*="requestAdmin
     transition: none !important;
   }
 }
+
+
+/* ============================================================
+   Ashiana ERP Dashboard Redesign Theme Override
+   Matches c:/Users/.../ashiana-dashboard-redesign.html:
+   - Deep ocean-teal-indigo full-height sidebar (#0b2538 → #0d3b4e → #13315c)
+   - Sky → blue → violet active pills (#0ea5e9 → #2563eb → #7c3aed)
+   - Soft #f2f5fb canvas with ambient sky/violet radials
+   - Vibrant gradient Hero KPI cards with translucent circles
+   - White surface Attendance Ring card + accent-striped Quick Actions
+   - Full dark-mode counterpart (#0b1220 / #111c2e / #162338)
+   ============================================================ */
+
+/* 1. Ambient Canvas & Dark Mode Base */
+body:has(#admin-portal-view:not(.hidden)) {
+  background:
+    radial-gradient(circle at 88% 4%, rgba(56, 189, 248, 0.12), transparent 28%),
+    radial-gradient(circle at 12% 10%, rgba(167, 139, 250, 0.09), transparent 24%),
+    #f2f5fb !important;
+}
+html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)),
+html[data-ashiana-theme="dark"]:has(#admin-portal-view:not(.hidden)),
+html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)) #auth-main {
+  background:
+    radial-gradient(circle at 88% 4%, rgba(14, 165, 233, 0.16), transparent 28%),
+    radial-gradient(circle at 12% 10%, rgba(139, 92, 246, 0.12), transparent 24%),
+    #0b1220 !important;
+}
+
+/* 2. Desktop Full-Height Deep Ocean-Teal-Indigo Sidebar */
+@media (min-width: 1024px) {
+  html:has(#admin-portal-view:not(.hidden)),
+  body:has(#admin-portal-view:not(.hidden)),
+  body:has(#admin-portal-view:not(.hidden)) #auth-main {
+    background:
+      radial-gradient(circle at 88% 4%, rgba(56, 189, 248, 0.12), transparent 28%),
+      radial-gradient(circle at 12% 10%, rgba(167, 139, 250, 0.09), transparent 24%),
+      #f2f5fb !important;
+  }
+  #admin-portal-view:not(.hidden) {
+    margin: 16px 22px 36px 298px !important;
+    gap: 16px !important;
+  }
+  #admin-portal-view:not(.hidden) > #admin-side-menu {
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 276px !important;
+    max-width: 276px !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: 0 !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 6px 0 30px rgba(8, 22, 36, 0.18) !important;
+  }
+}
+
+/* Sidebar Surface & Dark-Glass Controls (Desktop + Mobile Drawer) */
+#admin-portal-view > #admin-side-menu,
+#admin-side-menu .admin-side-menu-items,
+#admin-side-menu .admin-side-menu-footer,
+#admin-side-menu .ashiana-admin-menu-search-wrap {
+  background: transparent !important;
+}
+#admin-portal-view > #admin-side-menu {
+  background: linear-gradient(180deg, #0b2538 0%, #0d3b4e 52%, #13315c 100%) !important;
+  color: rgba(226, 238, 248, 0.88) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view > #admin-side-menu {
+  background: linear-gradient(180deg, #07131f 0%, #0a2230 55%, #0f1e3d 100%) !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+#admin-side-menu .admin-side-menu-header {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  padding: 20px 18px 16px !important;
+}
+#admin-side-menu .admin-side-menu-brand {
+  color: #6ee7b7 !important;
+  font-size: 10px !important;
+  letter-spacing: 1.6px !important;
+}
+#admin-side-menu .admin-side-menu-header h2 {
+  color: #ffffff !important;
+  font-weight: 800 !important;
+}
+#admin-side-menu .admin-side-menu-header p {
+  color: rgba(186, 230, 253, 0.82) !important;
+}
+#admin-side-menu #admin-side-menu-close {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+}
+#admin-side-menu .ashiana-admin-menu-search-wrap {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  padding: 12px 12px 10px !important;
+}
+#admin-side-menu .ashiana-admin-menu-search {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  border-radius: 11px !important;
+}
+#admin-side-menu .ashiana-admin-menu-search::placeholder {
+  color: rgba(186, 214, 235, 0.68) !important;
+}
+#admin-side-menu .ashiana-admin-menu-search:focus {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24) !important;
+}
+#admin-side-menu .ashiana-admin-menu-utility-row {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+}
+#admin-side-menu .ashiana-admin-menu-utility-row button:not(.ashiana-admin-ai-menu) {
+  color: rgba(226, 238, 248, 0.9) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+#admin-side-menu .ashiana-admin-ai-menu {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.36) !important;
+}
+
+/* Dark-Glass Nav Groups & Vibrant Colored Group Icons */
+#admin-side-menu .admin-side-menu-items {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 184, 212, 0.35) transparent;
+}
+#admin-side-menu .admin-quick-actions > .admin-menu-group {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  margin-bottom: 3px !important;
+}
+#admin-side-menu .admin-quick-actions > .admin-menu-group > summary {
+  color: rgba(226, 238, 248, 0.88) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  font-weight: 550 !important;
+  transition: background 0.16s ease, color 0.16s ease !important;
+}
+#admin-side-menu .admin-quick-actions > .admin-menu-group > summary:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+}
+#admin-side-menu .admin-menu-group[open] > summary {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  border-bottom: 0 !important;
+}
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(1) > summary > svg:first-child { color: #38bdf8 !important; }
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(2) > summary > svg:first-child { color: #34d399 !important; }
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(3) > summary > svg:first-child { color: #fbbf24 !important; }
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(4) > summary > svg:first-child { color: #a78bfa !important; }
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(5) > summary > svg:first-child { color: #f472b6 !important; }
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(6) > summary > svg:first-child { color: #fb923c !important; }
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(7) > summary > svg:first-child { color: #22d3ee !important; }
+#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(8) > summary > svg:first-child { color: #fb7185 !important; }
+#admin-side-menu .admin-menu-group-count {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #bae6fd !important;
+  border: 0 !important;
+}
+#admin-side-menu .admin-menu-chevron {
+  color: rgba(186, 214, 235, 0.65) !important;
+}
+#admin-side-menu .admin-menu-group-links {
+  background: rgba(0, 0, 0, 0.14) !important;
+  border-radius: 12px !important;
+  margin: 4px 0 6px !important;
+  padding: 5px !important;
+  border: 0 !important;
+}
+#admin-side-menu .admin-menu-group-links > button,
+#admin-side-menu .admin-side-menu-items .admin-quick-actions > button {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 11px !important;
+  color: rgba(214, 231, 246, 0.84) !important;
+  box-shadow: none !important;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
+}
+#admin-side-menu .admin-menu-group-links > button > svg,
+#admin-side-menu .admin-side-menu-items .admin-quick-actions > button > svg {
+  color: rgba(148, 206, 240, 0.88) !important;
+}
+#admin-side-menu .admin-menu-group-links > button:hover,
+#admin-side-menu .admin-side-menu-items .admin-quick-actions > button:hover {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+#admin-side-menu .admin-menu-group-links > button.is-active,
+#admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
+  color: #ffffff !important;
+  font-weight: 650 !important;
+  border: 0 !important;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.38) !important;
+}
+#admin-side-menu .admin-menu-group-links > button.is-active > svg,
+#admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active > svg {
+  color: #ffffff !important;
+}
+#admin-side-menu .admin-side-menu-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+#admin-side-menu .admin-side-menu-footer button {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f1f5f9 !important;
+  border-radius: 12px !important;
+}
+#admin-side-menu .admin-side-menu-footer button:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group[open] > summary,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links,
+html[data-ashiana-theme="dark"] #admin-side-menu .ashiana-admin-menu-search-wrap,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group[open] > summary {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links {
+  background: rgba(0, 0, 0, 0.22) !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer {
+  background: transparent !important;
+  border-top-color: rgba(255, 255, 255, 0.1) !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer button {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #e2e8f0 !important;
+}
+
+/* 3. Frosted Sticky Topbar */
+#admin-portal-view .admin-dashboard-compact-header {
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-compact-header {
+  background: rgba(17, 28, 46, 0.88) !important;
+  border-color: #23324b !important;
+  box-shadow: 0 6px 22px rgba(2, 6, 23, 0.35) !important;
+}
+#admin-portal-view .admin-dashboard-session-context {
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.12), rgba(124, 58, 237, 0.12)) !important;
+  border: 1px solid rgba(14, 165, 233, 0.24) !important;
+  color: #334155 !important;
+}
+#admin-portal-view .admin-dashboard-session-context strong {
+  color: #0284c7 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-session-context {
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.18), rgba(124, 58, 237, 0.18)) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-session-context strong {
+  color: #38bdf8 !important;
+}
+#admin-portal-view .ashiana-header-jump.is-active,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-header-jump.is-active {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.28) !important;
+}
+
+/* 4. Hero Welcome Banner + Clean Surface Attendance Rate Ring Card */
+#admin-portal-view > .ashiana-modern-welcome {
+  background:
+    radial-gradient(circle at 86% 14%, rgba(56, 189, 248, 0.32), transparent 36%),
+    radial-gradient(circle at 14% 92%, rgba(167, 139, 250, 0.34), transparent 40%),
+    linear-gradient(130deg, #0b2538 0%, #0d4a6f 40%, #2563eb 78%, #7c3aed 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16) !important;
+}
+#admin-portal-view .ashiana-modern-eyebrow {
+  color: #bae6fd !important;
+}
+#admin-portal-view .ashiana-modern-live-pill {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #f0f9ff !important;
+}
+#admin-portal-view .ashiana-modern-live-pill i {
+  background: #34d399 !important;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.28) !important;
+}
+#admin-portal-view .ashiana-hero-btn-primary {
+  background: #ffffff !important;
+  color: #1d4ed8 !important;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.18) !important;
+}
+#admin-portal-view .ashiana-hero-btn-primary:hover {
+  background: #f0f9ff !important;
+  transform: translateY(-1px);
+}
+
+#admin-portal-view > .ashiana-modern-rate {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05) !important;
+}
+#admin-portal-view .ashiana-rate-copy .ashiana-modern-rate-label {
+  color: #64748b !important;
+}
+#admin-portal-view .ashiana-rate-copy .ashiana-modern-rate-value {
+  color: #0f172a !important;
+  font-variant-numeric: tabular-nums;
+}
+#admin-portal-view .ashiana-rate-meta {
+  color: #64748b !important;
+}
+#admin-portal-view .ashiana-rate-target {
+  background: rgba(16, 185, 129, 0.12) !important;
+  color: #059669 !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+#admin-portal-view .ashiana-rate-target i {
+  background: #10b981 !important;
+}
+#admin-portal-view .ashiana-ring-bg {
+  stroke: #eef2f7 !important;
+}
+#admin-portal-view .ashiana-ring-label {
+  color: #0f172a !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view > .ashiana-modern-rate {
+  background: #111c2e !important;
+  border-color: #23324b !important;
+  box-shadow: 0 6px 22px rgba(2, 6, 23, 0.35) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-rate-copy .ashiana-modern-rate-value,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-ring-label {
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-rate-copy .ashiana-modern-rate-label,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-rate-meta {
+  color: #94a3b8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-ring-bg {
+  stroke: #1c2940 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-rate-target {
+  background: rgba(16, 185, 129, 0.18) !important;
+  color: #6ee7b7 !important;
+}
+
+/* 5. Vibrant Colorful Gradient Hero KPI Cards (exact redesign style) */
+#admin-portal-view > .grid.grid-cols-2 > div {
+  position: relative !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-top: 0 !important;
+  border-radius: 20px !important;
+  color: #ffffff !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16) !important;
+  transition: transform 0.22s ease, box-shadow 0.22s ease !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div::before,
+#admin-portal-view > .grid.grid-cols-2 > div::after {
+  content: "" !important;
+  position: absolute !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+  pointer-events: none !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div::before {
+  width: 108px !important;
+  height: 108px !important;
+  top: -34px !important;
+  right: -26px !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div::after {
+  width: 64px !important;
+  height: 64px !important;
+  bottom: -24px !important;
+  right: 34px !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div > * {
+  position: relative !important;
+  z-index: 1 !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.22) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(1),
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(1) {
+  background: linear-gradient(135deg, #f59e0b 0%, #f97316 55%, #ea580c 100%) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(2),
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(2) {
+  background: linear-gradient(135deg, #10b981 0%, #0d9488 55%, #0284c7 100%) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(3),
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(3) {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #4f46e5 100%) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(4),
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(4) {
+  background: linear-gradient(135deg, #ec4899 0%, #f43f5e 55%, #fb7185 100%) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(5),
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(5) {
+  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 55%, #9333ea 100%) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(6),
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(6) {
+  background: linear-gradient(135deg, #14b8a6 0%, #0d9488 55%, #0f766e 100%) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div > span:nth-child(1) {
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.08em !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div > span:nth-child(2) {
+  color: #ffffff !important;
+  font-size: 30px !important;
+  line-height: 1.15 !important;
+  font-weight: 850 !important;
+  font-variant-numeric: tabular-nums !important;
+  display: block !important;
+  margin-top: 4px !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div > span:nth-child(3) {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-top: 6px !important;
+  padding: 2px 9px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+  font-size: 10.5px !important;
+  font-weight: 650 !important;
+}
+
+/* 6. Accent-Striped Quick Action Module Cards */
+#admin-portal-view .ashiana-modern-action {
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05) !important;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease !important;
+}
+#admin-portal-view .ashiana-modern-action::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 0 auto 0 !important;
+  height: 4px !important;
+  background: var(--mod-grad, linear-gradient(135deg, #0ea5e9, #2563eb)) !important;
+}
+#admin-portal-view .ashiana-modern-action::after {
+  content: "" !important;
+  position: absolute !important;
+  width: 88px !important;
+  height: 88px !important;
+  right: -28px !important;
+  bottom: -32px !important;
+  border-radius: 999px !important;
+  background: var(--mod-soft, rgba(14, 165, 233, 0.14)) !important;
+  opacity: 0.65 !important;
+  transition: transform 0.24s ease, opacity 0.24s ease !important;
+  pointer-events: none !important;
+}
+#admin-portal-view .ashiana-modern-action > * {
+  position: relative !important;
+  z-index: 1 !important;
+}
+#admin-portal-view .ashiana-modern-action:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.11) !important;
+  border-color: var(--mod-border, rgba(14, 165, 233, 0.34)) !important;
+}
+#admin-portal-view .ashiana-modern-action:hover::after {
+  transform: scale(1.22) !important;
+  opacity: 0.95 !important;
+}
+#admin-portal-view .ashiana-modern-action:nth-child(1) { --mod-grad: linear-gradient(135deg, #8b5cf6, #6366f1); --mod-soft: rgba(139, 92, 246, 0.14); --mod-border: rgba(139, 92, 246, 0.36); }
+#admin-portal-view .ashiana-modern-action:nth-child(2) { --mod-grad: linear-gradient(135deg, #0ea5e9, #2563eb); --mod-soft: rgba(14, 165, 233, 0.14); --mod-border: rgba(14, 165, 233, 0.36); }
+#admin-portal-view .ashiana-modern-action:nth-child(3) { --mod-grad: linear-gradient(135deg, #f59e0b, #f97316); --mod-soft: rgba(245, 158, 11, 0.14); --mod-border: rgba(245, 158, 11, 0.36); }
+#admin-portal-view .ashiana-modern-action:nth-child(4) { --mod-grad: linear-gradient(135deg, #10b981, #0d9488); --mod-soft: rgba(16, 185, 129, 0.14); --mod-border: rgba(16, 185, 129, 0.36); }
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action {
+  background: #111c2e !important;
+  border-color: #23324b !important;
+  box-shadow: 0 6px 22px rgba(2, 6, 23, 0.35) !important;
+}
+
+/* 7. Surface Cards, Gradient Filter Pills & Progress Bars */
+#admin-portal-view .ashiana-phase2-card,
+#admin-portal-view .ashiana-phase3-card,
+#admin-tab-live > div,
+#admin-tab-live > section {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 20px !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-card,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-card,
+html[data-ashiana-theme="dark"] #admin-tab-live > div,
+html[data-ashiana-theme="dark"] #admin-tab-live > section {
+  background: #111c2e !important;
+  border-color: #23324b !important;
+  box-shadow: 0 6px 22px rgba(2, 6, 23, 0.35) !important;
+}
+#admin-portal-view .ashiana-roster-chip.is-active,
+#admin-portal-view .ashiana-phase2-range button[aria-pressed="true"],
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-roster-chip.is-active,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-range button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28) !important;
+}
+#admin-portal-view .ashiana-phase2-bar {
+  background: linear-gradient(180deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22) !important;
+}
+#admin-portal-view .ashiana-phase3-class-fill {
+  background: linear-gradient(90deg, #10b981 0%, #0ea5e9 55%, #6366f1 100%) !important;
+}
+#admin-tab-live thead th,
+#admin-portal-view .ashiana-phase2-table th {
+  background-color: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-live thead th,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-table th {
+  background-color: #162338 !important;
+  border-bottom-color: #23324b !important;
+}
+.ashiana-admin-back-to-top {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.34) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #admin-portal-view > .grid.grid-cols-2 > div,
+  #admin-portal-view .ashiana-modern-action,
+  #admin-portal-view .ashiana-modern-action::after {
+    transition: none !important;
+  }
+}

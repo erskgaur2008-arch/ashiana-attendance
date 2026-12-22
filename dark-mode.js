@@ -306,7 +306,7 @@
         '</div>' +
         '<div class="ashiana-rate-ring" aria-hidden="true">' +
           '<svg viewBox="0 0 100 100">' +
-            '<defs><linearGradient id="ashianaRateGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#f4c233"/></linearGradient></defs>' +
+            '<defs><linearGradient id="ashianaRateGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#10b981"/><stop offset="55%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#6366f1"/></linearGradient></defs>' +
             '<circle class="ashiana-ring-bg" cx="50" cy="50" r="40"></circle>' +
             '<circle class="ashiana-ring-fg" cx="50" cy="50" r="40" stroke="url(#ashianaRateGrad)" stroke-dasharray="251.33" stroke-dashoffset="251.33"></circle>' +
           '</svg>' +
