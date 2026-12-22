@@ -1,4 +1,4 @@
-' Starts the QR se Print agent with no window; output goes to agent.log.
+' Starts the PrintSetu agent with no window; output goes to agent.log.
 Set sh = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 d = fso.GetParentFolderName(WScript.ScriptFullName)
