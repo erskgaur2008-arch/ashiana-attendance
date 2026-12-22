@@ -4714,3 +4714,293 @@ html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-marks-pill.is
   border-color: rgba(167, 139, 250, .3);
   color: #c4b5fd;
 }
+
+
+/* ============================================================
+   Unified SchoolHub Login Redesign (#auth-gateway-view)
+   All Roles: Teacher/Staff, Admin, Student, Driver, Transport.
+   Desktop split-card fits above the fold with zero scrolling.
+   ============================================================ */
+@keyframes ashianaLoginEnter {
+  from { opacity: 0; transform: translateY(14px) scale(.992); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ashianaLoginFormFade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+body:has(#auth-gateway-view:not(.hidden)) {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(56, 189, 248, .12), transparent 36%),
+    radial-gradient(circle at 88% 85%, rgba(124, 123, 240, .10), transparent 38%),
+    #f4f7fb !important;
+}
+body:has(#auth-gateway-view:not(.hidden)) #auth-main {
+  background: transparent !important;
+  padding: 20px 16px 32px !important;
+}
+
+#auth-gateway-view {
+  background: #ffffff !important;
+  border: 1px solid #e3ebf3 !important;
+  border-radius: 26px !important;
+  box-shadow: 0 22px 60px rgba(15, 23, 42, .09) !important;
+  overflow: hidden !important;
+  animation: ashianaLoginEnter .42s cubic-bezier(.22,1,.36,1) both;
+}
+
+/* Shared Hero Panel (SchoolHub Ocean-to-Sky Gradient + Gold Accent) */
+#auth-gateway-view #login-hero {
+  background:
+    radial-gradient(circle at 85% 16%, rgba(244, 194, 51, .28), transparent 38%),
+    radial-gradient(circle at 12% 88%, rgba(159, 158, 254, .24), transparent 42%),
+    linear-gradient(140deg, #053e63 0%, #087ab7 56%, #3399c2 100%) !important;
+  border-radius: 0 0 28px 28px !important;
+  box-shadow: none !important;
+  padding: 28px 22px 26px !important;
+}
+#auth-gateway-view #login-hero .login-school-logo {
+  border: 3px solid rgba(255, 255, 255, .85) !important;
+  box-shadow: 0 10px 26px rgba(2, 44, 68, .28) !important;
+  background: #ffffff !important;
+}
+#auth-gateway-view #login-hero h2 {
+  color: #ffffff !important;
+  letter-spacing: .02em !important;
+  font-weight: 800 !important;
+}
+#auth-gateway-view #login-hero .login-school-subtitle {
+  color: #e0f2fe !important;
+  letter-spacing: .12em !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+}
+#auth-gateway-view #login-role-title {
+  display: inline-block !important;
+  margin-top: 10px !important;
+  padding: 5px 14px !important;
+  border-radius: 999px !important;
+  background: rgba(244, 194, 51, .2) !important;
+  border: 1px solid rgba(244, 194, 51, .5) !important;
+  color: #fef3c7 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: .1em !important;
+}
+#auth-gateway-view #login-hero .bg-ashiana-red {
+  background: #f4c233 !important;
+  height: 2px !important;
+  width: 48px !important;
+}
+#auth-gateway-view #login-role-select-wrap label {
+  color: #e0f2fe !important;
+  font-size: 11px !important;
+  letter-spacing: .04em !important;
+}
+#auth-gateway-view #login-role-select {
+  border: 1.5px solid rgba(255, 255, 255, .65) !important;
+  border-radius: 12px !important;
+  background: rgba(255, 255, 255, .96) !important;
+  color: #065a8c !important;
+  font-weight: 800 !important;
+  box-shadow: 0 6px 18px rgba(2, 44, 68, .16) !important;
+}
+#auth-gateway-view #login-role-select:focus {
+  border-color: #f4c233 !important;
+  box-shadow: 0 0 0 3px rgba(244, 194, 51, .35) !important;
+}
+#auth-gateway-view #login-role-select-wrap p {
+  color: #bae6fd !important;
+}
+
+/* Desktop Split-Card Layout (fits completely above the fold!) */
+@media (min-width: 860px) {
+  #auth-gateway-view:not(.hidden) {
+    display: grid !important;
+    grid-template-columns: 390px minmax(0, 1fr) !important;
+    max-width: 960px !important;
+    width: min(calc(100% - 32px), 960px) !important;
+    align-items: stretch !important;
+  }
+  #auth-gateway-view #login-hero {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 0 !important;
+    border-right: 4px solid #f4c233 !important;
+    padding: 36px 28px !important;
+    min-height: 100% !important;
+  }
+  #auth-gateway-view #login-hero .login-school-logo {
+    width: 86px !important;
+    height: 86px !important;
+    margin-bottom: 16px !important;
+  }
+  #auth-gateway-view > div:nth-of-type(2) {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    padding: 34px 40px !important;
+  }
+}
+
+/* Smooth Role Switch Form Animation */
+#auth-gateway-view form:not(.hidden) {
+  animation: ashianaLoginFormFade .26s cubic-bezier(.22,1,.36,1) both;
+}
+
+/* Unified Notice Banners (all 5 roles) */
+#auth-gateway-view form > div:first-child:is(.bg-emerald-50, .bg-cyan-50, .bg-teal-50) {
+  background: #e8f4fa !important;
+  border: 1px solid #bbdceB !important;
+  color: #065a8c !important;
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+}
+#auth-gateway-view form > div:first-child svg {
+  color: #087ab7 !important;
+}
+
+/* Unified Crisp Inputs & Icons */
+#auth-gateway-view form :is(input, select) {
+  min-height: 44px !important;
+  border-radius: 12px !important;
+  border: 1px solid #d4e1ee !important;
+  background: #f8fafc !important;
+  color: #1e293b !important;
+  font-size: 13px !important;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease !important;
+}
+#auth-gateway-view form :is(input, select):focus {
+  background: #ffffff !important;
+  border-color: #087ab7 !important;
+  box-shadow: 0 0 0 3px rgba(8, 122, 183, .16) !important;
+  outline: none !important;
+}
+#auth-gateway-view form .text-ashiana-green {
+  color: #087ab7 !important;
+}
+#auth-gateway-view form label {
+  color: #334155 !important;
+  font-weight: 700 !important;
+}
+
+/* Unified Primary Submit Buttons (all 5 roles) */
+#auth-gateway-view form button[type="submit"] {
+  min-height: 46px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(115deg, #065a8c 0%, #087ab7 60%, #1d8ec7 100%) !important;
+  border: 0 !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 8px 20px rgba(8, 122, 183, .26) !important;
+  transition: transform .15s ease, box-shadow .15s ease, filter .15s ease !important;
+}
+#auth-gateway-view form button[type="submit"]:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(8, 122, 183, .32) !important;
+}
+
+/* Secondary Passkey / Fingerprint Buttons */
+#auth-gateway-view #admin-passkey-login,
+#auth-gateway-view #staff-biometric-login-button,
+#auth-gateway-view #staff-passkey-login-button {
+  min-height: 44px !important;
+  border-radius: 12px !important;
+  background: #e8f4fa !important;
+  border: 1px solid #bbdceB !important;
+  color: #087ab7 !important;
+  font-weight: 800 !important;
+}
+#auth-gateway-view #admin-passkey-login:hover,
+#auth-gateway-view #staff-biometric-login-button:hover,
+#auth-gateway-view #staff-passkey-login-button:hover {
+  background: #d6ebf7 !important;
+}
+
+/* Forgot Password Button */
+#auth-gateway-view button[onclick*="requestAdminPasswordReset"] {
+  min-height: 42px !important;
+  border-radius: 12px !important;
+  background: #fffbeb !important;
+  border: 1px solid #fde68a !important;
+  color: #b45309 !important;
+}
+#auth-gateway-view button[onclick*="requestAdminPasswordReset"]:hover {
+  background: #fef3c7 !important;
+}
+
+/* Live School Updates cards below Login */
+body:has(#auth-gateway-view:not(.hidden)) :is(#live-school-updates, .school-updates-grid) > div {
+  border-radius: 16px !important;
+  border-color: #e3ebf3 !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, .045) !important;
+}
+
+/* Dark Mode for Login Page (all roles) */
+html[data-ashiana-theme="dark"] body:has(#auth-gateway-view:not(.hidden)) {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(56, 189, 248, .12), transparent 36%),
+    radial-gradient(circle at 88% 85%, rgba(124, 123, 240, .12), transparent 38%),
+    #0b111c !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .48) !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view form label {
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view form :is(input, select) {
+  background: #18253b !important;
+  border-color: #2a3c58 !important;
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view form :is(input, select):focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, .22) !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view form > div:first-child:is(.bg-emerald-50, .bg-cyan-50, .bg-teal-50) {
+  background: #162e4b !important;
+  border-color: #2b4d73 !important;
+  color: #bae6fd !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view form .text-ashiana-green {
+  color: #38bdf8 !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view #admin-passkey-login,
+html[data-ashiana-theme="dark"] #auth-gateway-view #staff-biometric-login-button,
+html[data-ashiana-theme="dark"] #auth-gateway-view #staff-passkey-login-button {
+  background: #162e4b !important;
+  border-color: #2b4d73 !important;
+  color: #7dd3fc !important;
+}
+html[data-ashiana-theme="dark"] #auth-gateway-view button[onclick*="requestAdminPasswordReset"] {
+  background: #3a2e14 !important;
+  border-color: #6e531d !important;
+  color: #fde68a !important;
+}
+
+@media (max-width: 640px) {
+  body:has(#auth-gateway-view:not(.hidden)) #auth-main {
+    padding: 0 !important;
+  }
+  #auth-gateway-view {
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    box-shadow: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #auth-gateway-view,
+  #auth-gateway-view form:not(.hidden) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
