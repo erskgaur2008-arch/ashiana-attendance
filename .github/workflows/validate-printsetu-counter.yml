@@ -1,0 +1,61 @@
+name: Validate PrintSetu Counter APK packaging
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'capacitor.config.ts'
+      - '.github/workflows/android-apk.yml'
+      - '.github/workflows/validate-printsetu-counter.yml'
+      - 'qr-print-counter.html'
+      - 'print.html'
+      - 'passport-photo.js'
+      - 'assets/vendor/**'
+      - 'favicon.svg'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-counter-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Validate dedicated app identity and bundle inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          config = Path("capacitor.config.ts").read_text()
+          workflow = Path(".github/workflows/android-apk.yml").read_text()
+          portal = Path("qr-print-counter.html").read_text()
+
+          checks = {
+              "Dedicated Android package id": 'counter: { appId: "com.printsetu.counter", appName: "PrintSetu Counter" }' in config,
+              "Counter APK is in the Android build matrix": "label: PrintSetu-Counter" in workflow,
+              "Counter portal is the APK entry point": 'cp qr-print-counter.html mobile/www/index.html' in workflow,
+              "Counter variant skips Ashiana role script injection": 'if role != "counter":' in workflow,
+              "Counter variant skips Ashiana FCM setup": "matrix.role != 'counter'" in workflow,
+              "Counter APK is included in release verification": "PrintSetu-Counter.apk" in workflow,
+              "Counter Portal title is present": "<title>PrintSetu · Counter Portal</title>" in portal,
+              "Counter portal uses Supabase": "./assets/vendor/supabase.js" in portal,
+              "Counter portal uses QR code library": "./assets/vendor/qrcode.min.js" in portal,
+          }
+          required_files = [
+              "print.html", "passport-photo.js", "favicon.svg",
+              "assets/vendor/supabase.js", "assets/vendor/qrcode.min.js",
+              "assets/vendor/pdf-sign-verify.js", "assets/vendor/pdf-lib.min.js",
+              "assets/vendor/pdf.min.js",
+          ]
+          for path in required_files:
+              checks[f"APK dependency exists: {path}"] = Path(path).is_file()
+
+          failed = [name for name, passed in checks.items() if not passed]
+          for name, passed in checks.items():
+              print(("PASS" if passed else "FAIL") + " - " + name)
+          if failed:
+              raise SystemExit(f"{len(failed)} PrintSetu Counter APK packaging check(s) failed")
+          PY
