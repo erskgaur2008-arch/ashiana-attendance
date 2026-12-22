@@ -842,9 +842,12 @@ html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items .admin-q
   }
   #admin-tab-live tbody td:nth-child(3)::before { content: "First IN"; }
   #admin-tab-live tbody td:nth-child(4)::before { content: "Last OUT"; }
-  #admin-tab-live tbody td:nth-child(5)::before { content: "Work time"; }
-  #admin-tab-live tbody td:nth-child(6)::before { content: "Status"; }
-  #admin-tab-live tbody td:nth-child(n+7)::before { content: "Details"; }
+  #admin-tab-live tbody td:nth-child(5)::before { content: "Punches"; }
+  #admin-tab-live tbody td:nth-child(6)::before { content: "Work Time"; }
+  #admin-tab-live tbody td:nth-child(7)::before { content: "Late Mins"; }
+  #admin-tab-live tbody td:nth-child(8)::before { content: "Status"; }
+  #admin-tab-live tbody td:nth-child(9)::before { content: "Quick Mark"; }
+  #admin-tab-live tbody td:nth-child(n+10)::before { content: "Details"; }
 }
 @media (max-width: 700px) {
   html[data-ashiana-theme="dark"] #admin-tab-live tbody tr {
@@ -1968,4 +1971,789 @@ html[data-ashiana-theme="dark"] .ashiana-phase3-refresh:focus-visible {
   .ashiana-phase3-class-fill {
     transition: none !important;
   }
+}
+
+
+/* ============================================================
+   Admin Side-Menu Search & Group Dark Mode
+   ============================================================ */
+#admin-side-menu .ashiana-admin-menu-search-wrap {
+  padding: 2px 0 10px;
+}
+#admin-side-menu .ashiana-admin-menu-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid #cfe3d8;
+  border-radius: 10px;
+  background: #f5fbf8;
+  color: #153a2e;
+  font-size: 13px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+#admin-side-menu .ashiana-admin-menu-search:focus {
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, .18);
+  background: #ffffff;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .ashiana-admin-menu-search {
+  background: #10271d;
+  border-color: #325847;
+  color: #e4f3eb;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .ashiana-admin-menu-search::placeholder {
+  color: #88a999;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group {
+  background: #132c22 !important;
+  border-color: #2b4e3e !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .2) !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group > summary {
+  color: #e4f3eb !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group > summary > svg,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > button > svg {
+  color: #34d399 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-count {
+  background: #1b4333 !important;
+  color: #a7f3d0 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group > summary > .admin-menu-chevron {
+  color: #8cb5a1 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group[open] > summary {
+  background: #17362a !important;
+  border-bottom-color: #2b4e3e !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links {
+  background: #10251c !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > button {
+  background: transparent !important;
+  color: #cde6d9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > button:hover,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > button.is-active {
+  background: #193b2d !important;
+  border-color: #2f604b !important;
+  color: #6ee7b7 !important;
+}
+
+
+/* ============================================================
+   Desktop Admin Dashboard Redesign (min-width: 1024px)
+   Docked persistent sidebar + Bento hero + 6-KPI executive strip
+   ============================================================ */
+@media (min-width: 1024px) {
+  #admin-portal-view:not(.hidden) {
+    display: grid !important;
+    grid-template-columns: 276px minmax(0, 1.55fr) minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    align-items: start !important;
+    gap: 18px !important;
+    width: min(calc(100% - 48px), 1520px) !important;
+    max-width: 1520px !important;
+    margin: 18px auto 36px !important;
+  }
+
+  /* Docked Sidebar Rail */
+  #admin-portal-view > #admin-menu-backdrop,
+  #admin-portal-view #admin-menu-open,
+  #admin-portal-view #admin-side-menu-close {
+    display: none !important;
+  }
+
+  #admin-portal-view > #admin-side-menu {
+    grid-column: 1 / 2 !important;
+    grid-row: 1 / span 30 !important;
+    order: 0 !important;
+    position: sticky !important;
+    top: 78px !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: calc(100dvh - 96px) !important;
+    max-height: calc(100dvh - 96px) !important;
+    transform: none !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    z-index: 20 !important;
+    border-radius: 20px !important;
+    border: 1px solid #d5e7dd !important;
+    box-shadow: 0 10px 28px rgba(6, 78, 59, .07) !important;
+  }
+
+  #admin-side-menu .admin-side-menu-header {
+    min-height: auto !important;
+    padding: 18px 18px 16px !important;
+  }
+  #admin-side-menu .admin-side-menu-brand {
+    font-size: 10px !important;
+    letter-spacing: 2px !important;
+    margin-bottom: 6px !important;
+  }
+  #admin-side-menu .admin-side-menu-header h2 {
+    font-size: 20px !important;
+    line-height: 1.2 !important;
+  }
+  #admin-side-menu .admin-side-menu-header p {
+    font-size: 12px !important;
+    margin-top: 3px !important;
+  }
+  #admin-side-menu .admin-side-menu-items {
+    padding: 12px 12px 16px !important;
+  }
+  #admin-side-menu .admin-side-menu-items .admin-quick-actions > button {
+    min-height: 44px !important;
+    height: auto !important;
+    padding: 9px 12px !important;
+    font-size: 13px !important;
+  }
+  #admin-side-menu .admin-side-menu-items .admin-quick-actions > button > svg {
+    width: 18px !important;
+    height: 18px !important;
+    flex: 0 0 18px !important;
+  }
+  #admin-side-menu .admin-side-menu-footer {
+    padding: 10px 12px 14px !important;
+  }
+
+  /* Main Workspace Column */
+  #admin-portal-view > :not(#admin-side-menu):not(#admin-menu-backdrop) {
+    grid-column: 2 / 4 !important;
+    min-width: 0 !important;
+    width: 100% !important;
+    margin-top: 0 !important;
+  }
+
+  #admin-portal-view > .admin-dashboard-compact-header {
+    order: 1 !important;
+    min-height: 68px !important;
+    padding: 10px 20px !important;
+    border-radius: 18px !important;
+  }
+
+  #admin-portal-view > #staff-admin-portal-home {
+    order: 2 !important;
+  }
+
+  /* Bento Hero Row: Welcome + Attendance Rate side-by-side */
+  #admin-portal-view > .ashiana-modern-welcome {
+    grid-column: 2 / 3 !important;
+    order: 3 !important;
+    height: 100% !important;
+    min-height: 148px !important;
+    padding: 24px 28px !important;
+    border-radius: 20px !important;
+  }
+
+  #admin-portal-view > .ashiana-modern-rate {
+    grid-column: 3 / 4 !important;
+    order: 3 !important;
+    height: 100% !important;
+    min-height: 148px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    padding: 22px 24px !important;
+    border-radius: 20px !important;
+  }
+
+  /* KPI Strip */
+  #admin-portal-view > .grid.grid-cols-2 {
+    order: 4 !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+  #admin-portal-view > .grid.grid-cols-2 > div {
+    min-height: 108px !important;
+    padding: 18px 18px !important;
+    border-radius: 18px !important;
+    transition: transform .16s ease, box-shadow .16s ease !important;
+  }
+  #admin-portal-view > .grid.grid-cols-2 > div:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(6, 78, 59, .09) !important;
+  }
+
+  /* Quick Actions Dock */
+  #admin-portal-view > .ashiana-modern-quick-actions {
+    order: 5 !important;
+  }
+
+  /* Active Admin Module Tab sits immediately below Quick Actions */
+  #admin-portal-view > [id^="admin-tab-"] {
+    order: 6 !important;
+  }
+
+  /* Analytics & Students/Fees Overview */
+  #admin-portal-view > .ashiana-phase2-panel {
+    order: 7 !important;
+  }
+  #admin-portal-view > .ashiana-phase3-panel {
+    order: 8 !important;
+  }
+
+  /* Refined Desktop Live Roster Table (Compact & Scrollable) */
+  #admin-tab-live > div {
+    padding: 16px 20px !important;
+    border-radius: 18px !important;
+  }
+  #admin-tab-live .overflow-x-auto {
+    max-height: 340px !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    border: 1px solid #e2eee8;
+    border-radius: 12px;
+  }
+  #admin-tab-live thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f2f9f5 !important;
+    padding: 9px 12px !important;
+    font-size: 10px !important;
+    box-shadow: 0 1px 0 #dcebe3;
+  }
+  #admin-tab-live tbody td {
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
+  #admin-tab-live > section {
+    padding: 14px 18px !important;
+    border-radius: 18px !important;
+  }
+  #admin-tab-live > section .overflow-x-auto {
+    max-height: 190px !important;
+  }
+  #admin-tab-live tbody tr {
+    transition: background-color .12s ease;
+  }
+  #admin-tab-live tbody tr:hover {
+    background: #f5fbf8;
+  }
+  html[data-ashiana-theme="dark"] #admin-tab-live thead th {
+    background: #1a382b !important;
+    color: #b7d5c5 !important;
+    box-shadow: 0 1px 0 #294638;
+  }
+  html[data-ashiana-theme="dark"] #admin-tab-live .overflow-x-auto {
+    border-color: #294638 !important;
+  }
+  html[data-ashiana-theme="dark"] #admin-tab-live > section {
+    background: rgba(16, 39, 30, .92) !important;
+    border-color: rgba(52, 211, 153, .18) !important;
+  }
+
+  /* Dark Mode Desktop Sidebar & Surface Polish */
+  html[data-ashiana-theme="dark"] #admin-portal-view > #admin-side-menu {
+    background: #0f241c !important;
+    border-color: #264a3b !important;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, .35) !important;
+  }
+  html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items,
+  html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer {
+    background: #0f241c !important;
+  }
+  html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer button {
+    background: #0f241c !important;
+    border-top-color: #244537 !important;
+    color: #fda4af !important;
+  }
+}
+
+@media (min-width: 1360px) {
+  #admin-portal-view > .grid.grid-cols-2 {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #admin-portal-view > .grid.grid-cols-2 > div,
+  #admin-side-menu .ashiana-admin-menu-search,
+  #admin-portal-view .ashiana-modern-action,
+  #admin-portal-view .ashiana-modern-action-arrow {
+    transition: none !important;
+  }
+}
+
+
+/* ============================================================
+   Modern Visual Polish: Glassmorphism, Micro-Interactions & Depth
+   ============================================================ */
+#admin-portal-view .admin-dashboard-compact-header {
+  background: rgba(255, 255, 255, .86) !important;
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(16, 185, 129, .18) !important;
+  box-shadow: 0 8px 28px rgba(4, 78, 59, .06), inset 0 1px 0 rgba(255, 255, 255, .8) !important;
+}
+
+#admin-portal-view > .ashiana-modern-welcome {
+  background:
+    radial-gradient(circle at 88% 15%, rgba(52, 211, 153, .28), transparent 38%),
+    radial-gradient(circle at 12% 90%, rgba(16, 185, 129, .18), transparent 42%),
+    linear-gradient(130deg, #022c22 0%, #064e3b 52%, #047857 100%) !important;
+  border: 1px solid rgba(110, 231, 183, .22) !important;
+  box-shadow: 0 16px 38px rgba(2, 44, 34, .22), inset 0 1px 0 rgba(255, 255, 255, .12) !important;
+}
+
+#admin-portal-view > .ashiana-modern-rate {
+  background:
+    radial-gradient(circle at 95% 10%, rgba(52, 211, 153, .2), transparent 45%),
+    linear-gradient(135deg, #033528 0%, #065f46 100%) !important;
+  border: 1px solid rgba(110, 231, 183, .2) !important;
+  box-shadow: 0 14px 32px rgba(2, 44, 34, .18), inset 0 1px 0 rgba(255, 255, 255, .1) !important;
+}
+#admin-portal-view .ashiana-modern-rate-track {
+  height: 9px !important;
+  background: rgba(255, 255, 255, .16) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .2);
+}
+#admin-portal-view .ashiana-modern-rate-track span {
+  background: linear-gradient(90deg, #34d399, #a7f3d0) !important;
+  box-shadow: 0 0 12px rgba(52, 211, 153, .55);
+}
+
+/* Modern KPI Tiles */
+#admin-portal-view > .grid.grid-cols-2 > div {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .98) 0%, rgba(244, 251, 247, .95) 100%) !important;
+  border: 1px solid rgba(16, 185, 129, .15) !important;
+  border-top-width: 3px !important;
+  box-shadow: 0 6px 20px rgba(6, 78, 59, .05), inset 0 1px 0 rgba(255, 255, 255, .9) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:hover {
+  border-color: rgba(16, 185, 129, .34) !important;
+  box-shadow: 0 14px 28px rgba(6, 78, 59, .10) !important;
+}
+
+/* Modern Quick Actions Dock */
+#admin-portal-view .ashiana-modern-action {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .98), rgba(243, 250, 246, .95)) !important;
+  border: 1px solid rgba(16, 185, 129, .16) !important;
+  box-shadow: 0 6px 18px rgba(6, 78, 59, .05) !important;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease !important;
+}
+#admin-portal-view .ashiana-modern-action:hover {
+  transform: translateY(-2px);
+  border-color: rgba(5, 150, 105, .38) !important;
+  box-shadow: 0 12px 26px rgba(6, 78, 59, .11) !important;
+}
+#admin-portal-view .ashiana-modern-action-icon {
+  background: linear-gradient(135deg, #d1fae5, #ecfdf5) !important;
+  border: 1px solid rgba(16, 185, 129, .22);
+  box-shadow: 0 4px 10px rgba(5, 150, 105, .10);
+}
+#admin-portal-view .ashiana-modern-action-arrow {
+  transition: transform .18s ease, color .18s ease;
+}
+#admin-portal-view .ashiana-modern-action:hover .ashiana-modern-action-arrow {
+  transform: translateX(3px);
+  color: #059669;
+}
+
+/* Sleek Analytics & Overview Cards */
+#admin-portal-view .ashiana-phase2-card,
+#admin-portal-view .ashiana-phase3-card,
+#admin-tab-live > div {
+  background: rgba(255, 255, 255, .94) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(16, 185, 129, .14) !important;
+  box-shadow: 0 10px 30px rgba(6, 78, 59, .055) !important;
+}
+#admin-portal-view .ashiana-phase2-bar {
+  border-radius: 8px 8px 4px 4px !important;
+  background: linear-gradient(180deg, #34d399 0%, #059669 60%, #047857 100%) !important;
+  box-shadow: 0 4px 10px rgba(5, 150, 105, .18);
+}
+
+/* Dark Mode Modern Polish */
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-compact-header {
+  background: rgba(15, 36, 28, .86) !important;
+  border-color: rgba(52, 211, 153, .2) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .05) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div {
+  background: linear-gradient(160deg, #132d23 0%, #0e221a 100%) !important;
+  border-color: rgba(52, 211, 153, .18) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .26) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:hover {
+  border-color: rgba(110, 231, 183, .38) !important;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .38) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action {
+  background: linear-gradient(155deg, #153126, #10251d) !important;
+  border-color: rgba(52, 211, 153, .18) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .24) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action:hover {
+  border-color: rgba(110, 231, 183, .42) !important;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, .36) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action-icon {
+  background: linear-gradient(135deg, #194736, #123327) !important;
+  border-color: rgba(52, 211, 153, .28) !important;
+  color: #6ee7b7 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-card,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-card,
+html[data-ashiana-theme="dark"] #admin-tab-live > div {
+  background: rgba(16, 39, 30, .92) !important;
+  border-color: rgba(52, 211, 153, .18) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28) !important;
+}
+
+
+/* ============================================================
+   SchoolHub Template Theme Override (Admin Dashboard)
+   Inspired by SchoolHub: #F7F9FC canvas, #087AB7/#3399C2 sky-cyan,
+   #F4C233 warm gold, #9F9EFE soft lavender, #313232 slate typography.
+   ============================================================ */
+body:has(#admin-portal-view:not(.hidden)) {
+  background: #f5f7fb !important;
+}
+html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)) {
+  background: #0b111c !important;
+}
+
+#admin-portal-view {
+  color: #313232 !important;
+}
+#admin-portal-view .admin-dashboard-compact-header {
+  background: rgba(255, 255, 255, .94) !important;
+  border: 1px solid #e5ecf4 !important;
+  color: #1e293b !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, .04) !important;
+}
+#admin-portal-view .admin-dashboard-compact-brand h1 {
+  color: #1e293b !important;
+}
+#admin-portal-view .admin-dashboard-session-context {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #475569 !important;
+}
+#admin-portal-view .admin-dashboard-session-context strong {
+  color: #087ab7 !important;
+}
+#admin-portal-view .admin-dashboard-menu-button {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+
+/* SchoolHub Sidebar Palette */
+#admin-side-menu .admin-side-menu-header {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(244, 194, 51, .22), transparent 42%),
+    linear-gradient(135deg, #065a8c 0%, #087ab7 58%, #3399c2 100%) !important;
+  border-bottom: 3px solid #f4c233 !important;
+}
+#admin-side-menu .admin-side-menu-brand,
+#admin-side-menu .admin-side-menu-header p {
+  color: #d6eef9 !important;
+}
+#admin-side-menu .ashiana-admin-menu-search {
+  background: #f4f7fb !important;
+  border-color: #dde6f0 !important;
+  color: #313232 !important;
+}
+#admin-side-menu .ashiana-admin-menu-search:focus {
+  border-color: #087ab7 !important;
+  box-shadow: 0 0 0 3px rgba(8, 122, 183, .16) !important;
+  background: #ffffff !important;
+}
+#admin-side-menu .admin-quick-actions > .admin-menu-group {
+  border-color: #e6edf5 !important;
+}
+#admin-side-menu .admin-quick-actions > .admin-menu-group > summary {
+  color: #313232 !important;
+}
+#admin-side-menu .admin-quick-actions > .admin-menu-group > summary > svg,
+#admin-side-menu .admin-menu-group-links > button > svg {
+  color: #087ab7 !important;
+}
+#admin-side-menu .admin-menu-group-count {
+  background: #e8f4fa !important;
+  color: #087ab7 !important;
+}
+#admin-side-menu .admin-menu-group[open] > summary {
+  background: #f4f9fc !important;
+  border-bottom-color: #e6edf5 !important;
+}
+#admin-side-menu .admin-menu-group-links > button:hover,
+#admin-side-menu .admin-menu-group-links > button.is-active,
+#admin-side-menu .admin-side-menu-items .admin-quick-actions > button:hover,
+#admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+  box-shadow: inset 4px 0 0 #087ab7 !important;
+}
+
+/* SchoolHub Hero & Attendance Rate Bento */
+#admin-portal-view > .ashiana-modern-welcome {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(244, 194, 51, .24), transparent 36%),
+    radial-gradient(circle at 14% 88%, rgba(159, 158, 254, .22), transparent 40%),
+    linear-gradient(130deg, #065a8c 0%, #087ab7 55%, #3399c2 100%) !important;
+  border: 1px solid rgba(187, 220, 235, .32) !important;
+  box-shadow: 0 14px 34px rgba(8, 122, 183, .18) !important;
+}
+#admin-portal-view .ashiana-modern-eyebrow {
+  color: #fde68a !important;
+}
+#admin-portal-view .ashiana-modern-welcome p {
+  color: #e0f2fe !important;
+}
+#admin-portal-view .ashiana-modern-live-pill {
+  border-color: rgba(244, 194, 51, .45) !important;
+  color: #fef3c7 !important;
+  background: rgba(6, 90, 140, .42) !important;
+}
+#admin-portal-view .ashiana-modern-live-pill i {
+  background: #f4c233 !important;
+  box-shadow: 0 0 0 4px rgba(244, 194, 51, .22) !important;
+}
+
+#admin-portal-view > .ashiana-modern-rate {
+  background:
+    radial-gradient(circle at 92% 14%, rgba(159, 158, 254, .26), transparent 45%),
+    linear-gradient(135deg, #1e293b 0%, #0f3d5e 100%) !important;
+  border: 1px solid rgba(148, 163, 184, .22) !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, .14) !important;
+}
+#admin-portal-view .ashiana-modern-rate-label {
+  color: #cbd5e1 !important;
+}
+#admin-portal-view .ashiana-modern-rate small {
+  color: #94a3b8 !important;
+}
+#admin-portal-view .ashiana-modern-rate-track span {
+  background: linear-gradient(90deg, #38bdf8, #f4c233) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, .45) !important;
+}
+
+/* SchoolHub 6-Card KPI Palette */
+#admin-portal-view > .grid.grid-cols-2 > div {
+  background: #ffffff !important;
+  border: 1px solid #e5ecf4 !important;
+  border-top-width: 4px !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .04) !important;
+}
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(1) { border-top-color: #087ab7 !important; }
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(2) { border-top-color: #10b981 !important; }
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(3) { border-top-color: #3399c2 !important; }
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(4) { border-top-color: #f4c233 !important; }
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(5) { border-top-color: #9f9efe !important; }
+#admin-portal-view > .grid.grid-cols-2 > div:nth-child(6) { border-top-color: #313232 !important; }
+#admin-portal-view > .grid.grid-cols-2 > div:hover {
+  border-color: #bbdceB !important;
+  box-shadow: 0 12px 26px rgba(8, 122, 183, .10) !important;
+}
+
+/* SchoolHub Quick Actions */
+#admin-portal-view .ashiana-modern-section-heading h3 {
+  color: #313232 !important;
+}
+#admin-portal-view .ashiana-modern-action {
+  background: #ffffff !important;
+  border: 1px solid #e5ecf4 !important;
+  box-shadow: 0 5px 16px rgba(15, 23, 42, .04) !important;
+}
+#admin-portal-view .ashiana-modern-action:hover {
+  border-color: #3399c2 !important;
+  box-shadow: 0 12px 24px rgba(8, 122, 183, .10) !important;
+}
+#admin-portal-view .ashiana-modern-action-icon {
+  background: #e8f4fa !important;
+  color: #087ab7 !important;
+  border-color: #bbdceB !important;
+}
+#admin-portal-view .ashiana-modern-action-copy strong {
+  color: #313232 !important;
+}
+#admin-portal-view .ashiana-modern-action:hover .ashiana-modern-action-arrow {
+  color: #087ab7 !important;
+}
+
+/* SchoolHub Analytics, Overview & Roster Cards */
+#admin-portal-view .ashiana-phase2-card,
+#admin-portal-view .ashiana-phase3-card,
+#admin-tab-live > div,
+#admin-tab-live > section {
+  background: #ffffff !important;
+  border: 1px solid #e5ecf4 !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .045) !important;
+}
+#admin-portal-view .ashiana-phase2-heading h3,
+#admin-portal-view .ashiana-phase2-card h4,
+#admin-portal-view .ashiana-phase3-header h3,
+#admin-portal-view .ashiana-phase3-card h4 {
+  color: #1e293b !important;
+}
+#admin-portal-view .ashiana-phase2-refresh,
+#admin-portal-view .ashiana-phase2-open-roster,
+#admin-portal-view .ashiana-phase2-range button,
+#admin-portal-view .ashiana-phase3-refresh {
+  color: #087ab7 !important;
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+}
+#admin-portal-view .ashiana-phase2-range button[aria-pressed="true"] {
+  color: #ffffff !important;
+  background: #087ab7 !important;
+  border-color: #087ab7 !important;
+}
+#admin-portal-view .ashiana-phase2-kpi,
+#admin-portal-view .ashiana-phase3-metric {
+  background: #f6f9fc !important;
+}
+#admin-portal-view .ashiana-phase2-bar-track,
+#admin-portal-view .ashiana-phase3-class-track {
+  background: #e8f1f8 !important;
+}
+#admin-portal-view .ashiana-phase2-bar,
+#admin-portal-view .ashiana-phase3-class-fill {
+  background: linear-gradient(180deg, #38bdf8 0%, #087ab7 100%) !important;
+  box-shadow: 0 4px 10px rgba(8, 122, 183, .18) !important;
+}
+#admin-portal-view .ashiana-phase3-class-fill {
+  background: linear-gradient(90deg, #9f9efe, #087ab7) !important;
+}
+#admin-tab-live thead th,
+#admin-portal-view .ashiana-phase2-table th {
+  background: #f4f7fb !important;
+  color: #475569 !important;
+}
+#admin-tab-live tbody tr:hover {
+  background: #f4f9fc !important;
+}
+.ashiana-admin-back-to-top {
+  background: #087ab7 !important;
+  box-shadow: 0 8px 22px rgba(8, 122, 183, .28) !important;
+}
+.ashiana-admin-back-to-top:hover {
+  background: #065a8c !important;
+}
+
+/* SchoolHub Dark Mode Counterpart */
+html[data-ashiana-theme="dark"] #admin-portal-view {
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-compact-header {
+  background: rgba(15, 23, 42, .9) !important;
+  border-color: #243247 !important;
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-compact-brand h1 {
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-session-context {
+  background: #17253b !important;
+  border-color: #2b4263 !important;
+  color: #94a3b8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-session-context strong {
+  color: #38bdf8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view > #admin-side-menu,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer button {
+  background: #0f172a !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .ashiana-admin-menu-search {
+  background: #162238 !important;
+  border-color: #2a3c58 !important;
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group {
+  background: #152033 !important;
+  border-color: #26364f !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group > summary {
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group > summary > svg,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > button > svg {
+  color: #38bdf8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-count {
+  background: #1b314d !important;
+  color: #7dd3fc !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group[open] > summary {
+  background: #192840 !important;
+  border-bottom-color: #26364f !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links {
+  background: #111b2c !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > button:hover,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > button.is-active,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items .admin-quick-actions > button:hover,
+html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active {
+  background: #192e4a !important;
+  border-color: #2d4d75 !important;
+  color: #7dd3fc !important;
+  box-shadow: inset 4px 0 0 #38bdf8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-card,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-card,
+html[data-ashiana-theme="dark"] #admin-tab-live > div,
+html[data-ashiana-theme="dark"] #admin-tab-live > section {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .28) !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action-icon {
+  background: #192e4a !important;
+  border-color: #2b4a70 !important;
+  color: #38bdf8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-section-heading h3,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action-copy strong,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-heading h3,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-card h4,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-header h3,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-card h4 {
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-kpi,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-metric {
+  background: #18253b !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-bar-track,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-class-track {
+  background: #23334d !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-live thead th,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-table th {
+  background: #18253b !important;
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-live tbody tr:hover {
+  background: #1a2940 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-refresh,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-open-roster,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-range button,
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-refresh {
+  color: #7dd3fc !important;
+  background: #182c46 !important;
+  border-color: #2b4a70 !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-range button[aria-pressed="true"] {
+  color: #0b111c !important;
+  background: #38bdf8 !important;
+  border-color: #38bdf8 !important;
 }

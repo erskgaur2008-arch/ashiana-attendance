@@ -297,6 +297,48 @@
         actionGrid.appendChild(button);
       });
     }
+
+    const sideMenu = document.getElementById("admin-side-menu");
+    if (sideMenu) {
+      sideMenu.querySelectorAll(".admin-menu-group").forEach((group) => {
+        const badge = group.querySelector(".admin-menu-group-count");
+        const count = group.querySelectorAll(".admin-menu-group-links > button").length;
+        if (badge && count > 0 && badge.textContent !== String(count)) {
+          badge.textContent = String(count);
+        }
+      });
+      const menuItems = sideMenu.querySelector(".admin-side-menu-items");
+      if (menuItems && !menuItems.querySelector(".ashiana-admin-menu-search-wrap")) {
+        const searchWrap = document.createElement("div");
+        searchWrap.className = "ashiana-admin-menu-search-wrap";
+        const searchInput = document.createElement("input");
+        searchInput.type = "search";
+        searchInput.className = "ashiana-admin-menu-search";
+        searchInput.placeholder = "Filter modules…";
+        searchInput.setAttribute("aria-label", "Filter admin modules");
+        searchInput.addEventListener("input", () => {
+          const query = searchInput.value.trim().toLowerCase();
+          sideMenu.querySelectorAll(".admin-menu-group").forEach((group) => {
+            const buttons = [...group.querySelectorAll(".admin-menu-group-links > button")];
+            let matches = 0;
+            buttons.forEach((btn) => {
+              const text = (btn.innerText || btn.textContent || "").toLowerCase();
+              const show = !query || text.includes(query);
+              btn.style.display = show ? "" : "none";
+              if (show) matches += 1;
+            });
+            group.style.display = !query || matches > 0 ? "" : "none";
+            if (query && matches > 0) group.open = true;
+          });
+          sideMenu.querySelectorAll(".admin-quick-actions > button").forEach((btn) => {
+            const text = (btn.innerText || btn.textContent || "").toLowerCase();
+            btn.style.display = !query || text.includes(query) ? "" : "none";
+          });
+        });
+        searchWrap.appendChild(searchInput);
+        menuItems.prepend(searchWrap);
+      }
+    }
   };
 
   const start = () => {
