@@ -397,7 +397,7 @@
       return new Blob([await doc.save()], { type: "application/pdf" });
     }
     function download(blob, name) {
-      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = opts.exportName ? opts.exportName(name) : name;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     }
     function label() { return S.size === "custom" ? "custom" : S.size; }
