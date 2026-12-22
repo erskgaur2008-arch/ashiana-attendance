@@ -178,9 +178,20 @@ jobs:
         run: |
           set -e
           command -v convert >/dev/null 2>&1 || { sudo apt-get update; sudo apt-get install -y imagemagick; }
-          SRC="logo 2.png"
           RES="android/app/src/main/res"
+          # Keep the Ashiana branding for school apps, but use the dedicated
+          # PrintSetu artwork for the isolated Counter APK launcher icon.
+          if [ "$APP_ROLE" = "counter" ]; then
+            SRC="printsetu-favicon-192.png"
+            test -s "$SRC" || { echo "::error::Missing dedicated PrintSetu launcher artwork"; exit 1; }
+          else
+            SRC="logo 2.png"
+          fi
           test -s "$SRC"
+          if [ "$APP_ROLE" = "counter" ]; then
+            echo "Using PrintSetu launcher artwork for counter APK"
+            test "$(identify -format '%wx%h' "$SRC")" = "192x192"
+          fi
           for spec in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
             DIR="${spec%%:*}"; SIZE="${spec##*:}"; mkdir -p "$RES/$DIR"
             convert "$SRC" -resize "${SIZE}x${SIZE}" -gravity center -background white -alpha remove -alpha off -extent "${SIZE}x${SIZE}" "$RES/$DIR/ic_launcher.png"
