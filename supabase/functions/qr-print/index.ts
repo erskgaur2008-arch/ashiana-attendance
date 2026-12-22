@@ -268,7 +268,7 @@ Deno.serve(async (req) => {
     if (action === "counter-upload-shop-logo") {
       const dataUrl = String(input.data_url || "");
       const mime = String(input.mime_type || "");
-      const match = /^data:(image\\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+      const match = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
       if (!match || match[1] !== mime) return send({ error: "Choose a valid PNG, JPG or WebP image." }, 400);
       const raw = atob(match[2]);
       if (raw.length < 16 || raw.length > 2 * 1024 * 1024) return send({ error: "Logo must be between 16 bytes and 2 MB." }, 400);
