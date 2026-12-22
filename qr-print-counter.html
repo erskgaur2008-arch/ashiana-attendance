@@ -182,7 +182,7 @@ input:focus,textarea:focus,select:focus{border-color:#14a39b;box-shadow:0 0 0 3p
 header{display:none}main{max-width:1500px;margin:0 auto;padding:14px 18px}
 #dashboard .layout{grid-template-columns:186px minmax(0,1fr);gap:12px;align-items:stretch}
 #dashboard .sidebar{position:sticky;top:14px;min-height:calc(100vh - 28px);border-radius:15px;padding:14px 11px;background:linear-gradient(180deg,#102d4d,#0b1f39);display:flex;flex-direction:column;gap:7px}
-.sidebar-brand{padding:12px 8px 22px;text-align:center;display:flex;flex-direction:column;line-height:1.25;color:#fff}
+.sidebar-brand{padding:12px 8px 22px;text-align:center;display:flex;flex-direction:column;line-height:1.25;color:#fff}#dashboard .sidebar-brand{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:12px!important;text-align:left!important;padding:12px 8px 22px!important;position:relative;min-width:0}.sidebar-brand-logo{display:block;width:58px;height:58px;flex:0 0 58px;object-fit:contain;border-radius:14px;background:#fff;padding:0;box-shadow:0 4px 12px #0002}.sidebar-brand-copy{display:flex;flex-direction:column;min-width:0}.sidebar-brand-copy strong{font-size:21px!important;line-height:1.1}.sidebar-brand-copy span{font-size:13px!important;margin-top:5px!important;color:#c6d8e8!important}
 .sidebar-brand strong{font-size:21px;font-weight:850;letter-spacing:-.6px}.sidebar-brand span{font-size:13px;color:#c6d8e8;margin-top:5px}
 #dashboard .sidebtn{width:100%;flex:0 0 auto;text-align:left;padding:13px 12px;margin:0;border-radius:10px;color:#d8e5f0;background:transparent}
 #dashboard .sidebtn.active{background:linear-gradient(100deg,#0f766e,#13a49c);color:white}
@@ -965,6 +965,17 @@ main:has(> #login:not(.hidden)) {
  }
 }
 
+
+/* PrintSetu mobile drawer brand: keep the real mark and wordmark on one row. */
+@media(max-width:760px){
+ #dashboard .sidebar .sidebar-brand{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;text-align:left!important;padding:8px 42px 16px 8px!important;min-height:70px}
+ #dashboard .sidebar .sidebar-brand-logo{display:block!important;width:48px!important;height:48px!important;flex:0 0 48px!important}
+ #dashboard .sidebar .sidebar-brand-copy{display:flex!important;flex:1 1 auto!important;min-width:0!important;flex-direction:column!important}
+ #dashboard .sidebar .sidebar-brand-copy strong{display:block!important;font-size:19px!important;line-height:1.1!important;white-space:nowrap}
+ #dashboard .sidebar .sidebar-brand-copy span{display:block!important;font-size:12px!important;margin-top:4px!important}
+ #dashboard .sidebar .menu-close{top:8px!important;right:4px!important}
+}
+
 </style></head><body>
 <header><div><h1>🖨️ PrintSetu</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
@@ -1002,7 +1013,7 @@ main:has(> #login:not(.hidden)) {
   </div>
 </section>
 <section id="dashboard" class="hidden"><div id="menu-backdrop" class="menu-backdrop" hidden></div><div id="mobile-bar" class="mobile-bar hidden"><button id="mobile-bar-menu" class="secondary" type="button" aria-label="Open counter menu">☰</button><b id="mobile-bar-title">Profile</b></div><div class="layout">
-<aside class="sidebar" aria-label="Counter portal menu"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="./printsetu-favicon-192.png?v=20261222" alt="PrintSetu logo"><div class="sidebar-brand-copy"><strong>PrintSetu</strong><span>Counter Portal</span></div><button id="menu-close" class="menu-close" type="button" aria-label="Close menu">✕</button></div>
+<aside class="sidebar" aria-label="Counter portal menu"><div class="sidebar-brand"><img class="sidebar-brand-logo" src="./printsetu-logo-512.png" alt="PrintSetu logo" width="58" height="58" decoding="async"><div class="sidebar-brand-copy"><strong>PrintSetu</strong><span>Counter Portal</span></div><button id="menu-close" class="menu-close" type="button" aria-label="Close menu">✕</button></div>
 <button class="sidebtn active" data-view="printer">▣ &nbsp; Printer</button><button class="sidebtn" data-view="profile">♙ &nbsp; Profile</button><button class="sidebtn" data-view="docprint">▤ &nbsp; Document Print</button><button class="sidebtn" data-view="idcard">▭ &nbsp; ID Card Print</button><button class="sidebtn" data-view="signverify">✔ &nbsp; PDF Sign Verify</button><button class="sidebtn" data-view="photo">▣ &nbsp; Passport Photo</button><button class="sidebtn" data-view="report">▥ &nbsp; Reports</button><button class="sidebtn" data-view="settings">⚙ &nbsp; Settings</button><button class="sidebtn" id="menu-logout">↪ &nbsp; Sign out</button><div class="sidebar-status"><i></i><b>Online</b><span>Background Sync</span></div>
 </aside><div class="view">
 <section id="view-profile" class="hidden"><div class="panel"><h2>Profile</h2><p class="muted">Operator and shop details for this counter</p><h3 id="profile-name">—</h3><p id="profile-email" class="muted"></p><p>Counter name: <b id="profile-counter">—</b></p><p>Selected printer: <b id="profile-printer">Not selected</b></p></div>
