@@ -1,4 +1,4 @@
-name: Build Ashiana Attendance APKs
+name: Build Ashiana and PrintSetu APKs
 # Rebuild APKs from the latest main commit including student pickup/drop addresses and live ETA
 
 on:
@@ -29,6 +29,8 @@ jobs:
             label: Ashiana-Transport
           - role: student
             label: Ashiana-Student
+          - role: counter
+            label: PrintSetu-Counter
     env:
       APP_ROLE: ${{ matrix.role }}
     steps:
@@ -50,6 +52,7 @@ jobs:
           rm -rf mobile/www
           mkdir -p mobile/www/assets/vendor
           cp index.html mobile/www/
+          if [ "$APP_ROLE" = "counter" ]; then cp qr-print-counter.html mobile/www/index.html; fi
           cp dark-mode.css mobile/www/
           cp rectangular-buttons.css mobile/www/
           cp dark-mode.js mobile/www/
@@ -67,6 +70,7 @@ jobs:
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
           cp "logo 2.png" mobile/www/
+          cp favicon.svg print.html passport-photo.js mobile/www/
           cp -R assets/vendor/. mobile/www/assets/vendor
           python3 - <<'PY'
           import os
@@ -77,7 +81,13 @@ jobs:
           html_tag = '<html lang="en">'
           if html.count(html_tag) != 1:
               raise SystemExit("Could not find the expected HTML root tag")
-          if role == "transport":
+          if role == "counter":
+              html = html.replace(html_tag, '<html lang="en" data-printsetu-counter-app="true">', 1)
+              if "<title>PrintSetu · Counter Portal</title>" not in html:
+                  raise SystemExit("Counter APK bundle does not contain the PrintSetu Counter Portal")
+              if "./assets/vendor/qrcode.min.js" not in html:
+                  raise SystemExit("Counter Portal QR code dependency is missing")
+          elif role == "transport":
               html = html.replace(html_tag, '<html lang="en" data-ashiana-transport-app="true">', 1)
               role_options = (
                   '            <option value="teacher">Teacher / Staff</option>\n'
@@ -98,18 +108,30 @@ jobs:
           anchor = '  <script src="./assets/vendor/supabase.js" defer></script>'
           if html.count(anchor) != 1:
               raise SystemExit("Could not find expected Supabase script insertion point")
-          additions = (
-              '  <link rel="stylesheet" href="./dark-mode.css?v=3">\n'
-              + anchor + '\n'
-              + '  <script src="./dark-mode.js?v=3" defer></script>'
-          )
-          if 'dark-mode.js' not in html:
-              html = html.replace(anchor, additions, 1)
-          if 'role-permissions.js' not in html:
-              html = html.replace(anchor, anchor + '\n  <script src="./role-permissions.js?v=1" defer></script>', 1)
+          if role != "counter":
+              additions = (
+                  '  <link rel="stylesheet" href="./dark-mode.css?v=3">\n'
+                  + anchor + '\n'
+                  + '  <script src="./dark-mode.js?v=3" defer></script>'
+              )
+              if 'dark-mode.js' not in html:
+                  html = html.replace(anchor, additions, 1)
+              if 'role-permissions.js' not in html:
+                  html = html.replace(anchor, anchor + '\n  <script src="./role-permissions.js?v=1" defer></script>', 1)
           path.write_text(html)
           PY
           test -s mobile/www/assets/vendor/supabase.js
+          if [ "$APP_ROLE" = "counter" ]; then
+            grep -q "PrintSetu · Counter Portal" mobile/www/index.html
+            grep -q "qrcode.min.js" mobile/www/index.html
+            test -s mobile/www/print.html
+            test -s mobile/www/passport-photo.js
+            test -s mobile/www/favicon.svg
+            test -s mobile/www/assets/vendor/pdf-sign-verify.js
+            test -s mobile/www/assets/vendor/pdf-lib.min.js
+            test -s mobile/www/assets/vendor/pdf.min.js
+            ! grep -q "Ashiana Attendance" mobile/www/index.html
+          fi
           test -s mobile/www/event-photo-gallery.js
           test -s mobile/www/school-settings.js
           test -s mobile/www/exam-admit-cards.js
@@ -173,7 +195,7 @@ jobs:
           EOF
           cp "$RES/mipmap-anydpi-v26/ic_launcher.xml" "$RES/mipmap-anydpi-v26/ic_launcher_round.xml"
       - name: Configure Firebase Cloud Messaging when credentials are supplied
-        if: ${{ matrix.role != 'driver' && matrix.role != 'transport' }}
+        if: ${{ matrix.role != 'driver' && matrix.role != 'transport' && matrix.role != 'counter' }}
         shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -324,14 +346,14 @@ jobs:
       - name: Download all role APKs
         uses: actions/download-artifact@v4
         with:
-          pattern: Ashiana-*-APK
+          pattern: '*-APK'
           path: release-apks
           merge-multiple: true
       - name: Verify APK set
         shell: bash
         run: |
           set -euo pipefail
-          for file in Ashiana-Admin.apk Ashiana-Staff.apk Ashiana-Student.apk Ashiana-Transport.apk; do
+          for file in Ashiana-Admin.apk Ashiana-Staff.apk Ashiana-Student.apk Ashiana-Transport.apk PrintSetu-Counter.apk; do
             test -s "release-apks/$file" || { echo "::error::Missing $file"; exit 1; }
           done
       - name: Publish GitHub Release
@@ -341,8 +363,8 @@ jobs:
         run: |
           set -euo pipefail
           TAG="apk-latest"
-          TITLE="Latest Ashiana Attendance APKs"
-          NOTES="Role-specific Android APKs built from commit ${GITHUB_SHA}. These stable download links are updated after every successful build."
+          TITLE="Latest Ashiana Attendance and PrintSetu APKs"
+          NOTES="Role-specific Ashiana Attendance APKs and the dedicated PrintSetu Counter APK built from commit ${GITHUB_SHA}. These stable download links are updated after every successful build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-apks/*.apk --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"

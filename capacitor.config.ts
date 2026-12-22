@@ -7,6 +7,7 @@ const variants: Record<string, { appId: string; appName: string }> = {
   driver: { appId: "com.ashianapublicschool.attendance.driver", appName: "Ashiana Driver" },
   transport: { appId: "com.ashianapublicschool.attendance.transport", appName: "Ashiana Transport" },
   student: { appId: "com.ashianapublicschool.attendance.student", appName: "Ashiana Student" },
+  counter: { appId: "com.printsetu.counter", appName: "PrintSetu Counter" },
   all: { appId: "com.ashianapublicschool.attendance", appName: "Ashiana Attendance" }
 };
 const selected = variants[role] || variants.all;
