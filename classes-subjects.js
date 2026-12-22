@@ -81,11 +81,15 @@
       if (classButton) { selectedClassId = classButton.dataset.catalogClass; render(); return; }
       const sectionButton = event.target.closest('[data-archive-section]');
       if (sectionButton) { setSectionActive(sectionButton.dataset.archiveSection, sectionButton.dataset.active !== 'true'); return; }
-      const subjectToggle = event.target.closest('[data-catalog-subject]');
-      if (subjectToggle && event.target.tagName !== 'INPUT') {
-        const input = subjectToggle.querySelector('input[type="checkbox"]');
-        if (input) { input.checked = !input.checked; setSubjectAssigned(input.dataset.catalogSubject, input.checked); }
-      }
+      const editSectionButton = event.target.closest('[data-edit-section]');
+      if (editSectionButton) { editSection(editSectionButton.dataset.editSection); return; }
+      const deleteSectionButton = event.target.closest('[data-delete-section]');
+      if (deleteSectionButton) { deleteSection(deleteSectionButton.dataset.deleteSection); return; }
+      const editSubjectButton = event.target.closest('[data-edit-subject]');
+      if (editSubjectButton) { editSubject(editSubjectButton.dataset.editSubject); return; }
+      const deleteSubjectButton = event.target.closest('[data-delete-subject]');
+      if (deleteSubjectButton) { deleteSubject(deleteSubjectButton.dataset.deleteSubject); return; }
+
     });
     modal.addEventListener('change', event => {
       if (event.target.matches('[data-catalog-subject]')) setSubjectAssigned(event.target.dataset.catalogSubject, event.target.checked);
@@ -147,12 +151,87 @@
     }
     const assigned = classAssignments(row.id);
     const sectionRows = classSections(row.id, false);
-    const sectionMarkup = sectionRows.length ? sectionRows.map(section => '<div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"><span class="min-w-0 flex-1 text-xs font-bold text-slate-800">Section ' + esc(section.section) + '</span><span class="text-[9px] font-bold ' + (section.active ? 'text-emerald-700' : 'text-slate-400') + '">' + (section.active ? 'Active' : 'Archived') + '</span><button type="button" data-archive-section="' + esc(section.id) + '" data-active="' + String(section.active) + '" class="rounded-lg border px-2 py-1 text-[9px] font-bold ' + (section.active ? 'border-slate-200 text-slate-600' : 'border-emerald-200 text-emerald-800') + '">' + (section.active ? 'Archive' : 'Restore') + '</button></div>').join('') : '<p class="text-xs text-slate-500">No sections have been added to this class.</p>';
+    const sectionMarkup = sectionRows.length ? sectionRows.map(section => '<div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"><span class="min-w-0 flex-1 text-xs font-bold text-slate-800">Section ' + esc(section.section) + '</span><span class="text-[9px] font-bold ' + (section.active ? 'text-emerald-700' : 'text-slate-400') + '">' + (section.active ? 'Active' : 'Archived') + '</span><button type="button" data-edit-section="' + esc(section.id) + '" class="rounded-lg border border-sky-200 px-2 py-1 text-[9px] font-bold text-sky-800">Edit</button><button type="button" data-delete-section="' + esc(section.id) + '" class="rounded-lg border border-rose-200 px-2 py-1 text-[9px] font-bold text-rose-700">Delete</button><button type="button" data-archive-section="' + esc(section.id) + '" data-active="' + String(section.active) + '" class="rounded-lg border px-2 py-1 text-[9px] font-bold ' + (section.active ? 'border-slate-200 text-slate-600' : 'border-emerald-200 text-emerald-800') + '">' + (section.active ? 'Archive' : 'Restore') + '</button></div>').join('') : '<p class="text-xs text-slate-500">No sections have been added to this class.</p>';
     const activeSubjects = subjects.filter(subject => subject.active);
-    const subjectMarkup = activeSubjects.length ? activeSubjects.map(subject => '<label data-catalog-subject-row="' + esc(subject.id) + '" class="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 hover:border-emerald-300"><input type="checkbox" data-catalog-subject="' + esc(subject.id) + '" ' + (assigned.has(String(subject.id)) ? 'checked' : '') + ' class="h-4 w-4 accent-emerald-700"><span class="min-w-0 flex-1"><b class="block truncate text-xs text-slate-800">' + esc(subject.subject_name) + '</b><small class="text-[9px] text-slate-500">' + esc(subject.subject_code) + ' · ' + (subject.default_grading_mode === 'grade' ? 'Grade only' : 'Marks') + '</small></span></label>').join('') : '<p class="text-xs text-slate-500">Create a subject below, then assign it to this class.</p>';
+    const subjectMarkup = activeSubjects.length ? activeSubjects.map(subject => '<div data-catalog-subject-row="' + esc(subject.id) + '" class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 hover:border-emerald-300"><label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2"><input type="checkbox" data-catalog-subject="' + esc(subject.id) + '" ' + (assigned.has(String(subject.id)) ? 'checked' : '') + ' class="h-4 w-4 accent-emerald-700"><span class="min-w-0 flex-1"><b class="block truncate text-xs text-slate-800">' + esc(subject.subject_name) + '</b><small class="text-[9px] text-slate-500">' + esc(subject.subject_code) + ' · ' + (subject.default_grading_mode === 'grade' ? 'Grade only' : 'Marks') + '</small></span></label><button type="button" data-edit-subject="' + esc(subject.id) + '" class="rounded-lg border border-sky-200 px-2 py-1 text-[9px] font-bold text-sky-800">Edit</button><button type="button" data-delete-subject="' + esc(subject.id) + '" class="rounded-lg border border-rose-200 px-2 py-1 text-[9px] font-bold text-rose-700">Delete</button></div>').join('') : '<p class="text-xs text-slate-500">Create a subject below, then assign it to this class.</p>';
     host.innerHTML = '<section class="rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4"><p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Selected class</p><h3 class="mt-1 text-lg font-extrabold text-slate-900">' + esc(row.class_name) + '</h3><p class="mt-1 text-[10px] leading-relaxed text-slate-600">Assigned subjects are shared with active-session exams, report cards, admit cards, and date sheets. Completed-session records stay intact.</p></section>' +
       '<section class="rounded-2xl border border-slate-200 p-4"><div class="flex flex-wrap items-start justify-between gap-2"><div><h4 class="text-sm font-extrabold text-slate-900">Sections</h4><p class="mt-1 text-[10px] text-slate-500">Add the sections available in this class.</p></div><span class="text-[10px] font-bold text-slate-500">' + sectionRows.filter(x => x.active).length + ' active</span></div><form id="classes-subjects-section-form" class="mt-3 flex gap-2"><label class="sr-only" for="classes-subjects-section-name">New section name</label><input id="classes-subjects-section-name" required maxlength="20" class="min-w-0 flex-1 rounded-xl border border-slate-300 p-2.5 text-xs" placeholder="e.g. A"><button type="submit" class="rounded-xl bg-emerald-800 px-3 py-2 text-xs font-bold text-white">Add section</button></form><div class="mt-3 grid gap-2 sm:grid-cols-2">' + sectionMarkup + '</div></section>' +
-      '<section class="rounded-2xl border border-slate-200 p-4"><div class="flex flex-wrap items-start justify-between gap-2"><div><h4 class="text-sm font-extrabold text-slate-900">Subjects for ' + esc(row.class_name) + '</h4><p class="mt-1 text-[10px] text-slate-500">Select every subject taught to this class. New assignments are added to the active session exam setup.</p></div><span class="text-[10px] font-bold text-slate-500">' + assigned.size + ' assigned</span></div><div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">' + subjectMarkup + '</div><details class="mt-4 rounded-xl border border-dashed border-slate-300 p-3"><summary class="cursor-pointer text-xs font-bold text-emerald-900">Create a new subject</summary><form id="classes-subjects-subject-form" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1.5fr_1fr_auto] sm:items-end"><label class="text-[10px] font-bold text-slate-600">Subject code<input id="classes-subject-code" required maxlength="20" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-xs" placeholder="ENG"></label><label class="text-[10px] font-bold text-slate-600">Subject name<input id="classes-subject-name" required maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-xs" placeholder="English"></label><label class="text-[10px] font-bold text-slate-600">Assessment type<select id="classes-subject-grading" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs"><option value="marks">Marks</option><option value="grade">Grade only</option></select></label><button type="submit" class="rounded-lg bg-indigo-700 px-3 py-2.5 text-xs font-bold text-white">Create &amp; assign</button></form></details></section>';
+      '<section class="rounded-2xl border border-slate-200 p-4"><div class="flex flex-wrap items-start justify-between gap-2"><div><h4 class="text-sm font-extrabold text-slate-900">Subjects for ' + esc(row.class_name) + '</h4><p class="mt-1 text-[10px] text-slate-500">Select every subject taught to this class. New assignments are added to the active session exam setup.</p></div><span class="text-[10px] font-bold text-slate-500">' + assigned.size + ' assigned</span></div><div class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">' + subjectMarkup + '</div><details class="mt-4 rounded-xl border border-dashed border-slate-300 p-3" open><summary class="cursor-pointer text-xs font-bold text-emerald-900">Create subject or assign it to multiple classes</summary><form id="classes-subjects-subject-form" class="mt-3 space-y-3"><div class="grid gap-2 sm:grid-cols-3"><label class="text-[10px] font-bold text-slate-600">Subject code<input id="classes-subject-code" required maxlength="20" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-xs" placeholder="SCI"></label><label class="text-[10px] font-bold text-slate-600">Subject name<input id="classes-subject-name" required maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-xs" placeholder="Science"></label><label class="text-[10px] font-bold text-slate-600">Assessment type<select id="classes-subject-grading" class="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs"><option value="marks">Marks</option><option value="grade">Grade only</option></select></label></div><fieldset class="rounded-xl bg-slate-50 p-3"><legend class="px-1 text-[10px] font-bold text-slate-700">Assign to classes</legend><div class="grid grid-cols-2 gap-2 sm:grid-cols-4">' + classes.filter(item => item.active).map(item => '<label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 text-[10px] font-semibold text-slate-700"><input type="checkbox" data-subject-target-class="' + esc(item.id) + '" ' + (String(item.id) === String(row.id) ? 'checked' : '') + ' class="h-4 w-4 accent-emerald-700">' + esc(item.class_name) + '</label>').join('') + '</div></fieldset><button type="submit" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white">Create / assign subject to selected classes</button><p class="text-[10px] text-slate-500">To assign an existing subject, enter its exact existing code and name, then select the required classes. Existing examination records are preserved.</p></form></details></section>';
+  }
+
+
+  async function editSection(sectionId) {
+    if (!isAdmin() || saving) return;
+    const section = sections.find(row => String(row.id) === String(sectionId));
+    if (!section) return;
+    const nextName = window.prompt('Enter the new section name:', section.section);
+    if (nextName === null) return;
+    saving = true;
+    try {
+      const client = await db();
+      const result = await client.rpc('admin_rename_school_class_section', { p_section_id: sectionId, p_new_section: nextName.trim() });
+      if (result.error) throw result.error;
+      await load();
+      setStatus('Section renamed. Student, exam, and publication references were updated together.');
+    } catch (error) { setStatus(error.message || 'Could not rename the section.', true); }
+    finally { saving = false; }
+  }
+
+  async function deleteSection(sectionId) {
+    if (!isAdmin() || saving) return;
+    const section = sections.find(row => String(row.id) === String(sectionId));
+    if (!section || !window.confirm('Permanently delete Section ' + section.section + '? This is allowed only when no student or exam records reference it. Otherwise, archive the section.')) return;
+    saving = true;
+    try {
+      const client = await db();
+      const result = await client.rpc('admin_delete_school_class_section', { p_section_id: sectionId });
+      if (result.error) throw result.error;
+      await load();
+      setStatus('Section deleted.');
+    } catch (error) { setStatus(error.message || 'Could not delete the section.', true); }
+    finally { saving = false; }
+  }
+
+  async function editSubject(subjectId) {
+    if (!isAdmin() || saving) return;
+    const subject = subjects.find(row => String(row.id) === String(subjectId));
+    if (!subject) return;
+    const nextName = window.prompt('Subject name:', subject.subject_name);
+    if (nextName === null) return;
+    const nextCode = window.prompt('Subject code:', subject.subject_code);
+    if (nextCode === null) return;
+    const nextMode = window.prompt('Assessment type: enter "marks" or "grade".', subject.default_grading_mode);
+    if (nextMode === null) return;
+    const gradingMode = nextMode.trim().toLowerCase();
+    if (!['marks', 'grade'].includes(gradingMode)) return notify('Assessment type must be marks or grade.', 'error');
+    saving = true;
+    try {
+      const client = await db();
+      const result = await client.from('school_subjects').update({
+        subject_name: nextName.trim(),
+        subject_code: nextCode.trim().toUpperCase(),
+        default_grading_mode: gradingMode
+      }).eq('id', subjectId).eq('school_code', SCHOOL);
+      if (result.error) throw result.error;
+      await load();
+      setStatus('Subject updated. Existing exam mappings continue to reference the same subject record.');
+    } catch (error) { setStatus(error.message || 'Could not update the subject.', true); }
+    finally { saving = false; }
+  }
+
+  async function deleteSubject(subjectId) {
+    if (!isAdmin() || saving) return;
+    const subject = subjects.find(row => String(row.id) === String(subjectId));
+    if (!subject || !window.confirm('Permanently delete ' + subject.subject_name + '? This is allowed only when no examination records use it. Otherwise, archive it by unchecking it for each class.')) return;
+    saving = true;
+    try {
+      const client = await db();
+      const result = await client.rpc('admin_delete_school_subject', { p_subject_id: subjectId });
+      if (result.error) throw result.error;
+      await load();
+      setStatus('Subject deleted.');
+    } catch (error) { setStatus(error.message || 'Could not delete the subject.', true); }
+    finally { saving = false; }
   }
 
   async function addClass(event) {
@@ -201,6 +280,8 @@
     if (!subjectCode || !subjectName) return;
     saving = true;
     try {
+      const classIds = Array.from(document.querySelectorAll('[data-subject-target-class]:checked')).map(input => input.dataset.subjectTargetClass);
+      if (!classIds.length) throw new Error('Select at least one class for this subject.');
       const client = await db();
       let subject = subjects.find(row => row.subject_code.toLowerCase() === subjectCode.toLowerCase() || row.subject_name.toLowerCase() === subjectName.toLowerCase());
       if (subject) {
@@ -213,10 +294,10 @@
         if (created.error) throw created.error;
         subject = { id: created.data.id };
       }
-      const assigned = await client.from('school_class_subjects').upsert({ school_code: SCHOOL, class_id: selectedClassId, subject_id: subject.id, active: true }, { onConflict: 'class_id,subject_id' });
+      const assigned = await client.rpc('admin_assign_subject_to_classes', { p_subject_id: subject.id, p_class_ids: classIds });
       if (assigned.error) throw assigned.error;
       await load();
-      setStatus(subjectCode + ' · ' + subjectName + ' created and assigned to ' + (selectedClass()?.class_name || 'the class') + '.');
+      setStatus(subjectCode + ' · ' + subjectName + ' assigned to ' + classIds.length + ' class(es).');
     } catch (error) { setStatus(error.message || 'Could not create or assign the subject.', true); }
     finally { saving = false; }
   }
