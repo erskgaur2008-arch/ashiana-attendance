@@ -70,7 +70,7 @@ jobs:
           cp manifest.webmanifest mobile/www/
           cp sw.js mobile/www/
           cp "logo 2.png" mobile/www/
-          cp favicon.svg print.html passport-photo.js mobile/www/
+          cp favicon.svg print.html passport-photo.js printsetu-favicon-16.png printsetu-favicon-32.png printsetu-favicon-192.png mobile/www/
           cp -R assets/vendor/. mobile/www/assets/vendor
           python3 - <<'PY'
           import os
