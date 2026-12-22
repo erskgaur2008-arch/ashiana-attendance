@@ -89,11 +89,7 @@
       if (editSubjectButton) { editSubject(editSubjectButton.dataset.editSubject); return; }
       const deleteSubjectButton = event.target.closest('[data-delete-subject]');
       if (deleteSubjectButton) { deleteSubject(deleteSubjectButton.dataset.deleteSubject); return; }
-      const subjectToggle = event.target.closest('[data-catalog-subject-row]');
-      if (subjectToggle && !event.target.matches('input,button')) {
-        const input = subjectToggle.querySelector('input[type="checkbox"]');
-        if (input) { input.checked = !input.checked; setSubjectAssigned(input.dataset.catalogSubject, input.checked); }
-      }
+
     });
     modal.addEventListener('change', event => {
       if (event.target.matches('[data-catalog-subject]')) setSubjectAssigned(event.target.dataset.catalogSubject, event.target.checked);
