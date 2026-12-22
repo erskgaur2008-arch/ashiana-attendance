@@ -576,11 +576,305 @@ input:focus, textarea:focus, select:focus {
 }
 @media (prefers-reduced-motion: reduce) {
   .view > section:not(.hidden) { animation: none !important; }
+  #login:not(.hidden) { animation: none !important; }
+}
+
+/* ============================================================
+   SchoolHub Split-Card Login for Counter User Login (#login)
+   Fixes empty #loginmsg bar & bare floating card layout.
+   ============================================================ */
+#loginmsg:empty { display: none !important; }
+body:has(#login:not(.hidden)) {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(8, 122, 183, .13), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(244, 194, 51, .16), transparent 34%),
+    radial-gradient(circle at 78% 88%, rgba(124, 123, 240, .12), transparent 38%),
+    #f4f7fb !important;
+  min-height: 100dvh;
+}
+main:has(> #login:not(.hidden)) {
+  max-width: 1040px !important;
+  min-height: 100dvh;
+  margin: 0 auto !important;
+  padding: 28px 20px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#login {
+  width: 100%;
+  max-width: 900px !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  border-radius: 26px !important;
+  border: 1px solid #dbe7f2 !important;
+  background: #ffffff !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, .10) !important;
+  overflow: hidden !important;
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+}
+#login:not(.hidden) {
+  animation: qrpViewEnter .32s cubic-bezier(.22, 1, .36, 1) both;
+}
+.qrp-login-brand {
+  position: relative;
+  overflow: hidden;
+  padding: 40px 34px;
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 88% 14%, rgba(244, 194, 51, .28), transparent 38%),
+    radial-gradient(circle at 12% 88%, rgba(56, 189, 248, .28), transparent 44%),
+    linear-gradient(148deg, #053e63 0%, #065a8c 44%, #087ab7 78%, #3399c2 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 26px;
+}
+.qrp-login-brand::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, .10) 1px, transparent 1px);
+  background-size: 20px 20px;
+  pointer-events: none;
+  opacity: .55;
+}
+.qrp-login-brand > * { position: relative; z-index: 1; }
+.qrp-login-emblem {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .32);
+  box-shadow: 0 10px 24px rgba(5, 62, 99, .24);
+  margin-bottom: 18px;
+}
+.qrp-login-school-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .24);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #e0f2fe;
+}
+.qrp-login-school-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f4c233;
+  display: inline-block;
+}
+.qrp-login-brand h1 {
+  margin: 14px 0 8px;
+  font-size: 32px;
+  font-weight: 850;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.qrp-login-accent {
+  width: 48px;
+  height: 4px;
+  border-radius: 999px;
+  background: #f4c233;
+  margin: 12px 0 14px;
+}
+.qrp-login-brand p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #dbeafe;
+  max-width: 340px;
+}
+.qrp-login-features {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, .18);
+}
+.qrp-login-feat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f0f9ff;
+}
+.qrp-login-feat span {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, .16);
+  color: #fde68a;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.qrp-login-form {
+  padding: 40px 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #ffffff;
+}
+.qrp-login-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #e8f4fa;
+  border: 1px solid #cce3f2;
+  color: #065a8c;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+.qrp-login-form h2 {
+  margin: 0 0 6px !important;
+  font-size: 25px !important;
+  font-weight: 850 !important;
+  letter-spacing: -.025em;
+  color: #0f172a !important;
+}
+.qrp-login-form > p.muted {
+  margin: 0 0 22px;
+  font-size: 13.5px;
+  color: #64748b;
+}
+.qrp-login-form label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 4px;
+}
+.qrp-login-form input {
+  width: 100%;
+  height: 46px;
+  margin: 0 0 16px !important;
+  padding: 11px 14px !important;
+  border: 1.5px solid #d7e2ed !important;
+  border-radius: 12px !important;
+  background: #f8fbfe !important;
+  color: #0f172a !important;
+  font-size: 14px;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.qrp-login-form input:focus {
+  background: #ffffff !important;
+  border-color: #087ab7 !important;
+  box-shadow: 0 0 0 3.5px rgba(8, 122, 183, .14) !important;
+}
+.qrp-login-submit {
+  width: 100%;
+  height: 48px;
+  margin-top: 4px;
+  border-radius: 12px !important;
+  font-size: 14.5px !important;
+  font-weight: 800 !important;
+  background: linear-gradient(105deg, #065a8c, #087ab7) !important;
+  box-shadow: 0 8px 20px rgba(8, 122, 183, .26) !important;
+}
+.qrp-login-submit:hover:not(:disabled) {
+  background: linear-gradient(105deg, #053e63, #065a8c) !important;
+  transform: translateY(-1px);
+}
+#loginmsg {
+  margin: 14px 0 0 !important;
+  padding: 10px 13px !important;
+  border-radius: 11px !important;
+  border: 1px solid #fecdd3 !important;
+  background: #fff1f2 !important;
+  color: #be123c !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.45;
+}
+.qrp-login-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #e6edf5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #64748b;
+}
+.qrp-login-footer a {
+  color: #087ab7;
+  font-weight: 700;
+  text-decoration: none;
+}
+.qrp-login-footer a:hover { text-decoration: underline; }
+.qrp-login-note {
+  margin-top: 16px;
+  font-size: 12px;
+  color: #64748b;
+  text-align: center;
+}
+@media (max-width: 780px) {
+  main:has(> #login:not(.hidden)) { padding: 16px 12px !important; }
+  #login { grid-template-columns: 1fr; border-radius: 22px !important; }
+  .qrp-login-brand { padding: 26px 22px; gap: 16px; }
+  .qrp-login-brand h1 { font-size: 26px; }
+  .qrp-login-features { display: none; }
+  .qrp-login-form { padding: 26px 22px; }
 }
 </style></head><body>
 <header><div><h1>🖨️ QR se Print</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
-<section id="login" class="panel" style="max-width:420px;margin:40px auto"><h2>Counter User Login</h2><p class="muted">Sign in using the account provided by the school office.</p><form id="loginform"><label>Email</label><input id="email" type="email" autocomplete="username" required><label>Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" style="width:100%">Sign in</button></form><p id="loginmsg" class="error" role="status"></p></section>
+<section id="login" class="panel" aria-label="Counter User Login">
+  <div class="qrp-login-brand">
+    <div>
+      <div class="qrp-login-emblem" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+      </div>
+      <div class="qrp-login-school-pill"><i></i> Ashiana Public School · Chandigarh</div>
+      <h1>QR se Print</h1>
+      <div class="qrp-login-accent"></div>
+      <p>Counter operator portal for live QR print requests, printer routing, ID card printing and passport photo sheets.</p>
+    </div>
+    <div class="qrp-login-features">
+      <div class="qrp-login-feat"><span>✓</span> Live print queue &amp; auto-print sync</div>
+      <div class="qrp-login-feat"><span>▣</span> B&amp;W and colour printer routing</div>
+      <div class="qrp-login-feat"><span>▤</span> Document, ID card &amp; PDF verify tools</div>
+    </div>
+  </div>
+  <div class="qrp-login-form">
+    <span class="qrp-login-badge">Counter Operator Portal</span>
+    <h2>Counter User Login</h2>
+    <p class="muted">Sign in using the account provided by the school office.</p>
+    <form id="loginform">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" placeholder="operator@example.com" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+      <button type="submit" class="qrp-login-submit">Sign in</button>
+    </form>
+    <p id="loginmsg" class="error" role="status"></p>
+    <div class="qrp-login-footer">
+      <span>Authorized counter access only</span>
+      <a href="./">← Main Portal</a>
+    </div>
+  </div>
+</section>
 <section id="dashboard" class="hidden"><div id="menu-backdrop" class="menu-backdrop" hidden></div><div id="mobile-bar" class="mobile-bar hidden"><button id="mobile-bar-menu" class="secondary" type="button" aria-label="Open counter menu">☰</button><b id="mobile-bar-title">Profile</b></div><div class="layout">
 <aside class="sidebar" aria-label="Counter portal menu"><div class="sidebar-brand"><strong>QR se Print</strong><span>Counter Portal</span><button id="menu-close" class="menu-close" type="button" aria-label="Close menu">✕</button></div>
 <button class="sidebtn active" data-view="printer">▣ &nbsp; Printer</button><button class="sidebtn" data-view="profile">♙ &nbsp; Profile</button><button class="sidebtn" data-view="docprint">▤ &nbsp; Document Print</button><button class="sidebtn" data-view="idcard">▭ &nbsp; ID Card Print</button><button class="sidebtn" data-view="signverify">✔ &nbsp; PDF Sign Verify</button><button class="sidebtn" data-view="photo">▣ &nbsp; Passport Photo</button><button class="sidebtn" data-view="report">▥ &nbsp; Reports</button><button class="sidebtn" data-view="settings">⚙ &nbsp; Settings</button><button class="sidebtn" id="menu-logout">↪ &nbsp; Sign out</button><div class="sidebar-status"><i></i><b>Online</b><span>Background Sync</span></div>

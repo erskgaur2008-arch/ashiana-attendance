@@ -4215,6 +4215,118 @@ html[data-ashiana-theme="dark"] #qrp-tab-users:not(.bg-emerald-700) {
   color: #cbd5e1 !important;
 }
 
+/* Compact Segmented Tab Bar & 2-Column Counter Cards */
+#admin-qr-print-overlay > div > div > div.flex.gap-2 {
+  max-width: 420px !important;
+  padding: 4px !important;
+  border-radius: 13px !important;
+  background: #ffffff !important;
+  border: 1px solid #e3ebf3 !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, .04) !important;
+}
+#qrp-tab-counters,
+#qrp-tab-users {
+  border: 0 !important;
+  border-radius: 9px !important;
+  padding: 8px 14px !important;
+  box-shadow: none !important;
+}
+#qrp-tab-counters.bg-emerald-700,
+#qrp-tab-users.bg-emerald-700 {
+  box-shadow: 0 3px 10px rgba(8, 122, 183, .22) !important;
+}
+#qrp-pane-counters,
+#qrp-pane-users {
+  border-radius: 20px !important;
+  border: 1px solid #e3ebf3 !important;
+  padding: 20px !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .045) !important;
+}
+#qrp-counters > div {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 14px !important;
+}
+@media (min-width: 1060px) {
+  #qrp-counters > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #qrp-counters > div > :not(article) {
+    grid-column: 1 / -1 !important;
+  }
+}
+#qrp-counters article[data-st] {
+  margin: 0 !important;
+  padding: 16px !important;
+  border-radius: 16px !important;
+  border: 1px solid #e3ebf3 !important;
+  background: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .035) !important;
+  transition: border-color .16s ease, box-shadow .16s ease !important;
+}
+#qrp-counters article[data-st]:hover {
+  border-color: #bbdceB !important;
+  box-shadow: 0 8px 20px rgba(8, 122, 183, .08) !important;
+}
+#qrp-counters article[data-st] > div:first-child span.text-xs span,
+#qrp-counters article[data-st] > div:first-child > div > span.text-xs {
+  background: transparent !important;
+  padding: 0 !important;
+}
+#qrp-counters article[data-st] button[data-a="toggle"].bg-rose-600 {
+  background: #fff1f2 !important;
+  color: #be123c !important;
+  border: 1px solid #fecdd3 !important;
+  box-shadow: none !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+}
+#qrp-counters article[data-st] button[data-a="toggle"].bg-rose-600:hover {
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+#qrp-counters article[data-st] button[data-a="save"] {
+  background: #087ab7 !important;
+  border: 1px solid #087ab7 !important;
+  color: #ffffff !important;
+}
+#qrp-counters article[data-st] button[data-a="del"] {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+}
+#qrp-counters article[data-st] input[type="checkbox"] {
+  accent-color: #087ab7 !important;
+}
+#qrp-counters article[data-st] input[data-f="name"] {
+  border-color: #d7e2ed !important;
+  background: #f8fafc !important;
+  border-radius: 9px !important;
+}
+#qrp-counters article[data-st] select[data-f="printer"] {
+  border-color: #d7e2ed !important;
+  background: #f8fafc !important;
+  border-radius: 10px !important;
+  padding: 9px 12px !important;
+}
+html[data-ashiana-theme="dark"] #admin-qr-print-overlay > div > div > div.flex.gap-2,
+html[data-ashiana-theme="dark"] #qrp-counters article[data-st] {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #qrp-counters article[data-st] input[data-f="name"],
+html[data-ashiana-theme="dark"] #qrp-counters article[data-st] select[data-f="printer"] {
+  background: #18253b !important;
+  border-color: #2a3c58 !important;
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #qrp-counters article[data-st] button[data-a="toggle"].bg-rose-600,
+html[data-ashiana-theme="dark"] #qrp-counters article[data-st] button[data-a="del"] {
+  background: #3b1722 !important;
+  border-color: #6b2638 !important;
+  color: #fda4af !important;
+}
+
 /* Attendance Analytics 2.0 body breathing room & dark mode */
 .admin-utility-page > .bg-white:first-child > :not(.admin-utility-page-header) {
   box-sizing: border-box !important;
@@ -4935,10 +5047,83 @@ body:has(#auth-gateway-view:not(.hidden)) #auth-main {
 }
 
 /* Live School Updates cards below Login */
-body:has(#auth-gateway-view:not(.hidden)) :is(#live-school-updates, .school-updates-grid) > div {
-  border-radius: 16px !important;
-  border-color: #e3ebf3 !important;
+body:has(#auth-gateway-view:not(.hidden)) #login-home-footer {
+  max-width: 960px !important;
+  width: min(calc(100% - 32px), 960px) !important;
+  margin: 22px auto 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+body:has(#auth-gateway-view:not(.hidden)) .login-home-live-dot {
+  background: #087ab7 !important;
+  box-shadow: 0 0 0 4px rgba(8, 122, 183, .16) !important;
+}
+body:has(#auth-gateway-view:not(.hidden)) .login-home-card {
+  background: #ffffff !important;
+  border: 1px solid #e3ebf3 !important;
+  border-radius: 18px !important;
   box-shadow: 0 6px 20px rgba(15, 23, 42, .045) !important;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease !important;
+}
+body:has(#auth-gateway-view:not(.hidden)) .login-home-card:hover {
+  transform: translateY(-2px);
+  border-color: #bbdceB !important;
+  box-shadow: 0 10px 24px rgba(8, 122, 183, .10) !important;
+}
+body:has(#auth-gateway-view:not(.hidden)) .login-home-credit a.text-emerald-700 {
+  color: #087ab7 !important;
+}
+
+/* Remove legacy white bottom curve on left blue hero & fix rounded corners + full-width footer */
+#auth-gateway-view #login-hero::after,
+#auth-gateway-view #login-hero:after,
+#auth-gateway-view #login-hero::before {
+  display: none !important;
+  content: none !important;
+}
+@media (min-width: 860px) {
+  #auth-main #auth-gateway-view:not(.hidden) {
+    border-radius: 26px !important;
+    overflow: hidden !important;
+    margin-top: 10px !important;
+  }
+  #auth-main #auth-gateway-view:not(.hidden) > #login-hero {
+    border-radius: 0 !important;
+    padding: 30px 26px !important;
+  }
+  #auth-main #auth-gateway-view:not(.hidden) > div:nth-of-type(2) {
+    padding: 26px 36px !important;
+  }
+  #auth-main #auth-gateway-view:not(.hidden) > div:last-of-type {
+    grid-column: 1 / -1 !important;
+    background: #f8fafc !important;
+    border-top: 1px solid #e3ebf3 !important;
+    color: #64748b !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    padding: 11px 16px !important;
+  }
+}
+
+/* Dark Mode for Login Footer & Live Updates */
+html[data-ashiana-theme="dark"] #auth-main #auth-gateway-view:not(.hidden) > div:last-of-type {
+  background: #0f172a !important;
+  border-top-color: #243247 !important;
+  color: #94a3b8 !important;
+}
+html[data-ashiana-theme="dark"] body:has(#auth-gateway-view:not(.hidden)) .login-home-card {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] body:has(#auth-gateway-view:not(.hidden)) .login-home-live-dot {
+  background: #38bdf8 !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, .2) !important;
+}
+html[data-ashiana-theme="dark"] body:has(#auth-gateway-view:not(.hidden)) .login-home-credit a.text-emerald-700 {
+  color: #38bdf8 !important;
 }
 
 /* Dark Mode for Login Page (all roles) */
