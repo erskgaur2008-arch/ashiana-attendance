@@ -1,5 +1,5 @@
 @echo off
-title QR se Print Agent
+title PrintSetu Agent
 cd /d "%~dp0"
 :loop
 node agent.mjs
