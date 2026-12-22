@@ -109,6 +109,9 @@ var
 begin
   { Stop an agent that is already running so its files can be replaced. }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "QR se Print.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(2000);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "QR se Print.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(1000);
   Exec('powershell.exe',
     '-NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -match ''agent\.mjs'' -or $_.CommandLine -match ''start-agent\.bat'') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
