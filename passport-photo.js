@@ -396,8 +396,11 @@
       }
       return new Blob([await doc.save()], { type: "application/pdf" });
     }
-    function download(blob, name) {
-      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = opts.exportName ? opts.exportName(name) : name;
+    async function download(blob, name) {
+      var fileName = opts.exportName ? opts.exportName(name) : name;
+      var native = window.AshianaNative && window.AshianaNative.isAndroid && window.AshianaNative.isAndroid() ? window.AshianaNative : null;
+      if (native) { await native.saveBlob(blob, fileName, blob.type || "application/octet-stream"); return; }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fileName;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
     }
     function label() { return S.size === "custom" ? "custom" : S.size; }
@@ -408,12 +411,12 @@
         btn.disabled = !items.length; btn.textContent = t;
       };
     }
-    $.pdf.onclick = busy($.pdf, async function () { download(await makePdf(), "photos-" + label() + ".pdf"); say("PDF ban gayi.", "ok"); });
+    $.pdf.onclick = busy($.pdf, async function () { await download(await makePdf(), "photos-" + label() + ".pdf"); say("PDF ban gayi.", "ok"); });
     $.jpg.onclick = busy($.jpg, async function () {
       var r = renderSheets(300); if (r.error) throw new Error(r.error);
       for (var k = 0; k < r.pages.length; k++) {
         var b = await new Promise(function (res) { r.pages[k].toBlob(res, "image/jpeg", 0.93); });
-        download(b, "photos-" + label() + (r.pages.length > 1 ? "-" + (k + 1) : "") + ".jpg");
+        await download(b, "photos-" + label() + (r.pages.length > 1 ? "-" + (k + 1) : "") + ".jpg");
       }
     });
     if ($.use) $.use.onclick = busy($.use, async function () {
@@ -422,7 +425,10 @@
       if (opts.onUse) opts.onUse(new File([b], "passport-photos-" + label() + ".pdf", { type: "application/pdf" }));
     });
     if ($.print) $.print.onclick = busy($.print, async function () {
-      var b = await makePdf(), fr = document.createElement("iframe");
+      var b = await makePdf();
+      var native = window.AshianaNative && window.AshianaNative.isAndroid && window.AshianaNative.isAndroid() ? window.AshianaNative : null;
+      if (native) { await native.saveBlob(b, opts.exportName ? opts.exportName("photos-" + label() + "-print.pdf") : "photos-" + label() + "-print.pdf", "application/pdf"); return; }
+      var fr = document.createElement("iframe");
       fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
       fr.src = URL.createObjectURL(b); document.body.appendChild(fr);
       fr.onload = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { window.open(fr.src, "_blank"); } setTimeout(function () { fr.remove(); }, 60000); };
