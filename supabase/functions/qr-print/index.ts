@@ -446,8 +446,32 @@ Deno.serve(async (req) => {
   }
 
   if (action === "get-settings") {
-    const { data } = await admin.from("qr_print_settings").select("file_retention,default_expire_minutes,export_prefix,export_suffix").eq("id", true).maybeSingle();
-    return data ? send({ file_retention: data.file_retention, default_expire_minutes: data.default_expire_minutes ?? null, export_prefix: data.export_prefix || "", export_suffix: data.export_suffix || "" }) : send({ error: "Settings unavailable" }, 500);
+    const selected = await admin.from("qr_print_settings")
+      .select("file_retention,default_expire_minutes,export_prefix,export_suffix")
+      .eq("id", true).maybeSingle();
+    if (selected.error) {
+      console.error("QR Print settings read failed:", selected.error.code, selected.error.message);
+      return send({ error: "Could not load PrintSetu settings. Please check the QR Print settings migration.", code: selected.error.code || "SETTINGS_READ_FAILED" }, 500);
+    }
+    let data = selected.data;
+    // Recover safely if the singleton settings row is missing. Keep defaults only;
+    // never overwrite an existing configuration.
+    if (!data) {
+      const created = await admin.from("qr_print_settings").upsert({ id: true }, { onConflict: "id", ignoreDuplicates: true });
+      if (created.error) {
+        console.error("QR Print settings row initialization failed:", created.error.code, created.error.message);
+        return send({ error: "Could not initialize PrintSetu settings.", code: created.error.code || "SETTINGS_INIT_FAILED" }, 500);
+      }
+      const retry = await admin.from("qr_print_settings")
+        .select("file_retention,default_expire_minutes,export_prefix,export_suffix")
+        .eq("id", true).maybeSingle();
+      if (retry.error || !retry.data) {
+        console.error("QR Print settings retry failed:", retry.error?.code, retry.error?.message || "settings row missing");
+        return send({ error: "PrintSetu settings are not available. Please verify the database migration.", code: retry.error?.code || "SETTINGS_ROW_MISSING" }, 500);
+      }
+      data = retry.data;
+    }
+    return send({ file_retention: data.file_retention || "DAYS_7", default_expire_minutes: data.default_expire_minutes ?? null, export_prefix: data.export_prefix || "", export_suffix: data.export_suffix || "" });
   }
   if (action === "save-settings") {
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -464,8 +488,12 @@ Deno.serve(async (req) => {
     }
     if (input.export_prefix !== undefined) patch.export_prefix = cleanFix(input.export_prefix);
     if (input.export_suffix !== undefined) patch.export_suffix = cleanFix(input.export_suffix);
-    const { error } = await admin.from("qr_print_settings").update(patch).eq("id", true);
-    return error ? send({ error: "Could not save settings" }, 500) : send({ success: true });
+    const { error } = await admin.from("qr_print_settings").upsert({ id: true, ...patch }, { onConflict: "id" });
+    if (error) {
+      console.error("QR Print settings save failed:", error.code, error.message);
+      return send({ error: "Could not save PrintSetu settings.", code: error.code || "SETTINGS_SAVE_FAILED" }, 500);
+    }
+    return send({ success: true });
   }
 
   /* ---- Counters (one per PC / printer) ---- */
