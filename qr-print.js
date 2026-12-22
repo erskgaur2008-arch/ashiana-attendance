@@ -13,7 +13,7 @@ async function api(action,extra={}){
  if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error;}catch(_){}throw Error(m||"Request failed.");}
  if(data?.error)throw Error(data.error);return data||{};
 }
-let qrLib=null,timer=null,tab="queue",stations=[],retention="DAYS_7",filterId="";
+let qrLib=null,timer=null,tab="queue",stations=[],retention="DAYS_7",filterId="",gset={default_expire_minutes:null,export_prefix:"",export_suffix:""};
 const newKeys={},qrOpen=new Set();
 function loadQr(){
  if(typeof window.QRCode==="function")return Promise.resolve();
@@ -104,7 +104,7 @@ async function loadQueue(quiet){
 async function loadStations(){
  try{
   const [a,b]=await Promise.all([api("stations-list"),api("get-settings")]);
-  stations=a.stations||[];retention=b.file_retention||"DAYS_7";
+  stations=a.stations||[];retention=b.file_retention||"DAYS_7";gset={default_expire_minutes:b.default_expire_minutes??null,export_prefix:b.export_prefix||"",export_suffix:b.export_suffix||""};
  }catch(e){const h=$("qrp-counters");if(h)msg(h,e.message,true);return false;}
  fillFilter();
  return true;
@@ -128,12 +128,14 @@ function renderCounters(){
   +(qrOpen.has(s.id)?'<div class="text-center border-t pt-3"><div data-qr class="inline-block p-2 bg-white"></div><p class="text-[11px] text-slate-500 break-all mt-2">'+esc(counterUrl(s.id))+'</p><div class="flex gap-2 justify-center mt-2"><button type="button" data-a="copy" class="text-xs rounded-lg border font-bold px-3 py-2">Copy link</button><button type="button" data-a="poster" class="text-xs rounded-lg bg-emerald-700 text-white font-bold px-3 py-2">Print QR poster</button></div></div>':'')
   +'</article>';
  }).join("");
+ const expOpts=[["","Koi default nahi (school retention setting chalegi)"],["0","Print hote hi delete"],["60","1 ghanta"],["360","6 ghante"],["1440","24 ghante"],["10080","7 din"]];
  const retOpts=[["NOW","Deleted right away (best privacy, no reprint)"],["DAYS_7","Deleted after 7 days (reprint possible until then)"],["DAYS_30","Deleted after 30 days"],["KEEP","Kept until I delete it"]];
  host.innerHTML='<div class="space-y-3">'
   +'<p class="text-xs text-slate-600">Each PC with a printer is one <b>counter</b>: its own QR code, print agent, printer and queue. Install the print agent on each PC and use that counter’s key.</p>'
   +(cards||'<p class="text-sm text-slate-500">No counters yet. Add one below.</p>')
   +'<div class="border rounded-2xl p-3 bg-slate-50 flex flex-wrap gap-2 items-end"><label class="text-xs font-bold flex-1 min-w-[10rem]">New counter name<input id="qrp-newname" maxlength="60" class="block w-full text-sm p-2 border rounded-xl mt-1 bg-white" placeholder="e.g. Office, Library, Accounts"></label><button type="button" id="qrp-add" class="text-sm rounded-xl bg-emerald-700 text-white font-bold px-4 py-2">Add counter</button></div><div id="qrp-addmsg"></div>'
   +'<div class="border rounded-2xl p-3 bg-white"><label class="block text-xs font-bold">After printing, uploaded files are<select id="qrp-ret" class="w-full text-sm p-3 border rounded-xl mt-1">'+retOpts.map(([v,l])=>'<option value="'+v+'"'+(retention===v?" selected":"")+'>'+l+'</option>').join("")+'</select><span class="block font-normal text-slate-500 mt-1">Applies to all counters. Request details stay in the counter portal report; only the file is removed.</span></label><button type="button" id="qrp-retsave" class="mt-2 text-sm rounded-xl border font-bold px-4 py-2">Save</button><span id="qrp-retmsg" class="text-sm ml-2"></span></div>'
+  +'<div class="border rounded-2xl p-3 bg-white space-y-3"><b class="block text-sm">Global settings</b><label class="block text-xs font-bold">Default document expiry (jab customer khud na chune)<select id="qrp-gexp" class="w-full text-sm p-3 border rounded-xl mt-1">'+expOpts.map(([v,l])=>'<option value="'+v+'"'+(String(gset.default_expire_minutes??"")===v?" selected":"")+'>'+l+'</option>').join("")+'</select><span class="block font-normal text-slate-500 mt-1">Customer chahe to isse jaldi expiry chun sakta hai. Upar wali "After printing" setting alag se chalti rahegi.</span></label><div class="grid grid-cols-2 gap-2"><label class="block text-xs font-bold">Export file name — Prefix<input id="qrp-gpre" maxlength="30" class="w-full text-sm p-3 border rounded-xl mt-1 font-normal" placeholder="e.g. Ashiana-" value="'+esc(gset.export_prefix)+'"></label><label class="block text-xs font-bold">Export file name — Suffix<input id="qrp-gsuf" maxlength="30" class="w-full text-sm p-3 border rounded-xl mt-1 font-normal" placeholder="e.g. -2026" value="'+esc(gset.export_suffix)+'"></label></div><p class="text-xs text-slate-500">Preview: <b id="qrp-gprev"></b> (customer page aur counter portal se download hone wali PDF/photo files par lagta hai)</p><button type="button" id="qrp-gsave" class="text-sm rounded-xl border font-bold px-4 py-2">Save</button><span id="qrp-gmsg" class="text-sm ml-2"></span></div>'
   +'<details class="text-xs text-slate-600"><summary class="font-bold cursor-pointer">Setting up a new PC</summary><ol class="list-decimal ml-4 mt-2 space-y-1"><li>Add a counter here and press “Create agent key”.</li><li>On that PC run <code>QR-se-Print-Setup.exe</code> and paste the key when it asks.</li><li>During setup a window asks which printer this PC should use.</li><li>Back here the counter shows “Online”: tick Auto-print and press Save.</li><li>Press “Show QR” and print the poster for that counter’s desk.</li></ol></details></div>';
  host.querySelectorAll("[data-st]").forEach(card=>{
   const s=stations.find(x=>x.id===card.dataset.st),m=card.querySelector("[data-m]");
@@ -155,6 +157,9 @@ function renderCounters(){
   if(q)loadQr().then(()=>{q.replaceChildren();new window.QRCode(q,{text:counterUrl(s.id),width:200,height:200,correctLevel:window.QRCode.CorrectLevel.M});}).catch(e=>{q.textContent=e.message;});
  });
  $("qrp-add").onclick=async()=>{const m=$("qrp-addmsg");try{await api("station-create",{name:$("qrp-newname").value});await loadStations();renderCounters();}catch(e){msg(m,e.message,true);}};
+ const gprev=()=>{const e=$("qrp-gprev");if(e)e.textContent=($("qrp-gpre").value.trim()+"Document"+$("qrp-gsuf").value.trim()+".pdf");};
+ if($("qrp-gpre")){$("qrp-gpre").oninput=gprev;$("qrp-gsuf").oninput=gprev;gprev();}
+ $("qrp-gsave").onclick=async()=>{const m=$("qrp-gmsg");try{const v=$("qrp-gexp").value;const d=await api("save-settings",{default_expire_minutes:v===""?null:Number(v),export_prefix:$("qrp-gpre").value,export_suffix:$("qrp-gsuf").value});gset={default_expire_minutes:v===""?null:Number(v),export_prefix:$("qrp-gpre").value.replace(/[^\p{L}\p{N} ._-]/gu,"").trim(),export_suffix:$("qrp-gsuf").value.replace(/[^\p{L}\p{N} ._-]/gu,"").trim()};$("qrp-gpre").value=gset.export_prefix;$("qrp-gsuf").value=gset.export_suffix;gprev();m.textContent="Saved ✓";}catch(e){m.textContent=e.message;}};
  $("qrp-retsave").onclick=async()=>{const m=$("qrp-retmsg");try{await api("save-settings",{file_retention:$("qrp-ret").value});retention=$("qrp-ret").value;m.textContent="Saved ✓";}catch(e){m.textContent=e.message;}};
 }
 

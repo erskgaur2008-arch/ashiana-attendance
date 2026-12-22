@@ -527,7 +527,7 @@ drop.ondrop=e=>{e.preventDefault();drop.classList.remove("on");add([...e.dataTra
 $("pv").onclick=renderPreview;
 $("dlPdf").onclick=async()=>{
  const imgs=files.filter(isImg);if(!imgs.length)return;const b=$("dlPdf"),t=b.textContent;b.disabled=true;b.textContent="PDF ban rahi hai…";
- try{const blob=await photosPdf(imgs),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Photos.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+ try{const blob=await photosPdf(imgs),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=exName("Photos.pdf");document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
  catch(e){say(e.message||"PDF nahi ban payi.","err");}
  b.disabled=false;b.textContent=t;
 };
@@ -839,7 +839,7 @@ $("tabPp").onclick=()=>setMode("pp");
 let ppReady=false;
 function initPp(){
  if(ppReady)return;ppReady=true;
- loadScript("./passport-photo.js").then(()=>window.PassportMaker.mount($("ppRoot"),{mode:"customer",onUse(file){
+ loadScript("./passport-photo.js").then(()=>window.PassportMaker.mount($("ppRoot"),{mode:"customer",exportName:exName,onUse(file){
   files=[file];setMode("doc");draw();
   say("Passport photo PDF taiyar hai. Apna naam likhkar \"Print ke liye bhejein\" dabayein.","ok");
   $("nm").focus();
@@ -849,6 +849,8 @@ function initPp(){
 /* ---------- server calls & send ---------- */
 const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice(0,64);
 const TOOL=new URLSearchParams(location.search).get("tool");
+let GS={default_expire_minutes:null,export_prefix:new URLSearchParams(location.search).get("pre")||"",export_suffix:new URLSearchParams(location.search).get("suf")||""};
+function exName(full){const m=/^(.*?)(\.[^.]+)?$/.exec(String(full||"file"));const cl=v=>String(v||"").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().slice(0,30);return cl(GS.export_prefix)+m[1]+cl(GS.export_suffix)+(m[2]||"");}
 async function toolPdf(){
  await needPdfLib();const PL=window.PDFLib,out=await PL.PDFDocument.create();
  if(mode==="id"){
@@ -867,7 +869,7 @@ async function toolPdf(){
 function toolRun(btn,fn){return async()=>{const t=btn.textContent;btn.disabled=true;btn.textContent="Ban raha hai…";try{await fn(await toolPdf());}catch(e){say(e.message||"Kuch galat ho gaya.","err");}btn.disabled=false;btn.textContent=t;};}
 if(TOOL==="doc"||TOOL==="id"){
  document.body.classList.add("tool");setMode(TOOL);
- $("tPdf").onclick=toolRun($("tPdf"),b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=(TOOL==="id"?"ID-card":"Document")+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);});
+ $("tPdf").onclick=toolRun($("tPdf"),b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=exName((TOOL==="id"?"ID-card":"Document")+".pdf");document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);});
  $("tPrint").onclick=toolRun($("tPrint"),b=>{const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";fr.src=URL.createObjectURL(b);document.body.append(fr);fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){window.open(fr.src,"_blank");}setTimeout(()=>fr.remove(),60000);};});
  const tell=()=>{try{parent.postMessage({printTool:TOOL,h:document.documentElement.scrollHeight},location.origin);}catch(_){}};
  new ResizeObserver(tell).observe(document.body);tell();
@@ -877,6 +879,7 @@ if(TOOL==="doc"||TOOL==="id"){
  try{
   const d=await call({action:"station-info",station_id:stationId||undefined});
   $("hsub").textContent="Ashiana Public School · "+d.name;
+  if(d.settings){GS=d.settings;const o=$("ex").options[0],L={0:"Print hote hi",60:"1 ghanta",360:"6 ghante",1440:"24 ghante",10080:"7 din"}[GS.default_expire_minutes];if(L)o.textContent="Default (shop: "+L+")";}
  }catch(e){say(e.message||"Yeh print counter abhi available nahi hai.","err");$("send").disabled=true;}
 })();
 async function call(body){
