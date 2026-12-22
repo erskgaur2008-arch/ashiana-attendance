@@ -2049,63 +2049,117 @@ html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > butto
    Docked persistent sidebar + Bento hero + 6-KPI executive strip
    ============================================================ */
 @media (min-width: 1024px) {
-  #admin-portal-view:not(.hidden) {
-    display: grid !important;
-    grid-template-columns: 276px minmax(0, 1.55fr) minmax(0, 1fr) !important;
-    grid-auto-flow: row !important;
-    align-items: start !important;
-    gap: 18px !important;
-    width: min(calc(100% - 48px), 1520px) !important;
-    max-width: 1520px !important;
-    margin: 18px auto 36px !important;
+  html:has(#admin-portal-view:not(.hidden)),
+  body:has(#admin-portal-view:not(.hidden)),
+  body:has(#admin-portal-view:not(.hidden)) #auth-main {
+    background: #f4f7fb !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  html[data-ashiana-theme="dark"]:has(#admin-portal-view:not(.hidden)),
+  html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)),
+  html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)) #auth-main {
+    background: #0b111c !important;
   }
 
-  /* Docked Sidebar Rail */
+  #admin-portal-view:not(.hidden) {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) !important;
+    grid-auto-flow: row !important;
+    align-items: stretch !important;
+    gap: 14px !important;
+    width: auto !important;
+    max-width: none !important;
+    margin: 16px 20px 36px 334px !important;
+    padding: 0 0 88px 0 !important;
+    background: transparent !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Fixed Persistent Sidebar Rail (never disappears on scroll, zero overlap!) */
   #admin-portal-view > #admin-menu-backdrop,
   #admin-portal-view #admin-menu-open,
   #admin-portal-view #admin-side-menu-close {
     display: none !important;
   }
 
-  #admin-portal-view > #admin-side-menu {
-    grid-column: 1 / 2 !important;
-    grid-row: 1 / span 30 !important;
-    order: 0 !important;
-    position: sticky !important;
-    top: 78px !important;
-    inset: auto !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: calc(100dvh - 96px) !important;
-    max-height: calc(100dvh - 96px) !important;
+  #admin-portal-view:not(.hidden) > #admin-side-menu {
+    position: fixed !important;
+    top: 16px !important;
+    left: 18px !important;
+    right: auto !important;
+    bottom: 16px !important;
+    width: 298px !important;
+    max-width: 298px !important;
+    height: calc(100dvh - 32px) !important;
+    max-height: calc(100dvh - 32px) !important;
     transform: none !important;
     visibility: visible !important;
     pointer-events: auto !important;
-    z-index: 20 !important;
-    border-radius: 20px !important;
-    border: 1px solid #d5e7dd !important;
-    box-shadow: 0 10px 28px rgba(6, 78, 59, .07) !important;
+    z-index: 30 !important;
+    border-radius: 22px !important;
+    border: 1px solid #e3ebf3 !important;
+    background: #ffffff !important;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, .06) !important;
   }
 
   #admin-side-menu .admin-side-menu-header {
     min-height: auto !important;
-    padding: 18px 18px 16px !important;
+    padding: 16px 18px 14px !important;
   }
   #admin-side-menu .admin-side-menu-brand {
     font-size: 10px !important;
     letter-spacing: 2px !important;
-    margin-bottom: 6px !important;
+    margin-bottom: 4px !important;
   }
   #admin-side-menu .admin-side-menu-header h2 {
-    font-size: 20px !important;
+    font-size: 19px !important;
     line-height: 1.2 !important;
   }
   #admin-side-menu .admin-side-menu-header p {
     font-size: 12px !important;
-    margin-top: 3px !important;
+    margin-top: 2px !important;
+  }
+  #admin-side-menu .ashiana-admin-menu-search-wrap {
+    flex: 0 0 auto !important;
+    padding: 10px 10px 6px !important;
+    border-bottom: 1px solid #e9f0f6;
+    background: #ffffff;
   }
   #admin-side-menu .admin-side-menu-items {
-    padding: 12px 12px 16px !important;
+    padding: 10px 10px 14px !important;
+  }
+  #admin-side-menu .admin-quick-actions > .admin-menu-group > summary {
+    padding: 9px 10px !important;
+    min-height: 42px !important;
+    gap: 6px !important;
+    font-size: 12px !important;
+    letter-spacing: -.01em !important;
+  }
+  #admin-side-menu .admin-quick-actions > .admin-menu-group > summary > svg:first-child {
+    width: 16px !important;
+    height: 16px !important;
+    flex: 0 0 16px !important;
+  }
+  #admin-side-menu .admin-quick-actions > .admin-menu-group > summary > span:first-of-type {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  #admin-side-menu .admin-quick-actions > .admin-menu-group .admin-menu-group-count {
+    min-width: 20px !important;
+    height: 20px !important;
+    padding: 0 5px !important;
+    font-size: 10px !important;
+    flex: 0 0 auto !important;
+  }
+  #admin-side-menu .admin-quick-actions > .admin-menu-group > summary > .admin-menu-chevron {
+    flex: 0 0 15px !important;
+    width: 15px !important;
+    height: 15px !important;
+    margin: 0 !important;
   }
   #admin-side-menu .admin-side-menu-items .admin-quick-actions > button {
     min-height: 44px !important;
@@ -2119,83 +2173,116 @@ html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links > butto
     flex: 0 0 18px !important;
   }
   #admin-side-menu .admin-side-menu-footer {
-    padding: 10px 12px 14px !important;
+    padding: 10px 12px 12px !important;
   }
 
-  /* Main Workspace Column */
-  #admin-portal-view > :not(#admin-side-menu):not(#admin-menu-backdrop) {
-    grid-column: 2 / 4 !important;
+  /* Main Workspace Column (zero-specificity default so hero bento overrides cleanly!) */
+  :where(#admin-portal-view > :not(#admin-side-menu):not(#admin-menu-backdrop)) {
+    grid-column: 1 / -1 !important;
     min-width: 0 !important;
     width: 100% !important;
     margin-top: 0 !important;
   }
 
   #admin-portal-view > .admin-dashboard-compact-header {
+    grid-column: 1 / -1 !important;
     order: 1 !important;
-    min-height: 68px !important;
+    min-height: 64px !important;
     padding: 10px 20px !important;
     border-radius: 18px !important;
   }
 
   #admin-portal-view > #staff-admin-portal-home {
+    grid-column: 1 / -1 !important;
     order: 2 !important;
   }
 
-  /* Bento Hero Row: Welcome + Attendance Rate side-by-side */
-  #admin-portal-view > .ashiana-modern-welcome {
+  /* TRUE Side-by-Side Bento Hero Row */
+  #admin-portal-view:not(.hidden) > .ashiana-modern-welcome {
+    grid-column: 1 / 2 !important;
+    order: 3 !important;
+    height: 100% !important;
+    min-height: 156px !important;
+    padding: 24px 28px !important;
+    border-radius: 22px !important;
+  }
+
+  #admin-portal-view:not(.hidden) > .ashiana-modern-rate {
     grid-column: 2 / 3 !important;
     order: 3 !important;
     height: 100% !important;
-    min-height: 148px !important;
-    padding: 24px 28px !important;
-    border-radius: 20px !important;
-  }
-
-  #admin-portal-view > .ashiana-modern-rate {
-    grid-column: 3 / 4 !important;
-    order: 3 !important;
-    height: 100% !important;
-    min-height: 148px !important;
+    min-height: 156px !important;
     display: flex !important;
-    flex-direction: column !important;
+    flex-direction: row !important;
+    align-items: center !important;
     justify-content: space-between !important;
-    padding: 22px 24px !important;
-    border-radius: 20px !important;
+    gap: 16px !important;
+    padding: 20px 24px !important;
+    border-radius: 22px !important;
   }
 
   /* KPI Strip */
   #admin-portal-view > .grid.grid-cols-2 {
+    grid-column: 1 / -1 !important;
     order: 4 !important;
     grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 14px !important;
   }
   #admin-portal-view > .grid.grid-cols-2 > div {
-    min-height: 108px !important;
-    padding: 18px 18px !important;
+    min-height: 104px !important;
+    padding: 16px 18px !important;
     border-radius: 18px !important;
-    transition: transform .16s ease, box-shadow .16s ease !important;
+    transition: transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s ease, border-color .2s ease !important;
   }
   #admin-portal-view > .grid.grid-cols-2 > div:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px rgba(6, 78, 59, .09) !important;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px rgba(8, 122, 183, .10) !important;
   }
 
-  /* Quick Actions Dock */
+  /* Quick Actions Dock (4 crisp cards) */
   #admin-portal-view > .ashiana-modern-quick-actions {
+    grid-column: 1 / -1 !important;
     order: 5 !important;
+  }
+  #admin-portal-view .ashiana-modern-action-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 12px !important;
   }
 
   /* Active Admin Module Tab sits immediately below Quick Actions */
   #admin-portal-view > [id^="admin-tab-"] {
+    grid-column: 1 / -1 !important;
     order: 6 !important;
   }
 
   /* Analytics & Students/Fees Overview */
   #admin-portal-view > .ashiana-phase2-panel {
+    grid-column: 1 / -1 !important;
     order: 7 !important;
   }
   #admin-portal-view > .ashiana-phase3-panel {
+    grid-column: 1 / -1 !important;
     order: 8 !important;
+  }
+
+  /* Single-line Live Roster Toolbar */
+  #admin-tab-live > div > div:first-child {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    margin-bottom: 10px !important;
+  }
+  #admin-tab-live > div > div:first-child > div:last-child {
+    flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  #admin-tab-live #live-search-input {
+    width: 220px !important;
+  }
+  #admin-tab-live #record-absent-today-button,
+  #admin-tab-live button[onclick*="exportLiveToCSV"] {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
   }
 
   /* Refined Desktop Live Roster Table (Compact & Scrollable) */
@@ -2430,7 +2517,8 @@ html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)) {
   color: #1e293b !important;
   box-shadow: 0 6px 20px rgba(15, 23, 42, .04) !important;
 }
-#admin-portal-view .admin-dashboard-compact-brand h1 {
+#admin-portal-view .admin-dashboard-compact-brand h1,
+#admin-portal-view #admin-dashboard-title {
   color: #1e293b !important;
 }
 #admin-portal-view .admin-dashboard-session-context {
@@ -2651,7 +2739,8 @@ html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-compact-head
   border-color: #243247 !important;
   color: #f1f5f9 !important;
 }
-html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-compact-brand h1 {
+html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-compact-brand h1,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-dashboard-title {
   color: #f1f5f9 !important;
 }
 html[data-ashiana-theme="dark"] #admin-portal-view .admin-dashboard-session-context {
@@ -2756,4 +2845,1872 @@ html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-range button[
   color: #0b111c !important;
   background: #38bdf8 !important;
   border-color: #38bdf8 !important;
+}
+
+
+/* ============================================================
+   Screenshot Audit Fixes: Ring Gauge, Filter Chips, Unified AI,
+   Opaque Sticky Header, State Badges & Smooth Page Animations
+   ============================================================ */
+@keyframes ashianaFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ashianaHeroShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes ashianaPulseGold {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 194, 51, .55); }
+  50% { box-shadow: 0 0 0 7px rgba(244, 194, 51, 0); }
+}
+@keyframes ashianaBarRise {
+  from { transform: scaleY(0); opacity: .25; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+
+/* Staggered Dashboard Entrance & Transitions */
+#admin-portal-view:not(.hidden) > .admin-dashboard-compact-header { animation: ashianaFadeUp .34s cubic-bezier(.22,1,.36,1) both; }
+#admin-portal-view:not(.hidden) > .ashiana-modern-welcome {
+  animation: ashianaFadeUp .4s cubic-bezier(.22,1,.36,1) .04s both, ashianaHeroShimmer 16s ease infinite;
+  background-size: 200% 200% !important;
+}
+#admin-portal-view:not(.hidden) > .ashiana-modern-rate { animation: ashianaFadeUp .4s cubic-bezier(.22,1,.36,1) .09s both; }
+#admin-portal-view:not(.hidden) > .grid.grid-cols-2 > div { animation: ashianaFadeUp .38s cubic-bezier(.22,1,.36,1) .12s both; }
+#admin-portal-view:not(.hidden) > .ashiana-modern-quick-actions { animation: ashianaFadeUp .4s cubic-bezier(.22,1,.36,1) .16s both; }
+#admin-portal-view:not(.hidden) > [id^="admin-tab-"]:not(.hidden) { animation: ashianaFadeUp .36s cubic-bezier(.22,1,.36,1) both; }
+#admin-portal-view .ashiana-modern-live-pill i { animation: ashianaPulseGold 2s infinite; }
+
+/* Animated Ring Gauge inside .ashiana-modern-rate */
+.ashiana-rate-copy { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; min-width: 0; flex: 1; }
+.ashiana-rate-copy .ashiana-modern-rate-label { font-size: 11px !important; font-weight: 800 !important; letter-spacing: .08em !important; text-transform: uppercase; color: #bae6fd !important; }
+.ashiana-rate-copy .ashiana-modern-rate-value { font-size: 32px !important; line-height: 1.05 !important; font-weight: 900 !important; }
+.ashiana-rate-meta { color: #cbd5e1 !important; font-size: 11.5px !important; line-height: 1.35 !important; }
+.ashiana-rate-target { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11px; font-weight: 700; color: #7dd3fc; }
+.ashiana-rate-target i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; }
+.ashiana-rate-ring { position: relative; width: 96px; height: 96px; flex: 0 0 96px; display: grid; place-items: center; }
+.ashiana-rate-ring svg { width: 96px; height: 96px; transform: rotate(-90deg); }
+.ashiana-ring-bg { fill: none; stroke: rgba(255, 255, 255, .14); stroke-width: 10; }
+.ashiana-ring-fg { fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .85s cubic-bezier(.22,1,.36,1); }
+.ashiana-ring-label { position: absolute; font-size: 15px; font-weight: 850; color: #ffffff; font-variant-numeric: tabular-nums; }
+
+/* Hero Action Buttons */
+.ashiana-welcome-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.ashiana-hero-btn {
+  padding: 8px 14px;
+  border-radius: 11px !important;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .15s ease, background .15s ease, opacity .15s ease;
+}
+.ashiana-hero-btn:active { transform: scale(.96); }
+.ashiana-hero-btn-primary {
+  background: #ffffff;
+  color: #065a8c;
+  border: 0;
+  box-shadow: 0 4px 12px rgba(2, 44, 68, .18);
+}
+.ashiana-hero-btn-primary:hover { background: #f0f9ff; }
+.ashiana-hero-btn-ghost {
+  background: rgba(255, 255, 255, .16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, .28);
+}
+.ashiana-hero-btn-ghost:hover { background: rgba(255, 255, 255, .24); }
+
+/* Header Quick-Jump Pill Tabs */
+.ashiana-header-jumps {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  margin-right: 10px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+.ashiana-header-jump {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 9px !important;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.ashiana-header-jump:hover { color: #087ab7; }
+.ashiana-header-jump.is-active {
+  background: #087ab7;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(8, 122, 183, .26);
+}
+html[data-ashiana-theme="dark"] .ashiana-header-jumps {
+  background: #18253b;
+  border-color: #26364f;
+}
+html[data-ashiana-theme="dark"] .ashiana-header-jump { color: #cbd5e1; }
+html[data-ashiana-theme="dark"] .ashiana-header-jump.is-active { background: #38bdf8; color: #0b111c; }
+@media (max-width: 1120px) {
+  .ashiana-header-jumps { display: none; }
+}
+
+/* Compact Multi-Color Quick Action Tiles matching Sample */
+@media (min-width: 1024px) {
+  #admin-portal-view .ashiana-modern-action {
+    min-height: 68px !important;
+    padding: 12px 14px !important;
+    border-radius: 16px !important;
+  }
+  #admin-portal-view:not(.hidden) .admin-dashboard-compact-header {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    grid-template-columns: none !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+    padding: 10px 20px !important;
+    min-height: 64px !important;
+    height: auto !important;
+    text-align: left !important;
+  }
+  #admin-portal-view:not(.hidden) .admin-dashboard-compact-brand {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-align: left !important;
+  }
+  #admin-portal-view:not(.hidden) .admin-dashboard-compact-brand h1 {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 10px !important;
+    grid-column: auto !important;
+    margin: 0 !important;
+    text-align: left !important;
+    white-space: nowrap !important;
+  }
+  #admin-portal-view:not(.hidden) .admin-dashboard-session-context {
+    margin: 0 !important;
+    flex: 0 0 auto !important;
+  }
+  #admin-portal-view:not(.hidden) .admin-dashboard-compact-actions {
+    grid-column: auto !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    margin: 0 0 0 auto !important;
+    gap: 10px !important;
+  }
+  #admin-portal-view:not(.hidden) .ashiana-header-jumps {
+    margin-right: 0 !important;
+    flex: 0 0 auto !important;
+  }
+  #admin-portal-view:not(.hidden) .admin-dashboard-compact-logo {
+    margin: 0 !important;
+    width: 42px !important;
+    height: 42px !important;
+    flex: 0 0 42px !important;
+  }
+  #admin-portal-view .ashiana-modern-action:nth-child(1) .ashiana-modern-action-icon { background: #ede9fe !important; color: #6d28d9 !important; border-color: #ddd6fe !important; }
+  #admin-portal-view .ashiana-modern-action:nth-child(2) .ashiana-modern-action-icon { background: #e8f4fa !important; color: #087ab7 !important; border-color: #bbdceB !important; }
+  #admin-portal-view .ashiana-modern-action:nth-child(3) .ashiana-modern-action-icon { background: #fef3c7 !important; color: #b45309 !important; border-color: #fde68a !important; }
+  #admin-portal-view .ashiana-modern-action:nth-child(4) .ashiana-modern-action-icon { background: #d1fae5 !important; color: #047857 !important; border-color: #a7f3d0 !important; }
+  html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action:nth-child(1) .ashiana-modern-action-icon { background: rgba(124, 123, 240, .2) !important; color: #c4b5fd !important; border-color: rgba(167, 139, 250, .3) !important; }
+  html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action:nth-child(2) .ashiana-modern-action-icon { background: rgba(56, 189, 248, .18) !important; color: #7dd3fc !important; border-color: rgba(56, 189, 248, .3) !important; }
+  html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action:nth-child(3) .ashiana-modern-action-icon { background: rgba(244, 194, 51, .18) !important; color: #fde68a !important; border-color: rgba(244, 194, 51, .3) !important; }
+  html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-modern-action:nth-child(4) .ashiana-modern-action-icon { background: rgba(16, 185, 129, .18) !important; color: #6ee7b7 !important; border-color: rgba(16, 185, 129, .3) !important; }
+  #admin-portal-view > .grid.grid-cols-2 > div {
+    min-height: 92px !important;
+    padding: 14px 16px !important;
+  }
+}
+
+/* Hide redundant 5-card KPI row inside Phase 2 (prevents 72 vs 73 mismatch) */
+#admin-portal-view .ashiana-phase2-kpis {
+  display: none !important;
+}
+
+/* Unified AI Button inside Sidebar Utility Row (replaces clashing green) */
+#admin-side-menu .ashiana-admin-ai-menu {
+  background: linear-gradient(135deg, #087ab7, #7c7bf0) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .26) !important;
+}
+#admin-side-menu .ashiana-admin-menu-utility-row {
+  background: #f4f7fb !important;
+  border-color: #e3ebf3 !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .ashiana-admin-menu-utility-row {
+  background: #162238 !important;
+  border-color: #24344d !important;
+}
+html[data-ashiana-theme="dark"] #admin-side-menu .ashiana-admin-menu-search-wrap {
+  background: #0f172a !important;
+  border-bottom-color: #243247 !important;
+}
+
+/* Live Roster Status Filter Chips */
+.ashiana-roster-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 10px;
+  scrollbar-width: none;
+}
+.ashiana-roster-filters::-webkit-scrollbar { display: none; }
+.ashiana-roster-chip {
+  flex: 0 0 auto;
+  padding: 5px 12px;
+  border-radius: 999px !important;
+  border: 1px solid #dce6f0;
+  background: #f4f7fb;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease, transform .14s ease;
+}
+.ashiana-roster-chip:hover {
+  border-color: #3399c2;
+  color: #087ab7;
+}
+.ashiana-roster-chip.is-active {
+  background: #087ab7;
+  border-color: #087ab7;
+  color: #ffffff;
+}
+html[data-ashiana-theme="dark"] .ashiana-roster-chip {
+  background: #18253b;
+  border-color: #2a3c58;
+  color: #cbd5e1;
+}
+html[data-ashiana-theme="dark"] .ashiana-roster-chip.is-active {
+  background: #38bdf8;
+  border-color: #38bdf8;
+  color: #0b111c;
+}
+
+/* Solid Opaque Sticky Table Header (eliminates peeking row slivers) */
+#admin-tab-live .overflow-x-auto {
+  scroll-padding-top: 42px;
+}
+#admin-tab-live thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 12 !important;
+  background-color: #f4f7fb !important;
+  box-shadow: 0 1px 0 #dce6f0 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-live thead th {
+  background-color: #18253b !important;
+  box-shadow: 0 1px 0 #26364f !important;
+}
+
+/* Animated Bar Chart & Hover Tooltips */
+#admin-portal-view .ashiana-phase2-bar-column {
+  position: relative;
+}
+#admin-portal-view .ashiana-phase2-bar {
+  transform-origin: bottom;
+  animation: ashianaBarRise .55s cubic-bezier(.22,1,.36,1) both;
+}
+#admin-portal-view .ashiana-phase2-bar-tip {
+  position: absolute;
+  top: -10px;
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .16s ease, transform .16s ease;
+  pointer-events: none;
+  z-index: 5;
+}
+#admin-portal-view .ashiana-phase2-bar-column:hover .ashiana-phase2-bar-tip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Honest Phase 3 Status Badges (loading / ok / error) */
+#admin-portal-view .ashiana-phase3-chip[data-state="loading"],
+#admin-portal-view .ashiana-phase3-year[data-state="loading"] {
+  background: #e8f4fa !important;
+  color: #087ab7 !important;
+}
+#admin-portal-view .ashiana-phase3-chip[data-state="ok"] {
+  background: #d1fae5 !important;
+  color: #047857 !important;
+}
+#admin-portal-view .ashiana-phase3-chip[data-state="error"],
+#admin-portal-view .ashiana-phase3-year[data-state="error"] {
+  background: #ffe4e6 !important;
+  color: #be123c !important;
+}
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-chip[data-state="error"],
+html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase3-year[data-state="error"] {
+  background: #4c1d24 !important;
+  color: #fda4af !important;
+}
+
+/* Keep Back-to-Top compact & clear of Refresh buttons */
+.ashiana-admin-back-to-top {
+  width: 40px !important;
+  height: 40px !important;
+  right: 16px !important;
+  bottom: 16px !important;
+  border-radius: 12px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #admin-portal-view:not(.hidden) > *,
+  #admin-portal-view:not(.hidden) > .grid.grid-cols-2 > div,
+  #admin-portal-view .ashiana-modern-live-pill i,
+  #admin-portal-view .ashiana-phase2-bar,
+  .ashiana-ring-fg,
+  .admin-tab-full-page,
+  .admin-utility-page {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* ============================================================
+   Unified SchoolHub Redesign for ALL Admin Sub-Menu Pages,
+   Modals & Examination Admit Card Studio
+   (Print-ready documents like .ea-ticket remain untouched)
+   ============================================================ */
+@keyframes ashianaSubpageEnter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ashianaSectionFocus {
+  0% { box-shadow: 0 0 0 0 rgba(8, 122, 183, .55); }
+  55% { box-shadow: 0 0 0 6px rgba(8, 122, 183, .22); }
+  100% { box-shadow: 0 0 0 0 rgba(8, 122, 183, 0); }
+}
+.ashiana-section-focus {
+  animation: ashianaSectionFocus 1.4s ease-out;
+  border-color: #087ab7 !important;
+}
+
+/* Sub-page full-screen shell (use 100%, NOT 100vw, to prevent scrollbar clipping!) */
+body.admin-utility-page-open #ashiana-admin-back-to-top {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.admin-tab-full-page,
+.admin-utility-page {
+  width: 100% !important;
+  background: #f4f7fb !important;
+  color: #1e293b !important;
+  animation: ashianaSubpageEnter .28s cubic-bezier(.22,1,.36,1) both;
+}
+.admin-tab-full-page {
+  padding: 0 1.25rem 2.5rem !important;
+  box-sizing: border-box !important;
+}
+
+/* Flush Edge-to-Edge SchoolHub Sticky Header */
+.admin-tab-full-page > .admin-tab-page-header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  box-sizing: border-box !important;
+  margin: 0 -1.25rem 1.25rem !important;
+  width: calc(100% + 2.5rem) !important;
+  max-width: none !important;
+  border-radius: 0 !important;
+  padding: max(14px, env(safe-area-inset-top)) 24px 14px !important;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(244, 194, 51, .22), transparent 36%),
+    linear-gradient(125deg, #065a8c 0%, #087ab7 56%, #3399c2 100%) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-bottom: 3px solid #f4c233 !important;
+  box-shadow: 0 6px 20px rgba(6, 90, 140, .18) !important;
+}
+.admin-utility-page > .admin-utility-page-header,
+.admin-utility-page .admin-utility-page-header {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 40 !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  border-radius: 0 !important;
+  padding: max(14px, env(safe-area-inset-top)) 24px 14px !important;
+  background:
+    radial-gradient(circle at 92% 10%, rgba(244, 194, 51, .22), transparent 36%),
+    linear-gradient(125deg, #065a8c 0%, #087ab7 56%, #3399c2 100%) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-bottom: 3px solid #f4c233 !important;
+  box-shadow: 0 6px 20px rgba(6, 90, 140, .18) !important;
+}
+.admin-tab-full-page > .admin-tab-page-header p,
+.admin-utility-page .admin-utility-page-header p {
+  color: #fde68a !important;
+  letter-spacing: .14em !important;
+}
+.admin-tab-full-page > .admin-tab-page-header h1,
+.admin-utility-page .admin-utility-page-header h1,
+.admin-tab-full-page > .admin-tab-page-header h2,
+.admin-utility-page .admin-utility-page-header h2 {
+  color: #ffffff !important;
+  font-size: 1.25rem !important;
+  letter-spacing: -.02em !important;
+}
+.admin-tab-full-page > .admin-tab-page-header button,
+.admin-utility-page .admin-utility-page-header button {
+  background: rgba(255, 255, 255, .16) !important;
+  border: 1px solid rgba(255, 255, 255, .28) !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  padding: 8px 14px !important;
+  font-weight: 700 !important;
+  transition: background .16s ease, transform .14s ease !important;
+}
+.admin-tab-full-page > .admin-tab-page-header button:hover,
+.admin-utility-page .admin-utility-page-header button:hover {
+  background: rgba(255, 255, 255, .26) !important;
+}
+
+/* Harmonized Cards inside Sub-Pages */
+.admin-tab-full-page > section,
+.admin-tab-full-page > div:not(.admin-tab-page-header),
+.admin-utility-page > section > div {
+  border-radius: 18px !important;
+  border-color: #e3ebf3 !important;
+  box-shadow: 0 6px 22px rgba(15, 23, 42, .045) !important;
+}
+
+/* Harmonized SchoolHub Buttons, Badges & Table Headers on ALL Sub-Pages */
+.admin-tab-full-page :is(.bg-emerald-700, .bg-emerald-800, .bg-emerald-600, .bg-green-700, .bg-green-600, .bg-ashiana-green),
+.admin-utility-page :is(.bg-emerald-700, .bg-emerald-800, .bg-emerald-600, .bg-green-700, .bg-green-600, .bg-ashiana-green) {
+  background-color: #087ab7 !important;
+  color: #ffffff !important;
+  border-color: #087ab7 !important;
+}
+.admin-tab-full-page :is(.bg-emerald-700, .bg-emerald-800, .bg-emerald-600, .bg-green-700, .bg-green-600, .bg-ashiana-green):hover,
+.admin-utility-page :is(.bg-emerald-700, .bg-emerald-800, .bg-emerald-600, .bg-green-700, .bg-green-600, .bg-ashiana-green):hover {
+  background-color: #065a8c !important;
+}
+.admin-tab-full-page :is(.bg-emerald-950, .bg-emerald-900),
+.admin-utility-page :is(.bg-emerald-950, .bg-emerald-900) {
+  background-color: #0f3d5e !important;
+  color: #ffffff !important;
+}
+.admin-tab-full-page :is(.bg-indigo-700, .bg-indigo-600),
+.admin-utility-page :is(.bg-indigo-700, .bg-indigo-600) {
+  background-color: #6366f1 !important;
+  color: #ffffff !important;
+}
+.admin-tab-full-page :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100),
+.admin-utility-page :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100) {
+  background-color: #e8f4fa !important;
+}
+.admin-tab-full-page :is(.border-emerald-100, .border-emerald-200, .border-emerald-300),
+.admin-utility-page :is(.border-emerald-100, .border-emerald-200, .border-emerald-300) {
+  border-color: #bbdceB !important;
+}
+.admin-tab-full-page :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-ashiana-green),
+.admin-utility-page :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-ashiana-green) {
+  color: #087ab7 !important;
+}
+
+/* Sub-page Inputs & Tables */
+.admin-tab-full-page :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
+.admin-utility-page :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-color: #d7e2ed !important;
+  border-radius: 10px !important;
+}
+.admin-tab-full-page :is(input, select, textarea):focus,
+.admin-utility-page :is(input, select, textarea):focus {
+  border-color: #087ab7 !important;
+  box-shadow: 0 0 0 3px rgba(8, 122, 183, .14) !important;
+  outline: none !important;
+}
+.admin-tab-full-page table thead,
+.admin-tab-full-page table thead th,
+.admin-utility-page table thead,
+.admin-utility-page table thead th {
+  background-color: #f4f7fb !important;
+  color: #475569 !important;
+  border-color: #e2e8f0 !important;
+}
+.admin-tab-full-page table tbody tr:hover,
+.admin-utility-page table tbody tr:hover {
+  background-color: #f4f9fc !important;
+}
+
+/* Examination Admit Card Studio — SchoolHub Theme (keeps .ea-ticket print intact) */
+#admin-exam-admit-card-modal {
+  background: rgba(11, 17, 28, .72) !important;
+  backdrop-filter: blur(6px);
+  animation: ashianaSubpageEnter .24s cubic-bezier(.22,1,.36,1) both;
+}
+#admin-exam-admit-card-modal .ea-shell {
+  background: #f4f7fb !important;
+  border-radius: 20px !important;
+  border: 1px solid #e3ebf3 !important;
+}
+#admin-exam-admit-card-modal .ea-head {
+  background:
+    radial-gradient(circle at 90% 12%, rgba(244, 194, 51, .22), transparent 38%),
+    linear-gradient(125deg, #065a8c 0%, #087ab7 56%, #3399c2 100%) !important;
+  border-bottom: 3px solid #f4c233 !important;
+}
+#admin-exam-admit-card-modal .ea-head .text-emerald-200 {
+  color: #fde68a !important;
+}
+#admin-exam-admit-card-modal .ea-head .text-emerald-100 {
+  color: #e0f2fe !important;
+}
+#admin-exam-admit-card-modal .ea-panel {
+  border-radius: 16px !important;
+  border-color: #e3ebf3 !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .04) !important;
+}
+#admin-exam-admit-card-modal .ea-primary,
+#admin-exam-admit-card-modal .ea-tab.active {
+  background: #087ab7 !important;
+  border-color: #087ab7 !important;
+  color: #ffffff !important;
+}
+#admin-exam-admit-card-modal .ea-primary:hover {
+  background: #065a8c !important;
+}
+#admin-exam-admit-card-modal .ea-input:focus {
+  border-color: #087ab7 !important;
+  box-shadow: 0 0 0 3px rgba(8, 122, 183, .15) !important;
+  outline: none !important;
+}
+#admin-exam-admit-card-modal .ea-student input {
+  accent-color: #087ab7 !important;
+}
+
+/* Dark Mode for ALL Sub-Menu Pages & Admit Card Studio */
+html[data-ashiana-theme="dark"] .admin-tab-full-page,
+html[data-ashiana-theme="dark"] .admin-utility-page,
+html[data-ashiana-theme="dark"] #admin-exam-admit-card-modal .ea-shell {
+  background: #0b111c !important;
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] .admin-tab-full-page > section,
+html[data-ashiana-theme="dark"] .admin-tab-full-page > div:not(.admin-tab-page-header),
+html[data-ashiana-theme="dark"] #admin-exam-admit-card-modal .ea-panel {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] .admin-tab-full-page table thead,
+html[data-ashiana-theme="dark"] .admin-tab-full-page table thead th,
+html[data-ashiana-theme="dark"] .admin-utility-page table thead,
+html[data-ashiana-theme="dark"] .admin-utility-page table thead th {
+  background-color: #18253b !important;
+  color: #cbd5e1 !important;
+  border-color: #26364f !important;
+}
+html[data-ashiana-theme="dark"] .admin-tab-full-page table tbody tr:hover,
+html[data-ashiana-theme="dark"] .admin-utility-page table tbody tr:hover {
+  background-color: #1a2940 !important;
+}
+html[data-ashiana-theme="dark"] #admin-exam-admit-card-modal .ea-input {
+  background: #18253b !important;
+  border-color: #2a3c58 !important;
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-exam-admit-card-modal .ea-label {
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] .admin-tab-full-page :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100),
+html[data-ashiana-theme="dark"] .admin-utility-page :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100) {
+  background-color: #182c46 !important;
+}
+html[data-ashiana-theme="dark"] .admin-tab-full-page :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-ashiana-green),
+html[data-ashiana-theme="dark"] .admin-utility-page :is(.text-emerald-700, .text-emerald-800, .text-emerald-900, .text-ashiana-green) {
+  color: #7dd3fc !important;
+}
+
+/* Mobile Sub-Page Header Spacing */
+@media (max-width: 640px) {
+  .admin-tab-full-page {
+    padding: 0 0.75rem 2rem !important;
+  }
+  .admin-tab-full-page > .admin-tab-page-header {
+    margin: 0 -0.75rem 1rem !important;
+    width: calc(100% + 1.5rem) !important;
+    padding: max(12px, env(safe-area-inset-top)) 14px 12px !important;
+  }
+}
+
+
+/* ============================================================
+   Faculty & Staff Directory Redesign (#admin-tab-directory)
+   Clean SchoolHub toolbar hierarchy, non-wrapping table columns,
+   calm secondary action buttons & refined icon actions.
+   ============================================================ */
+#admin-tab-directory > div {
+  padding: 18px 20px !important;
+  border-radius: 20px !important;
+  border: 1px solid #e3ebf3 !important;
+  background: #ffffff !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .045) !important;
+}
+
+/* Stack title row above calm toolbar strip */
+#admin-tab-directory > div > div:first-child {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 14px !important;
+  margin-bottom: 14px !important;
+}
+#admin-tab-directory > div > div:first-child > div:first-child {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+#admin-tab-directory > div > div:first-child h3 {
+  font-size: 18px !important;
+  font-weight: 850 !important;
+  color: #1e293b !important;
+  letter-spacing: -.02em !important;
+  margin: 0 !important;
+}
+#admin-tab-directory > div > div:first-child p {
+  font-size: 12px !important;
+  color: #64748b !important;
+  margin: 0 !important;
+}
+
+/* Toolbar Strip */
+#admin-tab-directory > div > div:first-child > div:last-child {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+  border-radius: 14px !important;
+  background: #f6f9fc !important;
+  border: 1px solid #e6edf5 !important;
+}
+#admin-tab-directory #staff-directory-search {
+  flex: 1 1 220px !important;
+  min-width: 190px !important;
+  max-width: 300px !important;
+  height: 36px !important;
+  padding: 0 12px !important;
+  background: #ffffff !important;
+  border: 1px solid #d7e2ed !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+  color: #1e293b !important;
+}
+
+/* Calm Unified Buttons (replaces rainbow Skittles palette!) */
+#admin-tab-directory > div > div:first-child > div:last-child button,
+#admin-tab-directory #staff-directory-header-sort {
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  box-shadow: none !important;
+  border-bottom-width: 1px !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #d7e2ed !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, transform .12s ease !important;
+}
+#admin-tab-directory > div > div:first-child > div:last-child button:hover,
+#admin-tab-directory #staff-directory-header-sort:hover {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+#admin-tab-directory button svg {
+  width: 14px !important;
+  height: 14px !important;
+  color: currentColor !important;
+}
+
+/* Primary CTA: Add Staff */
+#admin-tab-directory button[onclick*="openAddStaffModal"] {
+  background: #087ab7 !important;
+  border-color: #087ab7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .22) !important;
+}
+#admin-tab-directory button[onclick*="openAddStaffModal"]:hover {
+  background: #065a8c !important;
+  border-color: #065a8c !important;
+  color: #ffffff !important;
+}
+
+/* Secondary Accent: Bulk ID Cards */
+#admin-tab-directory button[onclick*="openBulkIdCardModal"] {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+#admin-tab-directory button[onclick*="openBulkIdCardModal"]:hover {
+  background: #d6ebf7 !important;
+}
+
+/* Subtle Danger: Delete Multiple Staff */
+#admin-tab-directory button[onclick*="openBulkDeleteStaffModal"] {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+  margin-left: auto !important;
+}
+#admin-tab-directory button[onclick*="openBulkDeleteStaffModal"]:hover {
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+  color: #9f1239 !important;
+}
+
+/* Clean Scrollable Table Container with Sticky Header */
+#admin-tab-directory .overflow-x-auto {
+  max-height: calc(100dvh - 255px) !important;
+  overflow: auto !important;
+  border: 1px solid #e3ebf3 !important;
+  border-radius: 14px !important;
+}
+#admin-tab-directory table {
+  min-width: 1180px !important;
+  width: 100% !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+#admin-tab-directory thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10 !important;
+  background: #f4f7fb !important;
+  color: #475569 !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: .06em !important;
+  padding: 11px 12px !important;
+  white-space: nowrap !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+#admin-tab-directory tbody td {
+  padding: 10px 12px !important;
+  font-size: 12px !important;
+  color: #334155 !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  vertical-align: middle !important;
+}
+/* Stop awkward 2–3 line wrapping on Emp ID, Name, Valid Thru & Status */
+#admin-tab-directory tbody td:nth-child(2),
+#admin-tab-directory tbody td:nth-child(3),
+#admin-tab-directory tbody td:nth-child(9),
+#admin-tab-directory tbody td:nth-child(10),
+#admin-tab-directory tbody td:nth-child(11) {
+  white-space: nowrap !important;
+}
+#admin-tab-directory tbody td:nth-child(2) {
+  color: #087ab7 !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+#admin-tab-directory tbody td:nth-child(3) {
+  color: #0f172a !important;
+  font-weight: 750 !important;
+}
+#admin-tab-directory tbody tr:hover td {
+  background: #f4f9fc !important;
+}
+
+/* Harmonize PIN badge & Status pills */
+#admin-tab-directory tbody td:nth-child(10) span,
+#admin-tab-directory tbody td:nth-child(10) button {
+  background: #e8f4fa !important;
+  color: #087ab7 !important;
+  border-color: #bbdceB !important;
+}
+
+/* Clean Unified Row Action Icons (beats inline style specificity in index.html!) */
+#admin-portal-view #admin-tab-directory tbody td:last-child button {
+  width: 28px !important;
+  height: 28px !important;
+  flex: 0 0 28px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  background: #f4f7fb !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #475569 !important;
+  transition: background .14s ease, border-color .14s ease, color .14s ease !important;
+}
+#admin-portal-view #admin-tab-directory tbody td:last-child button:hover {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+#admin-portal-view #admin-tab-directory tbody td:last-child button[title*="Delete"] {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+}
+#admin-portal-view #admin-tab-directory tbody td:last-child button[title*="Reset"] {
+  background: #fffbeb !important;
+  border-color: #fde68a !important;
+  color: #b45309 !important;
+}
+
+/* Dark Mode for Faculty & Staff Directory */
+html[data-ashiana-theme="dark"] #admin-tab-directory > div {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory > div > div:first-child h3,
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody td:nth-child(3) {
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory > div > div:first-child p,
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody td {
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory > div > div:first-child > div:last-child {
+  background: #0f172a !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory #staff-directory-search,
+html[data-ashiana-theme="dark"] #admin-tab-directory > div > div:first-child > div:last-child button,
+html[data-ashiana-theme="dark"] #admin-tab-directory #staff-directory-header-sort {
+  background: #18253b !important;
+  border-color: #2a3c58 !important;
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory button[onclick*="openAddStaffModal"] {
+  background: #087ab7 !important;
+  border-color: #087ab7 !important;
+  color: #ffffff !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory button[onclick*="openBulkIdCardModal"] {
+  background: #162e4b !important;
+  border-color: #2b4d73 !important;
+  color: #7dd3fc !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory button[onclick*="openBulkDeleteStaffModal"] {
+  background: #3b1722 !important;
+  border-color: #6b2638 !important;
+  color: #fda4af !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory .overflow-x-auto {
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory thead th {
+  background: #18253b !important;
+  color: #cbd5e1 !important;
+  border-color: #26364f !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody td {
+  border-color: #1e2d44 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody td:nth-child(2) {
+  color: #38bdf8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody tr:hover td {
+  background: #1a2940 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody td:last-child button {
+  background: #18253b !important;
+  border-color: #2a3c58 !important;
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody td:last-child button[title*="Delete"] {
+  background: #3b1722 !important;
+  border-color: #6b2638 !important;
+  color: #fda4af !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-directory tbody td:last-child button[title*="Reset"] {
+  background: #3a2e14 !important;
+  border-color: #6e531d !important;
+  color: #fde68a !important;
+}
+
+@media (max-width: 700px) {
+  #admin-tab-directory button[onclick*="openBulkDeleteStaffModal"] {
+    margin-left: 0 !important;
+  }
+  #admin-tab-directory #staff-directory-search {
+    max-width: none !important;
+    width: 100% !important;
+  }
+}
+
+
+/* ============================================================
+   Students & Class Management Redesign (#admin-tab-students)
+   Structured card zones, 4-col Add Student grid (no orphan button),
+   calm bulk action hierarchy, SchoolHub class cards & sticky table.
+   ============================================================ */
+#admin-tab-students > div:first-child {
+  padding: 20px 22px !important;
+  border-radius: 20px !important;
+  border: 1px solid #e3ebf3 !important;
+  background: #ffffff !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .045) !important;
+}
+#admin-tab-students > div:first-child > div:first-child h3 {
+  font-size: 18px !important;
+  font-weight: 850 !important;
+  color: #1e293b !important;
+  letter-spacing: -.02em !important;
+}
+#admin-tab-students > div:first-child > div:first-child p {
+  font-size: 12px !important;
+  color: #64748b !important;
+}
+
+/* Header Action Pair */
+#admin-tab-students button[onclick*="downloadStudentBulkTemplate"] {
+  background: #ffffff !important;
+  border: 1px solid #d7e2ed !important;
+  color: #334155 !important;
+  border-radius: 10px !important;
+  padding: 8px 14px !important;
+  transition: background .15s ease, border-color .15s ease, color .15s ease !important;
+}
+#admin-tab-students button[onclick*="downloadStudentBulkTemplate"]:hover {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+#admin-tab-students button[onclick*="openStudentBulkUploadModal"] {
+  background: #087ab7 !important;
+  border: 1px solid #087ab7 !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  padding: 8px 14px !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .22) !important;
+}
+#admin-tab-students button[onclick*="openStudentBulkUploadModal"]:hover {
+  background: #065a8c !important;
+}
+
+/* Filter Bar & Bulk Actions Strip */
+#admin-tab-students > div:first-child > div:nth-child(2) {
+  padding: 12px !important;
+  border-radius: 14px 14px 0 0 !important;
+  background: #f6f9fc !important;
+  border: 1px solid #e6edf5 !important;
+  border-bottom: 0 !important;
+  margin-top: 16px !important;
+}
+#admin-tab-students > div:first-child > div:nth-child(3) {
+  padding: 8px 12px 12px !important;
+  margin-top: 0 !important;
+  border-radius: 0 0 14px 14px !important;
+  background: #f6f9fc !important;
+  border: 1px solid #e6edf5 !important;
+  border-top: 1px dashed #dce6f0 !important;
+}
+#admin-tab-students #admin-student-search,
+#admin-tab-students #admin-student-filter-class,
+#admin-tab-students #admin-student-filter-section,
+#admin-tab-students #admin-student-filter-status,
+#admin-tab-students #admin-student-sort {
+  height: 38px !important;
+  padding: 0 12px !important;
+  background: #ffffff !important;
+  border: 1px solid #d7e2ed !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+}
+#admin-tab-students button[onclick*="toggleAllAdminStudents"] {
+  background: #ffffff !important;
+  border: 1px solid #d7e2ed !important;
+  color: #334155 !important;
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+}
+#admin-tab-students button[onclick*="toggleAllAdminStudents"]:hover {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+#admin-tab-students button[onclick*="deleteSelectedStudents"] {
+  background: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  color: #be123c !important;
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+}
+#admin-tab-students button[onclick*="deleteSelectedStudents"]:hover {
+  background: #ffe4e6 !important;
+}
+#admin-tab-students button[onclick*="createSelectedStudentIdCards"] {
+  background: #e8f4fa !important;
+  border: 1px solid #bbdceB !important;
+  color: #087ab7 !important;
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+}
+#admin-tab-students button[onclick*="createSelectedStudentIdCards"]:hover {
+  background: #d6ebf7 !important;
+}
+#admin-tab-students #admin-student-selected-count {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e8eef5;
+  color: #475569 !important;
+  font-size: 11px !important;
+  font-weight: 700;
+}
+
+/* Add New Student Panel — Balanced 4×2 Grid (no orphan button, full placeholders!) */
+#admin-tab-students form[onsubmit*="adminAddStudent"] {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  padding: 16px !important;
+  margin: 16px 0 !important;
+  border-radius: 16px !important;
+  background: #f8fbff !important;
+  border: 1px solid #d9e8f5 !important;
+}
+#admin-tab-students form[onsubmit*="adminAddStudent"] :is(input, select) {
+  height: 40px !important;
+  padding: 0 12px !important;
+  background: #ffffff !important;
+  border: 1px solid #d4e1ee !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+  width: 100% !important;
+}
+#admin-tab-students #new-student-registration-field {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #065a8c !important;
+}
+#admin-tab-students form[onsubmit*="adminAddStudent"] button {
+  height: 40px !important;
+  background: #087ab7 !important;
+  border: 1px solid #087ab7 !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .22) !important;
+}
+#admin-tab-students form[onsubmit*="adminAddStudent"] button:hover {
+  background: #065a8c !important;
+}
+
+/* Class Teacher / Subject Teacher Assignment Panel */
+#admin-tab-students > div:first-child > div:nth-of-type(5) {
+  padding: 16px !important;
+  margin-top: 16px !important;
+  border-radius: 16px !important;
+  border: 1px solid #e3ebf3 !important;
+  background: #fafcfe !important;
+}
+#admin-tab-students h4 {
+  color: #1e293b !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+}
+#admin-tab-students button[onclick*="assignClassTeacher"] {
+  background: #087ab7 !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  height: 40px !important;
+}
+#admin-tab-students button[onclick*="assignClassTeacher"]:hover {
+  background: #065a8c !important;
+}
+#admin-tab-students button[onclick*="assignSubjectTeacher"] {
+  background: #6366f1 !important;
+  color: #ffffff !important;
+  border-radius: 10px !important;
+  height: 40px !important;
+}
+#admin-tab-students button[onclick*="assignSubjectTeacher"]:hover {
+  background: #4f46e5 !important;
+}
+
+/* Class Cards inside Assignment List (harmonize green Class badges to sky-blue!) */
+#admin-assignment-list {
+  gap: 10px !important;
+}
+#admin-assignment-list > * {
+  border-radius: 14px !important;
+  border: 1px solid #e3ebf3 !important;
+  background: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, .03) !important;
+  transition: border-color .16s ease, box-shadow .16s ease !important;
+}
+#admin-assignment-list > *:hover {
+  border-color: #3399c2 !important;
+  box-shadow: 0 6px 16px rgba(8, 122, 183, .08) !important;
+}
+#admin-assignment-list :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100) {
+  background: #e8f4fa !important;
+  color: #087ab7 !important;
+  border-color: #bbdceB !important;
+}
+#admin-assignment-list :is(.text-emerald-700, .text-emerald-800, .text-emerald-900) {
+  color: #087ab7 !important;
+}
+
+/* Student Data List Table */
+#admin-tab-students #admin-student-header-sort {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+  border-radius: 9px !important;
+}
+#admin-tab-students #admin-student-list-toggle {
+  background: #f4f7fb !important;
+  border: 1px solid #d7e2ed !important;
+  color: #334155 !important;
+  border-radius: 10px !important;
+}
+#admin-tab-students #admin-student-data-list .overflow-x-auto {
+  max-height: calc(100dvh - 220px) !important;
+  overflow: auto !important;
+  border: 1px solid #e3ebf3 !important;
+  border-radius: 14px !important;
+}
+#admin-tab-students #admin-student-data-list thead th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 10 !important;
+  background: #f4f7fb !important;
+  color: #475569 !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: .05em !important;
+  text-transform: uppercase !important;
+  padding: 11px 12px !important;
+  white-space: nowrap !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+#admin-tab-students #admin-student-tbody td {
+  padding: 10px 12px !important;
+  font-size: 12px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  white-space: nowrap !important;
+}
+#admin-tab-students #admin-student-tbody td:nth-child(2) {
+  color: #087ab7 !important;
+  font-weight: 800 !important;
+}
+#admin-tab-students #admin-student-tbody tr:hover td {
+  background: #f4f9fc !important;
+}
+
+/* Dark Mode for Students & Class Management */
+html[data-ashiana-theme="dark"] #admin-tab-students > div:first-child {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students > div:first-child > div:first-child h3,
+html[data-ashiana-theme="dark"] #admin-tab-students h4 {
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students > div:first-child > div:nth-child(2),
+html[data-ashiana-theme="dark"] #admin-tab-students > div:first-child > div:nth-child(3),
+html[data-ashiana-theme="dark"] #admin-tab-students form[onsubmit*="adminAddStudent"],
+html[data-ashiana-theme="dark"] #admin-tab-students > div:first-child > div:nth-of-type(5) {
+  background: #0f172a !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students :is(input, select) {
+  background: #18253b !important;
+  border-color: #2a3c58 !important;
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students #new-student-registration-field {
+  background: #162e4b !important;
+  border-color: #2b4d73 !important;
+  color: #7dd3fc !important;
+}
+html[data-ashiana-theme="dark"] #admin-assignment-list > * {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-assignment-list :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100) {
+  background: #162e4b !important;
+  color: #7dd3fc !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students #admin-student-data-list .overflow-x-auto {
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students #admin-student-data-list thead th {
+  background: #18253b !important;
+  color: #cbd5e1 !important;
+  border-color: #26364f !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students #admin-student-tbody td {
+  border-color: #1e2d44 !important;
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students #admin-student-tbody td:nth-child(2) {
+  color: #38bdf8 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-students #admin-student-tbody tr:hover td {
+  background: #1a2940 !important;
+}
+
+@media (max-width: 1023px) {
+  #admin-tab-students form[onsubmit*="adminAddStudent"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 640px) {
+  #admin-tab-students form[onsubmit*="adminAddStudent"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+
+/* ============================================================
+   5 Sub-Pages Polish: Student Portal, Analytics 2.0, Report,
+   Staff↔Admin Communication & QR se Print
+   ============================================================ */
+/* Student Portal (#admin-tab-student-portal) */
+#admin-tab-student-portal select[multiple] {
+  border-radius: 12px !important;
+  padding: 6px !important;
+  border-color: #d7e2ed !important;
+  background: #fafcfe !important;
+}
+#admin-tab-student-portal select[multiple] option {
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+#admin-tab-student-portal select[multiple] option:checked {
+  background: #e8f4fa linear-gradient(0deg, #e8f4fa 0%, #e8f4fa 100%) !important;
+  color: #065a8c !important;
+  font-weight: 700;
+}
+
+/* Report (#admin-tab-reports): calm secondary Export CSV button */
+#admin-tab-reports button.bg-slate-800,
+#admin-tab-reports button.bg-slate-900,
+#admin-tab-reports button[onclick*="CSV"]:not([onclick*="Faculty"]) {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #d7e2ed !important;
+  box-shadow: none !important;
+}
+#admin-tab-reports button.bg-slate-800:hover,
+#admin-tab-reports button.bg-slate-900:hover,
+#admin-tab-reports button[onclick*="CSV"]:not([onclick*="Faculty"]):hover {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+
+/* Staff↔Admin Communication: replace beige chat pane with cool SchoolHub slate */
+#staff-admin-communication-modal.admin-utility-page .staff-comm-card {
+  width: 100% !important;
+}
+#staff-admin-communication-modal .staff-comm-conversation,
+#staff-admin-communication-modal #staff-comm-thread-messages,
+#staff-admin-communication-modal .staff-comm-empty {
+  background: #f4f7fb !important;
+  background-image: none !important;
+}
+#staff-admin-communication-modal .staff-comm-head {
+  padding: 14px 20px !important;
+  box-sizing: border-box !important;
+}
+#staff-admin-communication-modal .staff-comm-head button {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+html[data-ashiana-theme="dark"] #staff-admin-communication-modal .staff-comm-conversation,
+html[data-ashiana-theme="dark"] #staff-admin-communication-modal #staff-comm-thread-messages,
+html[data-ashiana-theme="dark"] #staff-admin-communication-modal .staff-comm-empty {
+  background: #0b111c !important;
+}
+
+/* QR se Print (#admin-qr-print-overlay): crisp segmented tabs (no black borders) */
+#admin-qr-print-overlay > div {
+  background: #f4f7fb !important;
+}
+#qrp-tab-counters,
+#qrp-tab-users {
+  border-radius: 11px !important;
+  border: 1px solid #d7e2ed !important;
+  font-weight: 800 !important;
+  padding: 9px 16px !important;
+  transition: background .16s ease, color .16s ease, border-color .16s ease !important;
+}
+#qrp-tab-counters.bg-emerald-700,
+#qrp-tab-users.bg-emerald-700 {
+  background: #087ab7 !important;
+  border-color: #087ab7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .22) !important;
+}
+#qrp-tab-counters:not(.bg-emerald-700),
+#qrp-tab-users:not(.bg-emerald-700) {
+  background: #ffffff !important;
+  border-color: #d7e2ed !important;
+  color: #475569 !important;
+}
+#qrp-tab-counters:not(.bg-emerald-700):hover,
+#qrp-tab-users:not(.bg-emerald-700):hover {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+  color: #087ab7 !important;
+}
+html[data-ashiana-theme="dark"] #admin-qr-print-overlay > div {
+  background: #0b111c !important;
+}
+html[data-ashiana-theme="dark"] #qrp-pane-counters,
+html[data-ashiana-theme="dark"] #qrp-pane-users {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+  color: #e2e8f0 !important;
+}
+html[data-ashiana-theme="dark"] #qrp-tab-counters:not(.bg-emerald-700),
+html[data-ashiana-theme="dark"] #qrp-tab-users:not(.bg-emerald-700) {
+  background: #18253b !important;
+  border-color: #2a3c58 !important;
+  color: #cbd5e1 !important;
+}
+
+/* Attendance Analytics 2.0 body breathing room & dark mode */
+.admin-utility-page > .bg-white:first-child > :not(.admin-utility-page-header) {
+  box-sizing: border-box !important;
+}
+
+
+/* ============================================================
+   Report Cards & Exam Assignment Redesign (#admin-tab-report-cards)
+   Quick section jump bar, compact 5-col section language tiles,
+   SchoolHub inset forms, styled checkbox grids & dark mode.
+   ============================================================ */
+#admin-tab-report-cards {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+#admin-tab-report-cards > section {
+  padding: 20px 22px !important;
+  border-radius: 20px !important;
+  border: 1px solid #e3ebf3 !important;
+  background: #ffffff !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .045) !important;
+}
+#admin-tab-report-cards > section h3 {
+  font-size: 17px !important;
+  font-weight: 850 !important;
+  color: #1e293b !important;
+  letter-spacing: -.02em !important;
+}
+
+/* Quick 4-Pill Section Navigation Bar */
+.ashiana-rc-subnav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e3ebf3;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .04);
+  scrollbar-width: none;
+}
+.ashiana-rc-subnav::-webkit-scrollbar { display: none; }
+.ashiana-rc-subnav-btn {
+  flex: 0 0 auto;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 10px !important;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s ease, color .15s ease;
+}
+.ashiana-rc-subnav-btn:hover {
+  background: #e8f4fa;
+  color: #087ab7;
+}
+.ashiana-rc-subnav-btn.is-active {
+  background: #087ab7;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(8, 122, 183, .24);
+}
+
+/* Optional Language by Section: inset form + primary Save Language button */
+#admin-tab-report-cards > section:first-of-type > div.grid {
+  padding: 14px !important;
+  border-radius: 14px !important;
+  background: #f6f9fc !important;
+  border: 1px solid #e6edf5 !important;
+}
+#admin-tab-report-cards button[onclick*="saveAdminReportCardLanguage"] {
+  background: #087ab7 !important;
+  border: 1px solid #087ab7 !important;
+  color: #ffffff !important;
+  height: 40px !important;
+  border-radius: 10px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .22) !important;
+}
+#admin-tab-report-cards button[onclick*="saveAdminReportCardLanguage"]:hover {
+  background: #065a8c !important;
+}
+#admin-report-card-language-feedback {
+  background: #e8f4fa !important;
+  border: 1px solid #bbdceB !important;
+  color: #065a8c !important;
+  font-weight: 600 !important;
+  border-radius: 12px !important;
+}
+
+/* Compact 5-Column Section Language Tile Grid (cuts height in half!) */
+#admin-report-card-language-assignments > div {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+#admin-report-card-language-assignments > div > div {
+  padding: 9px 12px !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  transition: border-color .14s ease, box-shadow .14s ease !important;
+}
+#admin-report-card-language-assignments > div > div:hover {
+  border-color: #3399c2 !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .08) !important;
+}
+#admin-report-card-language-assignments > div > div > b {
+  color: #1e293b !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+}
+#admin-report-card-language-assignments span.bg-indigo-100 {
+  background: #e8f4fa !important;
+  color: #087ab7 !important;
+  border: 1px solid #bbdceB !important;
+}
+#admin-report-card-language-assignments span.bg-amber-100 {
+  background: #f1f5f9 !important;
+  color: #64748b !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+/* Exam & Subject Assignment Checkbox Grids */
+#admin-report-assign-classes,
+#admin-report-assign-subjects {
+  background: #f8fbff !important;
+  border: 1px solid #dbe6f2 !important;
+  border-radius: 14px !important;
+  padding: 8px !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+}
+#admin-report-assign-classes label,
+#admin-report-assign-subjects label {
+  border-radius: 9px !important;
+  padding: 7px 10px !important;
+  border: 1px solid transparent !important;
+  transition: background .12s ease, border-color .12s ease !important;
+}
+#admin-report-assign-classes label:hover,
+#admin-report-assign-subjects label:hover {
+  background: #e8f4fa !important;
+  border-color: #bbdceB !important;
+}
+#admin-report-assign-classes input[type="checkbox"],
+#admin-report-assign-subjects input[type="checkbox"] {
+  accent-color: #087ab7 !important;
+}
+#admin-report-assign-save {
+  background: #087ab7 !important;
+  border: 1px solid #087ab7 !important;
+  color: #ffffff !important;
+  border-radius: 11px !important;
+  padding: 10px 18px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 12px rgba(8, 122, 183, .22) !important;
+}
+#admin-report-assign-save:hover {
+  background: #065a8c !important;
+}
+#admin-tab-report-cards button[onclick*="adminReportAssignToggleAll"] {
+  color: #087ab7 !important;
+}
+#admin-report-entry-sheet {
+  border-radius: 14px !important;
+  background: #f6f9fc !important;
+  border-color: #e3ebf3 !important;
+}
+
+/* Responsive Breakpoints for Language Grid */
+@media (max-width: 1100px) {
+  #admin-report-card-language-assignments > div {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 768px) {
+  #admin-report-card-language-assignments > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  #admin-report-assign-classes,
+  #admin-report-assign-subjects {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Dark Mode for Report Cards & Exam Assignment */
+html[data-ashiana-theme="dark"] .ashiana-rc-subnav,
+html[data-ashiana-theme="dark"] #admin-tab-report-cards > section {
+  background: #131d2f !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] .ashiana-rc-subnav-btn {
+  color: #cbd5e1 !important;
+}
+html[data-ashiana-theme="dark"] .ashiana-rc-subnav-btn:hover {
+  background: #182c46 !important;
+  color: #7dd3fc !important;
+}
+html[data-ashiana-theme="dark"] .ashiana-rc-subnav-btn.is-active {
+  background: #38bdf8 !important;
+  color: #0b111c !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-report-cards > section h3,
+html[data-ashiana-theme="dark"] #admin-report-card-language-assignments > div > div > b {
+  color: #f1f5f9 !important;
+}
+html[data-ashiana-theme="dark"] #admin-tab-report-cards > section:first-of-type > div.grid,
+html[data-ashiana-theme="dark"] #admin-report-assign-classes,
+html[data-ashiana-theme="dark"] #admin-report-assign-subjects,
+html[data-ashiana-theme="dark"] #admin-report-entry-sheet,
+html[data-ashiana-theme="dark"] #admin-report-card-language-assignments > div > div {
+  background: #0f172a !important;
+  border-color: #243247 !important;
+}
+html[data-ashiana-theme="dark"] #admin-report-card-language-assignments span.bg-indigo-100 {
+  background: #162e4b !important;
+  color: #7dd3fc !important;
+  border-color: #2b4d73 !important;
+}
+html[data-ashiana-theme="dark"] #admin-report-card-language-assignments span.bg-amber-100 {
+  background: #1e293b !important;
+  color: #94a3b8 !important;
+  border-color: #334155 !important;
+}
+html[data-ashiana-theme="dark"] #admin-report-card-language-feedback {
+  background: #162e4b !important;
+  border-color: #2b4d73 !important;
+  color: #bae6fd !important;
+}
+
+
+/* ============================================================
+   Term & Exam Master + Redesigned Created Assignments Table
+   ============================================================ */
+#admin-tab-report-cards > section {
+  scroll-margin-top: 86px;
+}
+
+.ashiana-tem-card {
+  padding: 14px;
+  border-radius: 16px;
+  background: #f8fbff;
+  border: 1px solid #dbe6f2;
+}
+.ashiana-tem-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #e8f4fa;
+  color: #087ab7;
+  font-size: 11px;
+  font-weight: 800;
+}
+.ashiana-tem-link-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e8f4fa;
+  border: 1px solid #bbdceB;
+  color: #065a8c;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ashiana-tem-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #d4e1ee;
+  border-radius: 9px !important;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 12px;
+}
+.ashiana-tem-primary-btn {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px !important;
+  background: #087ab7;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(8, 122, 183, .2);
+}
+.ashiana-tem-primary-btn:hover { background: #065a8c; }
+.ashiana-tem-outline-btn {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid #d4e1ee;
+  border-radius: 9px !important;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ashiana-tem-outline-btn:hover {
+  background: #e8f4fa;
+  border-color: #bbdceB;
+  color: #087ab7;
+}
+.ashiana-tem-term-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e3ebf3;
+  font-size: 12px;
+}
+.ashiana-tem-term-row b { color: #1e293b; font-weight: 800; }
+.ashiana-tem-term-row small { color: #64748b; margin-left: 6px; font-size: 11px; }
+.ashiana-tem-pill {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8f4fa;
+  border: 1px solid #bbdceB;
+  color: #087ab7;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.ashiana-tem-status {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.ashiana-tem-status.is-ok { background: #d1fae5; color: #047857; }
+.ashiana-tem-status.is-done { background: #ede9fe; color: #6d28d9; }
+.ashiana-tem-status.is-muted { background: #f1f5f9; color: #64748b; }
+.ashiana-tem-mini-btn {
+  padding: 3px 9px;
+  border-radius: 7px !important;
+  border: 1px solid #d4e1ee;
+  background: #ffffff;
+  color: #087ab7;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ashiana-tem-mini-btn:hover { background: #e8f4fa; border-color: #bbdceB; }
+.ashiana-tem-mini-btn.is-danger { color: #be123c; border-color: #fecdd3; background: #fff1f2; }
+.ashiana-tem-warn {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ashiana-tem-msg {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.ashiana-tem-msg.is-ok { background: #e8f4fa; border: 1px solid #bbdceB; color: #065a8c; }
+.ashiana-tem-msg.is-error { background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; }
+
+/* Compact Created Exam & Subject Assignments Table */
+#admin-report-assign-list .ashiana-assign-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#admin-report-assign-list .ashiana-assign-chip.is-subject {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #5b21b6;
+}
+#admin-report-assign-list .ashiana-more-chips {
+  display: inline-block;
+}
+#admin-report-assign-list .ashiana-more-chips > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e8f4fa;
+  border: 1px solid #bbdceB;
+  color: #087ab7;
+  font-size: 11px;
+  font-weight: 800;
+}
+#admin-report-assign-list .ashiana-more-chips > summary::-webkit-details-marker { display: none; }
+#admin-report-assign-list .ashiana-more-chips-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+#admin-report-assign-list .ashiana-marks-pill {
+  display: inline-flex;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+#admin-report-assign-list .ashiana-marks-pill.is-marks {
+  background: #e8f4fa;
+  color: #087ab7;
+  border: 1px solid #bbdceB;
+}
+#admin-report-assign-list .ashiana-marks-pill.is-grade {
+  background: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+}
+#admin-report-assign-list .ashiana-manage-btn {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: #e8f4fa;
+  border: 1px solid #bbdceB;
+  color: #087ab7;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+#admin-report-assign-list .ashiana-manage-btn:hover { background: #d6ebf7; }
+#admin-report-assign-list .ashiana-manage-btn::-webkit-details-marker { display: none; }
+#admin-report-assign-list .ashiana-manage-panel {
+  margin-top: 8px;
+  max-height: 240px;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid #dbe6f2;
+  background: #ffffff;
+}
+
+/* Dark Mode for Term & Exam Master + Created Assignments Table */
+html[data-ashiana-theme="dark"] .ashiana-tem-card {
+  background: #0f172a;
+  border-color: #243247;
+}
+html[data-ashiana-theme="dark"] .ashiana-tem-term-row,
+html[data-ashiana-theme="dark"] .ashiana-tem-input,
+html[data-ashiana-theme="dark"] .ashiana-tem-outline-btn,
+html[data-ashiana-theme="dark"] .ashiana-tem-mini-btn,
+html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-manage-panel {
+  background: #18253b;
+  border-color: #2a3c58;
+  color: #e2e8f0;
+}
+html[data-ashiana-theme="dark"] .ashiana-tem-term-row b { color: #f1f5f9; }
+html[data-ashiana-theme="dark"] .ashiana-tem-pill,
+html[data-ashiana-theme="dark"] .ashiana-tem-link-chip,
+html[data-ashiana-theme="dark"] .ashiana-tem-count,
+html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-marks-pill.is-marks,
+html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-manage-btn,
+html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-more-chips > summary {
+  background: #162e4b;
+  border-color: #2b4d73;
+  color: #7dd3fc;
+}
+html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-assign-chip {
+  background: #18253b;
+  border-color: #2a3c58;
+  color: #cbd5e1;
+}
+html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-assign-chip.is-subject,
+html[data-ashiana-theme="dark"] #admin-report-assign-list .ashiana-marks-pill.is-grade {
+  background: rgba(124, 123, 240, .2);
+  border-color: rgba(167, 139, 250, .3);
+  color: #c4b5fd;
 }

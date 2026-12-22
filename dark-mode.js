@@ -170,11 +170,10 @@
   "use strict";
   const ROOT_ID = "admin-portal-view";
   const ACTIONS = [
-    { label: "Faculty Management", description: "Staff records and assignments", match: /faculty|staff management/i, icon: "♙" },
-    { label: "Student Management", description: "Admissions and student records", match: /student management|students/i, icon: "◎" },
-    { label: "Attendance Reports", description: "Daily and monthly attendance", match: /attendance.*report|report.*attendance/i, icon: "▤" },
-    { label: "Fee Management", description: "Collections and fee status", match: /fee management|fees/i, icon: "₹" },
-    { label: "Absent Today", description: "Record staff with no punches", icon: "×", run: () => window.recordAbsentStaffToday?.() }
+    { label: "Faculty Directory", description: "Staff records", match: /faculty|staff management/i, icon: "♙" },
+    { label: "Student Records", description: "Admissions & profiles", match: /student management|students/i, icon: "◎" },
+    { label: "Attendance Reports", description: "Daily & monthly", match: /attendance.*report|report.*attendance/i, icon: "▤" },
+    { label: "Fee Management", description: "Collections & dues", match: /fee management|fees/i, icon: "₹" }
   ];
   const findMenuAction = (pattern) => {
     const menu = document.getElementById("admin-side-menu");
@@ -238,10 +237,56 @@
     if (!welcome) {
       welcome = document.createElement("section");
       welcome.className = "ashiana-modern-welcome";
-      welcome.innerHTML = '<div class="ashiana-modern-welcome-copy"><span class="ashiana-modern-eyebrow">ASHIANA PUBLIC SCHOOL · ATTENDANCE MANAGEMENT</span><h2></h2><p></p></div><span class="ashiana-modern-live-pill"><i></i> LIVE OVERVIEW</span>';
+      welcome.innerHTML =
+        '<div class="ashiana-modern-welcome-copy">' +
+          '<span class="ashiana-modern-eyebrow">ASHIANA PUBLIC SCHOOL · ATTENDANCE MANAGEMENT</span>' +
+          '<h2></h2>' +
+          '<p></p>' +
+          '<div class="ashiana-welcome-actions">' +
+            '<button type="button" class="ashiana-hero-btn ashiana-hero-btn-primary" data-hero-action="roster">Open Live Roster →</button>' +
+            '<button type="button" class="ashiana-hero-btn ashiana-hero-btn-ghost" data-hero-action="export">Export Daily CSV</button>' +
+          '</div>' +
+        '</div>' +
+        '<span class="ashiana-modern-live-pill"><i></i> LIVE OVERVIEW</span>';
+      welcome.querySelector('[data-hero-action="roster"]')?.addEventListener("click", () => {
+        const liveTab = document.getElementById("admin-tab-live");
+        if (liveTab && liveTab.classList.contains("hidden")) {
+          const liveBtn = [...document.querySelectorAll("#admin-side-menu button")].find((b) =>
+            /live attendance/i.test((b.innerText || b.textContent || "").trim()));
+          liveBtn?.click();
+        }
+        window.requestAnimationFrame(() => liveTab?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      });
+      welcome.querySelector('[data-hero-action="export"]')?.addEventListener("click", () => {
+        if (typeof window.exportLiveToCSV === "function") window.exportLiveToCSV();
+      });
       const header = root.querySelector(":scope > .admin-dashboard-compact-header");
       if (header) header.insertAdjacentElement("afterend", welcome);
       else root.insertBefore(welcome, grid);
+    }
+    const compactActions = root.querySelector(":scope > .admin-dashboard-compact-header .admin-dashboard-compact-actions");
+    if (compactActions && !compactActions.querySelector(".ashiana-header-jumps")) {
+      const jumpNav = document.createElement("nav");
+      jumpNav.className = "ashiana-header-jumps";
+      jumpNav.setAttribute("aria-label", "Dashboard quick sections");
+      [
+        ["Overview", () => window.scrollTo({ top: 0, behavior: "smooth" })],
+        ["Roster", () => document.getElementById("admin-tab-live")?.scrollIntoView({ behavior: "smooth", block: "start" })],
+        ["Analytics", () => root.querySelector(":scope > .ashiana-phase2-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })],
+        ["Fees", () => root.querySelector(":scope > .ashiana-phase3-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })]
+      ].forEach(([label, onClick], idx) => {
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = "ashiana-header-jump" + (idx === 0 ? " is-active" : "");
+        pill.textContent = label;
+        pill.addEventListener("click", () => {
+          jumpNav.querySelectorAll(".ashiana-header-jump").forEach((b) => b.classList.remove("is-active"));
+          pill.classList.add("is-active");
+          onClick();
+        });
+        jumpNav.appendChild(pill);
+      });
+      compactActions.prepend(jumpNav);
     }
     const heading = welcome.querySelector("h2");
     const date = welcome.querySelector("p");
@@ -252,7 +297,21 @@
     if (!rate) {
       rate = document.createElement("section");
       rate.className = "ashiana-modern-rate";
-      rate.innerHTML = '<div><span class="ashiana-modern-rate-label">Faculty attendance rate</span><strong class="ashiana-modern-rate-value">—</strong></div><div class="ashiana-modern-rate-track"><span></span></div><small>Present today compared with total active faculty</small>';
+      rate.innerHTML =
+        '<div class="ashiana-rate-copy">' +
+          '<span class="ashiana-modern-rate-label">Faculty attendance rate</span>' +
+          '<strong class="ashiana-modern-rate-value">—</strong>' +
+          '<small class="ashiana-rate-meta">Present today vs active faculty</small>' +
+          '<span class="ashiana-rate-target"><i></i> Target: 95%</span>' +
+        '</div>' +
+        '<div class="ashiana-rate-ring" aria-hidden="true">' +
+          '<svg viewBox="0 0 100 100">' +
+            '<defs><linearGradient id="ashianaRateGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#f4c233"/></linearGradient></defs>' +
+            '<circle class="ashiana-ring-bg" cx="50" cy="50" r="40"></circle>' +
+            '<circle class="ashiana-ring-fg" cx="50" cy="50" r="40" stroke="url(#ashianaRateGrad)" stroke-dasharray="251.33" stroke-dashoffset="251.33"></circle>' +
+          '</svg>' +
+          '<span class="ashiana-ring-label">0%</span>' +
+        '</div>';
       grid.insertAdjacentElement("afterend", rate);
     }
     const total = Number.parseFloat(metricValue(grid, "Total Faculty").replace(/[^\d.]/g, ""));
@@ -262,8 +321,24 @@
     const percentText = percentage === null ? "—" : percentage.toFixed(1) + "%";
     const value = rate.querySelector(".ashiana-modern-rate-value");
     const fill = rate.querySelector(".ashiana-modern-rate-track span");
+    const meta = rate.querySelector(".ashiana-rate-meta");
+    const ringFg = rate.querySelector(".ashiana-ring-fg");
+    const ringLabel = rate.querySelector(".ashiana-ring-label");
     if (value && value.textContent !== percentText) value.textContent = percentText;
     if (fill) fill.style.width = percentage === null ? "0%" : percentage + "%";
+    if (meta && Number.isFinite(total) && Number.isFinite(present)) {
+      const nextMeta = present + " of " + total + " active faculty logged IN today";
+      if (meta.textContent !== nextMeta) meta.textContent = nextMeta;
+    }
+    if (ringFg) {
+      const circ = 251.33;
+      const offset = percentage === null ? circ : circ - (circ * percentage / 100);
+      ringFg.style.strokeDashoffset = String(offset.toFixed(2));
+    }
+    if (ringLabel) {
+      const nextRing = percentage === null ? "—" : Math.round(percentage) + "%";
+      if (ringLabel.textContent !== nextRing) ringLabel.textContent = nextRing;
+    }
 
     let quick = root.querySelector(":scope > .ashiana-modern-quick-actions");
     if (!quick) {
@@ -301,6 +376,11 @@
     const sideMenu = document.getElementById("admin-side-menu");
     if (sideMenu) {
       sideMenu.querySelectorAll(".admin-menu-group").forEach((group) => {
+        const labelSpan = group.querySelector("summary > span:first-of-type");
+        if (labelSpan && labelSpan.textContent.trim() === "Communications & Parents") {
+          labelSpan.title = "Communications & Parents";
+          labelSpan.textContent = "Communications";
+        }
         const badge = group.querySelector(".admin-menu-group-count");
         const count = group.querySelectorAll(".admin-menu-group-links > button").length;
         if (badge && count > 0 && badge.textContent !== String(count)) {
@@ -308,7 +388,7 @@
         }
       });
       const menuItems = sideMenu.querySelector(".admin-side-menu-items");
-      if (menuItems && !menuItems.querySelector(".ashiana-admin-menu-search-wrap")) {
+      if (menuItems && !sideMenu.querySelector(".ashiana-admin-menu-search-wrap")) {
         const searchWrap = document.createElement("div");
         searchWrap.className = "ashiana-admin-menu-search-wrap";
         const searchInput = document.createElement("input");
@@ -336,12 +416,117 @@
           });
         });
         searchWrap.appendChild(searchInput);
-        menuItems.prepend(searchWrap);
+        // Pin search directly above the scrollable nav area so it stays visible
+        sideMenu.insertBefore(searchWrap, menuItems);
+      }
+    }
+
+    // Live roster status filter chips (non-destructive client-side row filter)
+    const liveCard = root.querySelector("#admin-tab-live > div");
+    const liveTableWrap = liveCard?.querySelector(".overflow-x-auto");
+    if (liveCard && liveTableWrap && !liveCard.querySelector(".ashiana-roster-filters")) {
+      const chipsWrap = document.createElement("div");
+      chipsWrap.className = "ashiana-roster-filters";
+      chipsWrap.setAttribute("role", "group");
+      chipsWrap.setAttribute("aria-label", "Filter faculty by status");
+      let activeChip = "ALL";
+      const applyChipFilter = () => {
+        const tbody = document.getElementById("live-attendance-tbody");
+        if (!tbody) return;
+        const searchQ = (document.getElementById("live-search-input")?.value || "").trim().toLowerCase();
+        [...tbody.querySelectorAll("tr")].forEach((tr) => {
+          const text = (tr.innerText || tr.textContent || "").toLowerCase();
+          const matchSearch = !searchQ || text.includes(searchQ);
+          let matchStatus = true;
+          if (activeChip === "PRESENT") matchStatus = text.includes("working") || text.includes("completed") || text.includes("present");
+          else if (activeChip === "LATE") matchStatus = text.includes("late") && !text.includes("0m");
+          else if (activeChip === "NOT_MARKED") matchStatus = text.includes("absent") || text.includes("not marked");
+          else if (activeChip === "ON_LEAVE") matchStatus = text.includes("leave");
+          tr.style.display = matchSearch && matchStatus ? "" : "none";
+        });
+      };
+      [
+        ["ALL", "All"],
+        ["PRESENT", "Present"],
+        ["LATE", "Late"],
+        ["NOT_MARKED", "Not marked / Absent"],
+        ["ON_LEAVE", "On leave"]
+      ].forEach(([key, label]) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "ashiana-roster-chip" + (key === "ALL" ? " is-active" : "");
+        chip.dataset.filter = key;
+        chip.textContent = label;
+        chip.setAttribute("aria-pressed", key === "ALL" ? "true" : "false");
+        chip.addEventListener("click", () => {
+          activeChip = key;
+          chipsWrap.querySelectorAll(".ashiana-roster-chip").forEach((c) => {
+            const on = c === chip;
+            c.classList.toggle("is-active", on);
+            c.setAttribute("aria-pressed", String(on));
+          });
+          applyChipFilter();
+        });
+        chipsWrap.appendChild(chip);
+      });
+      const liveSearch = document.getElementById("live-search-input");
+      if (liveSearch) liveSearch.addEventListener("input", () => window.setTimeout(applyChipFilter, 40));
+      liveCard.insertBefore(chipsWrap, liveTableWrap);
+    }
+    // Quick section nav inside #admin-tab-report-cards
+    const rcTab = document.getElementById("admin-tab-report-cards");
+    if (rcTab && !rcTab.classList.contains("hidden") && !rcTab.querySelector(".ashiana-rc-subnav")) {
+      const temSec = document.getElementById("ashiana-term-exam-master");
+      const allSections = [...rcTab.querySelectorAll(":scope > section")];
+      const regularSections = allSections.filter((s) => s.id !== "ashiana-term-exam-master");
+      if (regularSections.length >= 4) {
+        const items = [];
+        if (temSec) items.push(["Term & Exam Master", temSec]);
+        items.push(["Languages", regularSections[0]]);
+        items.push(["Exam Assignment", regularSections[1]]);
+        items.push(["Marks Entry", regularSections[2]]);
+        items.push(["Approvals", regularSections[3]]);
+        const subnav = document.createElement("nav");
+        subnav.className = "ashiana-rc-subnav";
+        subnav.setAttribute("aria-label", "Report Cards sections");
+        items.forEach(([label, target], idx) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "ashiana-rc-subnav-btn" + (idx === 0 ? " is-active" : "");
+          b.textContent = label;
+          b.addEventListener("click", () => {
+            subnav.querySelectorAll(".ashiana-rc-subnav-btn").forEach((x) => x.classList.remove("is-active"));
+            b.classList.add("is-active");
+            target.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+          subnav.appendChild(b);
+        });
+        rcTab.insertBefore(subnav, allSections[0]);
       }
     }
   };
 
   const start = () => {
+    // Dedicated shortcut to the existing Exam & Subject Assignment module
+    // inside #admin-tab-report-cards (uses existing public.school_exams RPCs).
+    window.openAdminExamsAssignment = () => {
+      if (typeof window.openAdminMenuPage === "function") {
+        window.openAdminMenuPage("report-cards");
+      }
+      if (typeof window.refreshAdminReportCardAssignments === "function") {
+        window.refreshAdminReportCardAssignments();
+      }
+      window.setTimeout(() => {
+        const assignField = document.getElementById("admin-report-assign-term");
+        const assignSection = assignField?.closest("section");
+        if (assignSection) {
+          assignSection.scrollIntoView({ behavior: "smooth", block: "start" });
+          assignSection.classList.remove("ashiana-section-focus");
+          void assignSection.offsetWidth;
+          assignSection.classList.add("ashiana-section-focus");
+        }
+      }, 120);
+    };
     ensureBackToTopButton();
     enhance();
     window.addEventListener("scroll", syncBackToTopButton, { passive: true });
@@ -405,22 +590,16 @@
     const date = new Date(value + "T00:00:00+05:30");
     return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(date);
   };
-  const formatTime = (value) => {
-    if (!value) return "—";
-    const match = String(value).match(/(?:T|\s)?(\d{1,2}):(\d{2})/);
-    if (!match) return String(value);
-    const hour = Number(match[1]);
-    return String(hour % 12 || 12).padStart(2, "0") + ":" + match[2] + (hour >= 12 ? " PM" : " AM");
-  };
   const formatAgo = (value) => {
     const time = new Date(value).getTime();
     if (!Number.isFinite(time)) return "Recent";
     const minutes = Math.max(0, Math.floor((Date.now() - time) / 60000));
     if (minutes < 1) return "Just now";
-    if (minutes < 60) return minutes + " min ago";
+    if (minutes < 60) return minutes + (minutes === 1 ? " min ago" : " mins ago");
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return hours + " hr ago";
-    return Math.floor(hours / 24) + " day ago";
+    if (hours < 24) return hours + (hours === 1 ? " hr ago" : " hrs ago");
+    const days = Math.floor(hours / 24);
+    return days + (days === 1 ? " day ago" : " days ago");
   };
   const runDashboardQuery = async (query, source) => {
     const controller = new AbortController();
@@ -503,44 +682,6 @@
     activityCard.append(el("div", "ashiana-phase2-activity-list", "Loading recent activity…"));
     analytics.append(activityCard);
     panel.append(analytics);
-
-    const rosterCard = el("section", "ashiana-phase2-card ashiana-phase2-roster-card");
-    const rosterHead = el("div", "ashiana-phase2-card-heading");
-    const rosterTitle = el("div");
-    rosterTitle.append(el("h4", "", "Faculty live roster"));
-    rosterTitle.append(el("p", "", "Today's latest punch status"));
-    rosterHead.append(rosterTitle);
-    const rosterTools = el("div", "ashiana-phase2-roster-tools");
-    const search = el("input", "ashiana-phase2-search");
-    search.type = "search";
-    search.placeholder = "Search faculty…";
-    search.setAttribute("aria-label", "Search faculty live roster");
-    search.addEventListener("input", () => renderRoster(panel));
-    const openFull = el("button", "ashiana-phase2-open-roster", "Open full roster ↗");
-    openFull.type = "button";
-    openFull.addEventListener("click", () => {
-      const menu = document.getElementById("admin-side-menu");
-      const target = menu && [...menu.querySelectorAll("button,a,[role='button']")].find((node) =>
-        /live attendance|live faculty/i.test((node.innerText || node.textContent || "").replace(/\s+/g, " ").trim()));
-      if (target) target.click();
-      else {
-        const toggle = document.querySelector('[aria-controls="admin-side-menu"],#admin-menu-toggle');
-        if (toggle) toggle.click();
-      }
-    });
-    rosterTools.append(search, openFull);
-    rosterHead.append(rosterTools);
-    rosterCard.append(rosterHead, el("div", "ashiana-phase2-roster-summary"));
-    const tableWrap = el("div", "ashiana-phase2-table-wrap");
-    const table = el("table", "ashiana-phase2-table");
-    const thead = el("thead");
-    const headerRow = el("tr");
-    ["Faculty member", "Department", "First IN", "Last punch", "Status"].forEach((label) => headerRow.append(el("th", "", label)));
-    thead.append(headerRow);
-    table.append(thead, el("tbody"));
-    tableWrap.append(table);
-    rosterCard.append(tableWrap, el("p", "ashiana-phase2-note", "Roster status reflects the latest recorded punch for today. Work-hour totals remain in the existing Live Attendance report."));
-    panel.append(rosterCard);
     const quick = root.querySelector(":scope > .ashiana-modern-quick-actions");
     const rate = root.querySelector(":scope > .ashiana-modern-rate");
     if (quick) quick.insertAdjacentElement("afterend", panel);
@@ -608,77 +749,20 @@
       present: Math.round(group.total / group.count),
       percent: activeStaff ? Math.min(100, group.total / group.count / activeStaff * 100) : 0
     }));
-    chartDays.forEach((day) => {
+    chartDays.forEach((day, idx) => {
       const column = el("div", "ashiana-phase2-bar-column");
+      const tip = el("span", "ashiana-phase2-bar-tip", day.present + " IN");
       const value = el("strong", "", String(day.present));
       const track = el("div", "ashiana-phase2-bar-track");
       const bar = el("span", "ashiana-phase2-bar");
-      bar.style.height = Math.max(day.present ? 4 : 0, day.percent) + "%";
+      bar.style.height = Math.max(day.present ? 6 : 2, day.percent) + "%";
+      bar.style.animationDelay = (idx * 45) + "ms";
       track.append(bar);
-      column.append(value, track, el("small", "", day.label || formatDate(day.date)));
-      column.title = day.date + ": average " + day.present + " faculty with an IN punch per day";
+      column.append(tip, value, track, el("small", "", day.label || formatDate(day.date)));
+      column.title = day.date + ": " + day.present + " faculty with an IN punch";
       chartGrid.append(column);
     });
     chart.append(chartGrid);
-  };
-  const renderRoster = (panel) => {
-    const today = indiaDate();
-    const todays = cached.punches.filter((row) => row.attendance_date === today)
-      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    const firstIn = new Map();
-    todays.forEach((row) => {
-      const key = String(row.staff_id || row.emp_id || "");
-      if (row.type === "IN" && key && !firstIn.has(key)) firstIn.set(key, row);
-    });
-    const latest = latestByStaff(todays);
-    const search = (panel.querySelector(".ashiana-phase2-search")?.value || "").trim().toLowerCase();
-    const tbody = panel.querySelector(".ashiana-phase2-table tbody");
-    tbody.replaceChildren();
-    if (cached.errors.includes("staff")) {
-      panel.querySelector(".ashiana-phase2-roster-summary").replaceChildren(el("span", "", "Faculty roster unavailable"));
-      const tr = el("tr");
-      tr.append(el("td", "ashiana-phase2-empty", "Staff directory could not be loaded. Other dashboard sections remain available."));
-      tbody.append(tr);
-      return;
-    }
-    const rows = cached.staff.map((staff) => {
-      const key = String(staff.id || "");
-      const last = latest.get(key);
-      const first = firstIn.get(key);
-      const onLeave = cached.leaves.some((leave) => leave.status === "APPROVED" && String(leave.staff_id || "") === key && leave.from_date <= today && leave.to_date >= today);
-      return { staff, last, first, status: onLeave ? "On leave" : !last ? "Not marked" : last.type === "IN" ? "Working" : "Checked out" };
-    }).filter((row) => !search || [row.staff.name, row.staff.emp_id, row.staff.department].some((value) => String(value || "").toLowerCase().includes(search)))
-      .sort((a, b) => {
-        const order = { Working: 0, "On leave": 1, "Not marked": 2, "Checked out": 3 };
-        return order[a.status] - order[b.status] || String(a.staff.name).localeCompare(String(b.staff.name));
-      }).slice(0, 12);
-    const summary = panel.querySelector(".ashiana-phase2-roster-summary");
-    const working = cached.staff.filter((staff) => latest.get(String(staff.id || ""))?.type === "IN").length;
-    const marked = new Set(todays.filter((row) => row.type === "IN").map((row) => row.staff_id)).size;
-    summary.replaceChildren(
-      el("span", "", cached.staff.length + " active faculty"),
-      el("span", "", marked + " with IN today"),
-      el("span", "", working + " currently working")
-    );
-    if (!rows.length) {
-      const tr = el("tr");
-      const td = el("td", "ashiana-phase2-empty", search ? "No faculty match this search." : "No active faculty records found.");
-      td.colSpan = 5;
-      tr.append(td);
-      tbody.append(tr);
-      return;
-    }
-    rows.forEach(({ staff, last, first, status }) => {
-      const tr = el("tr");
-      tr.append(el("td", "ashiana-phase2-name", staff.name || "—"));
-      tr.append(el("td", "", staff.department || "—"));
-      tr.append(el("td", "", first ? formatTime(first.timestamp) : "—"));
-      tr.append(el("td", "", last ? formatTime(last.timestamp) : "—"));
-      const statusCell = el("td");
-      statusCell.append(el("span", "ashiana-phase2-status " + (status === "Working" ? "is-working" : status === "Checked out" ? "is-done" : status === "On leave" ? "is-leave" : "is-muted"), status));
-      tr.append(statusCell);
-      tbody.append(tr);
-    });
   };
   const renderActivity = (panel) => {
     const items = [];
@@ -744,7 +828,6 @@
       };
       lastLoadedAt = Date.now();
       renderAnalytics(panel);
-      renderRoster(panel);
       renderActivity(panel);
       const heading = panel.querySelector(".ashiana-phase2-heading p");
       if (heading) {
@@ -823,7 +906,8 @@
     const overview = el("div", "ashiana-phase3-overview");
     const studentsCard = el("article", "ashiana-phase3-card");
     const studentsHead = el("div", "ashiana-phase3-card-head");
-    studentsHead.append(el("h4", "", "Student strength"), el("span", "ashiana-phase3-chip", "ACTIVE"));
+    studentsHead.append(el("h4", "", "Student strength"), el("span", "ashiana-phase3-chip", "LOADING"));
+    studentsCard.querySelector(".ashiana-phase3-chip").dataset.state = "loading";
     studentsCard.append(studentsHead, el("div", "ashiana-phase3-student-kpis"));
     const classTitle = el("div", "ashiana-phase3-subheading");
     classTitle.append(el("strong", "", "Class-wise distribution"));
@@ -832,6 +916,7 @@
     const feesCard = el("article", "ashiana-phase3-card");
     const feesHead = el("div", "ashiana-phase3-card-head");
     feesHead.append(el("h4", "", "Fee collection"), el("span", "ashiana-phase3-year", "Loading…"));
+    feesCard.querySelector(".ashiana-phase3-year").dataset.state = "loading";
     feesCard.append(feesHead, el("div", "ashiana-phase3-fee-kpis"));
     feesCard.append(el("p", "ashiana-phase3-fee-note", "Collected amounts reflect ledger entries only. Pending payment submissions are not counted as collections."));
     overview.append(studentsCard, feesCard);
@@ -875,7 +960,10 @@
         classList.append(line);
       });
     }
-    panel.querySelector(".ashiana-phase3-year").textContent = fees.academic_year || "No active fee year";
+    const chipEl = panel.querySelector(".ashiana-phase3-chip");
+    if (chipEl) { chipEl.textContent = "ACTIVE"; chipEl.dataset.state = "ok"; }
+    const yearEl = panel.querySelector(".ashiana-phase3-year");
+    if (yearEl) { yearEl.textContent = fees.academic_year || "No active fee year"; yearEl.dataset.state = fees.academic_year ? "ok" : "error"; }
     const feeKpis = panel.querySelector(".ashiana-phase3-fee-kpis");
     feeKpis.replaceChildren(
       metric("Total billed", money(fees.billed_paise), ""),
@@ -894,6 +982,10 @@
     loading = true;
     const refresh = panel.querySelector(".ashiana-phase3-refresh");
     if (refresh) { refresh.disabled = true; refresh.textContent = "Loading…"; }
+    const loadingChip = panel.querySelector(".ashiana-phase3-chip");
+    const loadingYear = panel.querySelector(".ashiana-phase3-year");
+    if (loadingChip) { loadingChip.textContent = "LOADING"; loadingChip.dataset.state = "loading"; }
+    if (loadingYear) { loadingYear.textContent = "Loading…"; loadingYear.dataset.state = "loading"; }
     try {
       const supa = window.__ashianaMainSupabaseClient ||
         (typeof window.__ashianaGetMainSupabaseClient === "function" ? await window.__ashianaGetMainSupabaseClient() : null);
@@ -924,6 +1016,10 @@
       render(panel, data);
       lastLoadedAt = Date.now();
     } catch (error) {
+      const errChip = panel.querySelector(".ashiana-phase3-chip");
+      const errYear = panel.querySelector(".ashiana-phase3-year");
+      if (errChip) { errChip.textContent = "OFFLINE"; errChip.dataset.state = "error"; }
+      if (errYear) { errYear.textContent = "Unavailable"; errYear.dataset.state = "error"; }
       panel.querySelector(".ashiana-phase3-class-list").textContent =
         error?.message?.includes("timed out")
           ? "Student overview timed out. Tap Refresh to try again."

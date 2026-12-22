@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="apple-touch-icon" href="./logo%202.png">
   <link rel="stylesheet" href="./ios-pwa.css">
-  <link rel="stylesheet" href="./dark-mode.css?v=13">
+  <link rel="stylesheet" href="./dark-mode.css?v=23">
   <link rel="stylesheet" href="./rectangular-buttons.css?v=1">
   <link id="ashiana-manifest" rel="manifest">
   <script id="ashiana-role-page-title">
@@ -90,7 +90,7 @@
   
   <!-- Supabase JS Client (v2) for PostgreSQL Cloud Sync -->
   <script src="./assets/vendor/supabase.js" defer></script>
-  <script src="./dark-mode.js?v=11" defer></script>
+  <script src="./dark-mode.js?v=17" defer></script>
   <script src="./role-permissions.js?v=6" defer></script>
 
   <script>
@@ -4515,6 +4515,7 @@ id="admin-portal-view" class="hidden flex-col w-full space-y-4 admin-dashboard-s
           <div class="admin-menu-group-links">
             <button type="button" data-admin-page="student-portal" onclick="window.openAdminMenuPage('student-portal')" title="Student Portal Management"><i data-lucide="panels-top-left"></i><span>Student Portal</span></button>
             <button type="button" id="admin-nav-report-cards" data-admin-page="report-cards" onclick="window.openAdminMenuPage('report-cards')" title="Review report cards submitted by class teachers"><i data-lucide="clipboard-check"></i><span>Report Cards</span></button>
+            <button type="button" id="admin-nav-exams" data-admin-page="report-cards" onclick="window.openAdminExamsAssignment()" title="View school exams and assign exams & subjects to classes"><i data-lucide="notebook-pen"></i><span>Exams &amp; Assignment</span></button>
             <button type="button" id="admin-nav-exam-admit-cards" data-admin-page="exam-admit-cards" onclick="window.openAdminMenuPage('exam-admit-cards')" title="Create and print examination admit cards"><i data-lucide="ticket-check"></i><span>Admit Cards</span></button>
             <button type="button" data-admin-page="students" onclick="window.openAdminMenuPage('students')"><i data-lucide="graduation-cap"></i><span>Students</span></button>
             <button type="button" id="admin-nav-generate-reports" onclick="window.openAdminGenerateReports()" title="Generate student information and attendance reports"><i data-lucide="file-spreadsheet"></i><span>Generate Report</span></button>
@@ -21556,6 +21557,7 @@ body.admin-utility-page-open{overflow:hidden!important}
 </style>
 
 <script src="admin-report-card-entry.js"></script>
-<script src="admin-report-card-assignment.js"></script>
+<script src="admin-report-card-assignment.js?v=2"></script>
+<script src="term-exam-master.js?v=1"></script>
 </body>
 </html>
