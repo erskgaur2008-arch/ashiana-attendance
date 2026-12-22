@@ -1,5 +1,5 @@
 @echo off
-title QR se Print Agent
+title PrintSetu Agent
 cd /d "%~dp0"
 set "NODE=node"
 if exist "%~dp0node.exe" set "NODE=%~dp0node.exe"
