@@ -71,7 +71,7 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
-          & $iscc "print-agent/installer/PrintSetu-Setup.iss"
+          & $iscc "print-agent/installer/QR-se-Print-Setup.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
           Get-ChildItem print-agent/installer/output
 
