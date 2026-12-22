@@ -105,10 +105,12 @@ jobs:
                   html = html.replace(quick_links, 'class="mt-3 hidden grid-cols-2 sm:grid-cols-5 gap-2"', 1)
           else:
               html = html.replace(html_tag, '<html lang="en" data-ashiana-native-role="' + role + '">', 1)
-          anchor = '  <script src="./assets/vendor/supabase.js" defer></script>'
-          if html.count(anchor) != 1:
-              raise SystemExit("Could not find expected Supabase script insertion point")
           if role != "counter":
+              anchor = '  <script src="./assets/vendor/supabase.js" defer></script>'
+              if html.count(anchor) != 1:
+                  anchor = '<script src="./assets/vendor/supabase.js"></script>'
+              if html.count(anchor) != 1:
+                  raise SystemExit("Could not find expected Supabase script insertion point")
               additions = (
                   '  <link rel="stylesheet" href="./dark-mode.css?v=3">\n'
                   + anchor + '\n'
