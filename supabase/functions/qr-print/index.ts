@@ -248,7 +248,7 @@ Deno.serve(async (req) => {
   }
 
   /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
-  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-set-printers", "counter-update-profile", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-set-printers", "counter-update-profile", "counter-save-settings", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -259,6 +259,19 @@ Deno.serve(async (req) => {
     const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
     if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station, settings: await publicSettings() });
+    if (action === "counter-save-settings") {
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (input.default_expire_minutes !== undefined) {
+        const raw = input.default_expire_minutes;
+        const v = raw === null || raw === "" ? null : Math.floor(Number(raw));
+        if (v !== null && ![0, 60, 360, 1440, 10080].includes(v)) return send({ error: "Invalid default expiry option" }, 400);
+        patch.default_expire_minutes = v;
+      }
+      if (input.export_prefix !== undefined) patch.export_prefix = cleanFix(input.export_prefix);
+      if (input.export_suffix !== undefined) patch.export_suffix = cleanFix(input.export_suffix);
+      const { error } = await admin.from("qr_print_settings").update(patch).eq("id", true);
+      return error ? send({ error: "Could not save settings" }, 500) : send({ success: true, settings: await publicSettings() });
+    }
     if (action === "counter-set-printers") {
       const bw = String(input.bw_printer || "").trim().slice(0, 120);
       const colour = String(input.color_printer || "").trim().slice(0, 120);

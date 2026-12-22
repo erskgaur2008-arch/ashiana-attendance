@@ -1,4 +1,4 @@
-const CACHE_NAME = "ashiana-attendance-v156";
+const CACHE_NAME = "ashiana-attendance-v157";
 const APP_SHELL = [
   "./",
   "./index.html",
