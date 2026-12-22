@@ -1,4 +1,4 @@
-name: QR Print Realtime migration validation
+name: PrintSetu Realtime migration validation
 
 on:
   pull_request:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   validate-local-migrations:
-    name: Validate QR Print migrations on free GitHub runner
+    name: Validate PrintSetu migrations on free GitHub runner
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -34,7 +34,7 @@ jobs:
         with:
           version: latest
 
-      - name: Isolate QR Print migrations from legacy migration history
+      - name: Isolate PrintSetu migrations from legacy migration history
         shell: bash
         run: |
           mv supabase/migrations /tmp/ashiana-all-migrations
@@ -43,7 +43,7 @@ jobs:
       - name: Start disposable local Supabase stack
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector
 
-      - name: Prepare isolated QR Print schema fixtures
+      - name: Prepare isolated PrintSetu schema fixtures
         shell: bash
         run: |
           cat > /tmp/qr-print-fixtures.sql <<'SQL'
@@ -73,12 +73,12 @@ jobs:
           SQL
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/qr-print-fixtures.sql
 
-      - name: Apply QR Print Realtime migrations in order
+      - name: Apply PrintSetu Realtime migrations in order
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/ashiana-all-migrations/20261220090000_qr_print_counter_realtime.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f /tmp/ashiana-all-migrations/20261220093000_harden_qr_print_realtime_permissions.sql
 
-      - name: Lint QR Print-related schemas
+      - name: Lint PrintSetu-related schemas
         run: supabase db lint --local --schema public,private,realtime
 
       - name: Stop disposable local Supabase stack
