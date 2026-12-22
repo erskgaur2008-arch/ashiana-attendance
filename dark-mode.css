@@ -4108,7 +4108,7 @@ html[data-ashiana-theme="dark"] #admin-tab-students #admin-student-tbody tr:hove
 
 /* ============================================================
    5 Sub-Pages Polish: Student Portal, Analytics 2.0, Report,
-   Staff↔Admin Communication & QR se Print
+   Staff↔Admin Communication & PrintSetu
    ============================================================ */
 /* Student Portal (#admin-tab-student-portal) */
 #admin-tab-student-portal select[multiple] {
@@ -4168,7 +4168,7 @@ html[data-ashiana-theme="dark"] #staff-admin-communication-modal .staff-comm-emp
   background: #0b111c !important;
 }
 
-/* QR se Print (#admin-qr-print-overlay): crisp segmented tabs (no black borders) */
+/* PrintSetu (#admin-qr-print-overlay): crisp segmented tabs (no black borders) */
 #admin-qr-print-overlay > div {
   background: #f4f7fb !important;
 }

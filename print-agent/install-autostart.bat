@@ -1,5 +1,5 @@
 @echo off
-title QR se Print - install auto-start
+title PrintSetu - install auto-start
 cd /d "%~dp0"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 
@@ -26,7 +26,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Pr
 echo [2/5] Updating start-agent.bat and run-hidden.vbs...
 (
   echo @echo off
-  echo title QR se Print Agent
+  echo title PrintSetu Agent
   echo cd /d "%%~dp0"
   echo :loop
   echo node agent.mjs
@@ -34,7 +34,7 @@ echo [2/5] Updating start-agent.bat and run-hidden.vbs...
   echo ping -n 11 127.0.0.1 ^>nul
   echo goto loop
 ) > "start-agent.bat"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$q=[char]34; $l=@(\"' Starts the QR se Print agent with no window; output goes to agent.log.\",'Set sh = CreateObject(\"WScript.Shell\")','Set fso = CreateObject(\"Scripting.FileSystemObject\")','d = fso.GetParentFolderName(WScript.ScriptFullName)','sh.CurrentDirectory = d','q = Chr(34)','sh.Run \"cmd /c \" & q & q & d & \"\\start-agent.bat\" & q & \" >> \" & q & d & \"\\agent.log\" & q & \" 2>&1\" & q, 0, False'); Set-Content -Path 'run-hidden.vbs' -Value $l -Encoding ASCII"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$q=[char]34; $l=@(\"' Starts the PrintSetu agent with no window; output goes to agent.log.\",'Set sh = CreateObject(\"WScript.Shell\")','Set fso = CreateObject(\"Scripting.FileSystemObject\")','d = fso.GetParentFolderName(WScript.ScriptFullName)','sh.CurrentDirectory = d','q = Chr(34)','sh.Run \"cmd /c \" & q & q & d & \"\\start-agent.bat\" & q & \" >> \" & q & d & \"\\agent.log\" & q & \" 2>&1\" & q, 0, False'); Set-Content -Path 'run-hidden.vbs' -Value $l -Encoding ASCII"
 if not exist "run-hidden.vbs" (
   echo Could not create run-hidden.vbs.
   pause
@@ -42,11 +42,11 @@ if not exist "run-hidden.vbs" (
 )
 
 echo [3/5] Cleaning old Startup entries...
-del /q "%STARTUP%\*start-agent*" "%STARTUP%\*install-autostart*" "%STARTUP%\QR se Print Agent.lnk" >nul 2>&1
+del /q "%STARTUP%\*start-agent*" "%STARTUP%\*install-autostart*" "%STARTUP%\PrintSetu Agent.lnk" >nul 2>&1
 
 echo [4/5] Adding the agent to Windows Startup...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:STARTUP+'\QR se Print Agent.lnk'); $s.TargetPath='wscript.exe'; $s.Arguments='\"%~dp0run-hidden.vbs\"'; $s.WorkingDirectory='%~dp0'; $s.WindowStyle=7; $s.Save()"
-if not exist "%STARTUP%\QR se Print Agent.lnk" (
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:STARTUP+'\PrintSetu Agent.lnk'); $s.TargetPath='wscript.exe'; $s.Arguments='\"%~dp0run-hidden.vbs\"'; $s.WorkingDirectory='%~dp0'; $s.WindowStyle=7; $s.Save()"
+if not exist "%STARTUP%\PrintSetu Agent.lnk" (
   echo Could not create the Startup shortcut in: %STARTUP%
   pause
   exit /b 1
@@ -57,7 +57,7 @@ start "" wscript.exe "%~dp0run-hidden.vbs"
 
 echo.
 echo Done. Startup shortcut created:
-echo   %STARTUP%\QR se Print Agent.lnk
+echo   %STARTUP%\PrintSetu Agent.lnk
 echo The agent starts automatically when you log in to Windows, with no window.
 echo In the admin page it should show Online within a few seconds.
 echo Messages are saved in agent.log in this folder.

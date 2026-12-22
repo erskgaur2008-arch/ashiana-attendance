@@ -1,6 +1,6 @@
-name: Build QR se Print Agent installer
+name: Build PrintSetu Agent installer
 
-# Builds QR-se-Print-Setup.exe (Windows, Inno Setup) with Node.js and SumatraPDF bundled.
+# Builds PrintSetu-Setup.exe (Windows, Inno Setup) with Node.js and SumatraPDF bundled.
 # On main / manual runs it is published to the "print-agent-latest" release.
 on:
   workflow_dispatch:
@@ -52,7 +52,7 @@ jobs:
           if (-not $exe) { throw "SumatraPDF exe not found in archive" }
           Copy-Item $exe.FullName print-agent/installer/build/SumatraPDF.exe
 
-      - name: Build "QR se Print" desktop app (Electron)
+      - name: Build "PrintSetu" desktop app (Electron)
         shell: pwsh
         run: |
           $tmp = Join-Path $env:RUNNER_TEMP "appbuild"
@@ -64,7 +64,7 @@ jobs:
           node "$env:GITHUB_WORKSPACE/print-agent/app/build-app.js" "$env:GITHUB_WORKSPACE/print-agent/installer/build/app" "$env:GITHUB_WORKSPACE/print-agent"
           if ($LASTEXITCODE -ne 0) { throw "app build failed" }
           Pop-Location
-          if (-not (Test-Path "print-agent/installer/build/app/QR se Print.exe")) { throw "app exe missing" }
+          if (-not (Test-Path "print-agent/installer/build/app/PrintSetu.exe")) { throw "app exe missing" }
 
       - name: Build installer
         shell: pwsh
@@ -77,8 +77,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: QR-se-Print-Setup
-          path: print-agent/installer/output/QR-se-Print-Setup.exe
+          name: PrintSetu-Setup
+          path: print-agent/installer/output/PrintSetu-Setup.exe
 
       - name: Publish to release
         if: github.event_name != 'pull_request'
@@ -88,6 +88,6 @@ jobs:
         run: |
           gh release view print-agent-latest 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create print-agent-latest --title "QR se Print Agent (latest installer)" --notes "Download QR-se-Print-Setup.exe and run it on the school computer connected to the printer." --target ${{ github.sha }}
+            gh release create print-agent-latest --title "PrintSetu Agent (latest installer)" --notes "Download PrintSetu-Setup.exe and run it on the school computer connected to the printer." --target ${{ github.sha }}
           }
-          gh release upload print-agent-latest print-agent/installer/output/QR-se-Print-Setup.exe --clobber
+          gh release upload print-agent-latest print-agent/installer/output/PrintSetu-Setup.exe --clobber

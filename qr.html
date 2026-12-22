@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>QR se Print - Customer QR</title>
+<title>PrintSetu - Customer QR</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <style>
 :root{--g:#065f46;--bd:#e2e8f0;--mut:#64748b}
@@ -22,7 +22,7 @@ button.alt{background:#fff;color:var(--g);border:1px solid var(--g)}
 </style>
 </head>
 <body>
-<header><b>🖨️ QR se Print · Customer QR</b></header>
+<header><b>🖨️ PrintSetu · Customer QR</b></header>
 <main>
   <div id="msg"></div>
   <canvas id="poster" width="1240" height="1754" aria-label="Customer QR poster"></canvas>
@@ -36,7 +36,7 @@ const $=id=>document.getElementById(id);
 const q=new URLSearchParams(location.search);
 const id=(q.get("c")||"").trim(),name=(q.get("n")||"").trim().slice(0,60);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-if(!UUID.test(id)){const d=document.createElement("div");d.className="err";d.textContent="Yeh link adhura hai. PC par Start menu se \"QR se Print - Customer QR\" kholein.";$("msg").append(d);$("poster").style.display="none";document.querySelector(".btns").style.display="none";return;}
+if(!UUID.test(id)){const d=document.createElement("div");d.className="err";d.textContent="Yeh link adhura hai. PC par Start menu se \"PrintSetu - Customer QR\" kholein.";$("msg").append(d);$("poster").style.display="none";document.querySelector(".btns").style.display="none";return;}
 const url=new URL("./print.html",location.href);url.search="?c="+encodeURIComponent(id);
 const link=url.href;
 $("lnk").textContent=link;
@@ -45,7 +45,7 @@ function text(t,y,size,color,weight){ctx.fillStyle=color;ctx.font=(weight||"700"
 function build(qrImg){
  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,cv.height);
  text("Ashiana Public School",190,86,"#0f172a");
- text("QR se Print",300,64,"#065f46");
+ text("PrintSetu",300,64,"#065f46");
  if(name)text(name,390,50,"#334155","600");
  const S=860,x=(W-S)/2,y=470;
  ctx.drawImage(qrImg,x,y,S,S);
@@ -63,7 +63,7 @@ function ready(){
  setTimeout(ready,50);
 }
 ready();
-$("dl").onclick=()=>{const a=document.createElement("a");a.href=cv.toDataURL("image/png");a.download="QR-se-Print"+(name?" - "+name.replace(/[^\w\u0900-\u097F \-]+/g,""):"")+".png";document.body.append(a);a.click();a.remove();};
+$("dl").onclick=()=>{const a=document.createElement("a");a.href=cv.toDataURL("image/png");a.download="PrintSetu"+(name?" - "+name.replace(/[^\w\u0900-\u097F \-]+/g,""):"")+".png";document.body.append(a);a.click();a.remove();};
 $("pr").onclick=()=>window.print();
 $("cp").onclick=async()=>{try{await navigator.clipboard.writeText(link);$("cp").textContent="Copied ✓";}catch(_){prompt("Link:",link);}};
 })();
