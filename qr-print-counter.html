@@ -965,6 +965,17 @@ main:has(> #login:not(.hidden)) {
  }
 }
 
+
+/* PrintSetu mobile drawer brand: keep the real mark and wordmark on one row. */
+@media(max-width:760px){
+ #dashboard .sidebar .sidebar-brand{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;text-align:left!important;padding:8px 42px 16px 8px!important;min-height:70px}
+ #dashboard .sidebar .sidebar-brand-logo{display:block!important;width:48px!important;height:48px!important;flex:0 0 48px!important}
+ #dashboard .sidebar .sidebar-brand-copy{display:flex!important;flex:1 1 auto!important;min-width:0!important;flex-direction:column!important}
+ #dashboard .sidebar .sidebar-brand-copy strong{display:block!important;font-size:19px!important;line-height:1.1!important;white-space:nowrap}
+ #dashboard .sidebar .sidebar-brand-copy span{display:block!important;font-size:12px!important;margin-top:4px!important}
+ #dashboard .sidebar .menu-close{top:8px!important;right:4px!important}
+}
+
 </style></head><body>
 <header><div><h1>🖨️ PrintSetu</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
