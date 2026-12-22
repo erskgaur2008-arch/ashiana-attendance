@@ -68,12 +68,10 @@ Deno.serve(async (req) => {
     await admin.from("qr_print_events").insert(rows.map((r) => ({ job_id: r.id, customer_name: r.customer_name, file_name: r.file_name, event: "FILE_DELETED", printer_name: r.printer_name || null, station_name: r.station_name || null, station_id: r.station_id || null, detail })));
   };
 
-  // Global settings shared with the customer page / counter portal (names of exported files + default file expiry).
+  // Per-counter settings shown on the customer page / counter portal for that counter only
+  // (names of exported files + default file expiry) -- never shared across counters.
   const cleanFix = (v: unknown) => String(v ?? "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 30);
-  const publicSettings = async () => {
-    const { data } = await admin.from("qr_print_settings").select("default_expire_minutes,export_prefix,export_suffix").eq("id", true).maybeSingle();
-    return { default_expire_minutes: data?.default_expire_minutes ?? null, export_prefix: data?.export_prefix || "", export_suffix: data?.export_suffix || "" };
-  };
+  const stationSettings = (st: any) => ({ default_expire_minutes: st?.default_expire_minutes ?? null, export_prefix: st?.export_prefix || "", export_suffix: st?.export_suffix || "" });
 
   // Customer-chosen file expiry: delete files whose expires_at has passed (not while printing).
   const sweepExpired = async () => {
@@ -88,19 +86,20 @@ Deno.serve(async (req) => {
 
   // Customer QR supports the original full UUID and an 8-character short station code.
   // Prefix lookup is collision-safe: ambiguous prefixes are rejected, never routed to another counter.
+  const STATION_COLS = "id,name,enabled,default_expire_minutes,export_prefix,export_suffix";
   const resolveStation = async (raw: unknown) => {
     const sid = String(raw || "").trim();
     if (sid) {
       if (/^[0-9a-f]{8}$/i.test(sid)) {
-        const { data, error } = await admin.from("qr_print_stations").select("id,name,enabled").eq("short_code", sid).limit(2);
+        const { data, error } = await admin.from("qr_print_stations").select(STATION_COLS).eq("short_code", sid).limit(2);
         if (error || !data || data.length !== 1) return null;
         return data[0];
       }
       if (!UUID.test(sid)) return null;
-      const { data } = await admin.from("qr_print_stations").select("id,name,enabled").eq("id", sid).maybeSingle();
+      const { data } = await admin.from("qr_print_stations").select(STATION_COLS).eq("id", sid).maybeSingle();
       return data;
     }
-    const { data } = await admin.from("qr_print_stations").select("id,name,enabled").eq("enabled", true).order("created_at", { ascending: true }).limit(1).maybeSingle();
+    const { data } = await admin.from("qr_print_stations").select(STATION_COLS).eq("enabled", true).order("created_at", { ascending: true }).limit(1).maybeSingle();
     return data;
   };
 
@@ -108,7 +107,7 @@ Deno.serve(async (req) => {
   if (action === "station-info") {
     const st = await resolveStation(input.station_id);
     if (!st || !st.enabled) return send({ error: "This print counter is not available right now." }, 404);
-    return send({ id: st.id, name: st.name, settings: await publicSettings() });
+    return send({ id: st.id, name: st.name, settings: stationSettings(st) });
   }
   if (action === "create-upload") {
     const name = String(input.customer_name || "").trim();
@@ -122,7 +121,6 @@ Deno.serve(async (req) => {
     const expRaw = input.expire_minutes;
     let expMin = expRaw === undefined || expRaw === null || expRaw === "" ? null : Math.floor(Number(expRaw));
     if (expMin !== null && ![0, 60, 360, 1440, 10080].includes(expMin)) return send({ error: "Invalid file expiry option" }, 400);
-    if (expMin === null) expMin = (await publicSettings()).default_expire_minutes; // shop-wide default when the customer did not choose
     if (name.length < 2 || name.length > 80 || !fileName) return send({ error: "Please enter your name and choose a file" }, 400);
     if (!MIME_ALLOWED.has(mime)) return send({ error: "This file type is not allowed. Use PDF, photo, Word, PowerPoint or text." }, 400);
     if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return send({ error: "File must be smaller than 15 MB" }, 400);
@@ -140,6 +138,7 @@ Deno.serve(async (req) => {
 
     const station = await resolveStation(input.station_id);
     if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
+    if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
 
     const id = crypto.randomUUID();
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
@@ -256,10 +255,11 @@ Deno.serve(async (req) => {
     if (!authData.user) return send({ error: "Your session has expired. Please sign in again." }, 401);
     const { data: operator } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active").eq("auth_user_id", authData.user.id).eq("active", true).maybeSingle();
     if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
-    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address").eq("id", operator.station_id).maybeSingle();
+    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
-    if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station, settings: await publicSettings() });
+    if (action === "counter-session") return send({ user: { name: operator.display_name, email: operator.email }, station, settings: stationSettings(station) });
     if (action === "counter-save-settings") {
+      // Scoped to this operator's own counter only -- never shared with other counters.
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
       if (input.default_expire_minutes !== undefined) {
         const raw = input.default_expire_minutes;
@@ -269,8 +269,8 @@ Deno.serve(async (req) => {
       }
       if (input.export_prefix !== undefined) patch.export_prefix = cleanFix(input.export_prefix);
       if (input.export_suffix !== undefined) patch.export_suffix = cleanFix(input.export_suffix);
-      const { error } = await admin.from("qr_print_settings").update(patch).eq("id", true);
-      return error ? send({ error: "Could not save settings" }, 500) : send({ success: true, settings: await publicSettings() });
+      const { data: updated, error } = await admin.from("qr_print_stations").update(patch).eq("id", operator.station_id).select("default_expire_minutes,export_prefix,export_suffix").maybeSingle();
+      return error || !updated ? send({ error: "Could not save settings" }, 500) : send({ success: true, settings: stationSettings(updated) });
     }
     if (action === "counter-set-printers") {
       const bw = String(input.bw_printer || "").trim().slice(0, 120);
@@ -446,9 +446,9 @@ Deno.serve(async (req) => {
   }
 
   if (action === "get-settings") {
-    const selected = await admin.from("qr_print_settings")
-      .select("file_retention,default_expire_minutes,export_prefix,export_suffix")
-      .eq("id", true).maybeSingle();
+    // Default document expiry + export file name prefix/suffix now live per-counter
+    // on qr_print_stations (see counter-save-settings); this only covers file retention.
+    const selected = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
     if (selected.error) {
       console.error("QR Print settings read failed:", selected.error.code, selected.error.message);
       return send({ error: "Could not load PrintSetu settings. Please check the QR Print settings migration.", code: selected.error.code || "SETTINGS_READ_FAILED" }, 500);
@@ -462,33 +462,19 @@ Deno.serve(async (req) => {
         console.error("QR Print settings row initialization failed:", created.error.code, created.error.message);
         return send({ error: "Could not initialize PrintSetu settings.", code: created.error.code || "SETTINGS_INIT_FAILED" }, 500);
       }
-      const retry = await admin.from("qr_print_settings")
-        .select("file_retention,default_expire_minutes,export_prefix,export_suffix")
-        .eq("id", true).maybeSingle();
+      const retry = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
       if (retry.error || !retry.data) {
         console.error("QR Print settings retry failed:", retry.error?.code, retry.error?.message || "settings row missing");
         return send({ error: "PrintSetu settings are not available. Please verify the database migration.", code: retry.error?.code || "SETTINGS_ROW_MISSING" }, 500);
       }
       data = retry.data;
     }
-    return send({ file_retention: data.file_retention || "DAYS_7", default_expire_minutes: data.default_expire_minutes ?? null, export_prefix: data.export_prefix || "", export_suffix: data.export_suffix || "" });
+    return send({ file_retention: data.file_retention || "DAYS_7" });
   }
   if (action === "save-settings") {
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (input.file_retention !== undefined) {
-      const retention = String(input.file_retention || "DAYS_7");
-      if (!["NOW", "DAYS_7", "DAYS_30", "KEEP"].includes(retention)) return send({ error: "Invalid file retention option" }, 400);
-      patch.file_retention = retention;
-    }
-    if (input.default_expire_minutes !== undefined) {
-      const raw = input.default_expire_minutes;
-      const v = raw === null || raw === "" ? null : Math.floor(Number(raw));
-      if (v !== null && ![0, 60, 360, 1440, 10080].includes(v)) return send({ error: "Invalid default expiry option" }, 400);
-      patch.default_expire_minutes = v;
-    }
-    if (input.export_prefix !== undefined) patch.export_prefix = cleanFix(input.export_prefix);
-    if (input.export_suffix !== undefined) patch.export_suffix = cleanFix(input.export_suffix);
-    const { error } = await admin.from("qr_print_settings").upsert({ id: true, ...patch }, { onConflict: "id" });
+    const retention = String(input.file_retention || "DAYS_7");
+    if (!["NOW", "DAYS_7", "DAYS_30", "KEEP"].includes(retention)) return send({ error: "Invalid file retention option" }, 400);
+    const { error } = await admin.from("qr_print_settings").upsert({ id: true, file_retention: retention, updated_at: new Date().toISOString() }, { onConflict: "id" });
     if (error) {
       console.error("QR Print settings save failed:", error.code, error.message);
       return send({ error: "Could not save PrintSetu settings.", code: error.code || "SETTINGS_SAVE_FAILED" }, 500);
