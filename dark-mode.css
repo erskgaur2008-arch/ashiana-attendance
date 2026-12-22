@@ -5229,15 +5229,15 @@ html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)) #auth-
       #f2f5fb !important;
   }
   #admin-portal-view:not(.hidden) {
-    margin: 16px 22px 36px 298px !important;
+    margin: 16px 22px 36px 314px !important;
     gap: 16px !important;
   }
-  #admin-portal-view:not(.hidden) > #admin-side-menu {
+  html #admin-portal-view:not(.hidden) > #admin-side-menu {
     top: 0 !important;
     left: 0 !important;
     bottom: 0 !important;
-    width: 276px !important;
-    max-width: 276px !important;
+    width: 292px !important;
+    max-width: 292px !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
     border-radius: 0 !important;
@@ -5245,197 +5245,197 @@ html[data-ashiana-theme="dark"] body:has(#admin-portal-view:not(.hidden)) #auth-
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
     box-shadow: 6px 0 30px rgba(8, 22, 36, 0.18) !important;
   }
+  html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
 }
 
-/* Sidebar Surface & Dark-Glass Controls (Desktop + Mobile Drawer) */
-#admin-portal-view > #admin-side-menu,
-#admin-side-menu .admin-side-menu-items,
-#admin-side-menu .admin-side-menu-footer,
-#admin-side-menu .ashiana-admin-menu-search-wrap {
-  background: transparent !important;
-}
-#admin-portal-view > #admin-side-menu {
+/* Sidebar Surface & Dark-Glass Controls (beats index.html inline styles & line 2102) */
+html #admin-portal-view:not(.hidden) > #admin-side-menu,
+html #admin-portal-view > #admin-side-menu {
   background: linear-gradient(180deg, #0b2538 0%, #0d3b4e 52%, #13315c 100%) !important;
-  color: rgba(226, 238, 248, 0.88) !important;
+  color: rgba(226, 238, 248, 0.9) !important;
 }
+html[data-ashiana-theme="dark"] #admin-portal-view:not(.hidden) > #admin-side-menu,
 html[data-ashiana-theme="dark"] #admin-portal-view > #admin-side-menu {
   background: linear-gradient(180deg, #07131f 0%, #0a2230 55%, #0f1e3d 100%) !important;
   border-color: rgba(255, 255, 255, 0.06) !important;
 }
-#admin-side-menu .admin-side-menu-header {
+#admin-portal-view #admin-side-menu .admin-side-menu-items,
+#admin-portal-view #admin-side-menu .admin-side-menu-footer,
+#admin-portal-view #admin-side-menu .ashiana-admin-menu-search-wrap,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-side-menu-items,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-side-menu-footer,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .ashiana-admin-menu-search-wrap {
+  background: transparent !important;
+}
+#admin-portal-view #admin-side-menu .admin-side-menu-header {
   background: transparent !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
   padding: 20px 18px 16px !important;
 }
-#admin-side-menu .admin-side-menu-brand {
+#admin-portal-view #admin-side-menu .admin-side-menu-brand {
   color: #6ee7b7 !important;
-  font-size: 10px !important;
-  letter-spacing: 1.6px !important;
+  font-size: 10.5px !important;
+  letter-spacing: 1.5px !important;
 }
-#admin-side-menu .admin-side-menu-header h2 {
+#admin-portal-view #admin-side-menu .admin-side-menu-header h2 {
   color: #ffffff !important;
   font-weight: 800 !important;
 }
-#admin-side-menu .admin-side-menu-header p {
-  color: rgba(186, 230, 253, 0.82) !important;
+#admin-portal-view #admin-side-menu .admin-side-menu-header p {
+  color: rgba(186, 230, 253, 0.86) !important;
 }
-#admin-side-menu #admin-side-menu-close {
-  background: rgba(255, 255, 255, 0.12) !important;
+#admin-portal-view #admin-side-menu #admin-side-menu-close {
+  background: rgba(255, 255, 255, 0.14) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
 }
-#admin-side-menu .ashiana-admin-menu-search-wrap {
+#admin-portal-view #admin-side-menu .ashiana-admin-menu-search-wrap {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
   padding: 12px 12px 10px !important;
 }
-#admin-side-menu .ashiana-admin-menu-search {
-  background: rgba(255, 255, 255, 0.09) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+#admin-portal-view #admin-side-menu .ashiana-admin-menu-search {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
   color: #ffffff !important;
   border-radius: 11px !important;
 }
-#admin-side-menu .ashiana-admin-menu-search::placeholder {
-  color: rgba(186, 214, 235, 0.68) !important;
+#admin-portal-view #admin-side-menu .ashiana-admin-menu-search::placeholder {
+  color: rgba(203, 226, 244, 0.72) !important;
 }
-#admin-side-menu .ashiana-admin-menu-search:focus {
-  background: rgba(255, 255, 255, 0.14) !important;
+#admin-portal-view #admin-side-menu .ashiana-admin-menu-search:focus {
+  background: rgba(255, 255, 255, 0.16) !important;
   border-color: #38bdf8 !important;
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.24) !important;
 }
-#admin-side-menu .ashiana-admin-menu-utility-row {
-  background: rgba(255, 255, 255, 0.07) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+#admin-portal-view #admin-side-menu .ashiana-admin-menu-utility-row,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .ashiana-admin-menu-utility-row {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 12px !important;
 }
-#admin-side-menu .ashiana-admin-menu-utility-row button:not(.ashiana-admin-ai-menu) {
-  color: rgba(226, 238, 248, 0.9) !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
+#admin-portal-view #admin-side-menu .ashiana-admin-menu-utility-row button:not(.ashiana-admin-ai-menu),
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .ashiana-admin-menu-utility-row button:not(.ashiana-admin-ai-menu) {
+  color: #e2eef8 !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
 }
-#admin-side-menu .ashiana-admin-ai-menu {
+#admin-portal-view #admin-side-menu .ashiana-admin-ai-menu {
   background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
   color: #ffffff !important;
   border: 0 !important;
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.36) !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.38) !important;
 }
 
-/* Dark-Glass Nav Groups & Vibrant Colored Group Icons */
-#admin-side-menu .admin-side-menu-items {
+/* Dark-Glass Nav Groups & Vibrant Colored Group Icons (beats #admin-menu-groups-styles!) */
+#admin-portal-view #admin-side-menu .admin-side-menu-items {
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 184, 212, 0.35) transparent;
 }
-#admin-side-menu .admin-quick-actions > .admin-menu-group {
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
   margin-bottom: 3px !important;
+  border-radius: 12px !important;
 }
-#admin-side-menu .admin-quick-actions > .admin-menu-group > summary {
-  color: rgba(226, 238, 248, 0.88) !important;
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group > summary,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group > summary {
+  color: rgba(235, 244, 252, 0.92) !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 12px !important;
-  font-weight: 550 !important;
+  min-height: 44px !important;
+  padding: 9px 10px !important;
+  gap: 8px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
   transition: background 0.16s ease, color 0.16s ease !important;
 }
-#admin-side-menu .admin-quick-actions > .admin-menu-group > summary:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group > summary:hover {
+  background: rgba(255, 255, 255, 0.11) !important;
   color: #ffffff !important;
 }
-#admin-side-menu .admin-menu-group[open] > summary {
-  background: rgba(255, 255, 255, 0.08) !important;
+#admin-portal-view #admin-side-menu .admin-menu-group[open] > summary,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-menu-group[open] > summary {
+  background: rgba(255, 255, 255, 0.1) !important;
   color: #ffffff !important;
   border-bottom: 0 !important;
 }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(1) > summary > svg:first-child { color: #38bdf8 !important; }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(2) > summary > svg:first-child { color: #34d399 !important; }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(3) > summary > svg:first-child { color: #fbbf24 !important; }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(4) > summary > svg:first-child { color: #a78bfa !important; }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(5) > summary > svg:first-child { color: #f472b6 !important; }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(6) > summary > svg:first-child { color: #fb923c !important; }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(7) > summary > svg:first-child { color: #22d3ee !important; }
-#admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(8) > summary > svg:first-child { color: #fb7185 !important; }
-#admin-side-menu .admin-menu-group-count {
-  background: rgba(255, 255, 255, 0.12) !important;
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(1) > summary > svg:first-child { color: #38bdf8 !important; }
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(2) > summary > svg:first-child { color: #34d399 !important; }
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(3) > summary > svg:first-child { color: #fbbf24 !important; }
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(4) > summary > svg:first-child { color: #a78bfa !important; }
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(5) > summary > svg:first-child { color: #f472b6 !important; }
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(6) > summary > svg:first-child { color: #fb923c !important; }
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(7) > summary > svg:first-child { color: #22d3ee !important; }
+#admin-portal-view #admin-side-menu .admin-quick-actions > .admin-menu-group:nth-of-type(8) > summary > svg:first-child { color: #fb7185 !important; }
+#admin-portal-view #admin-side-menu .admin-menu-group-count {
+  background: rgba(255, 255, 255, 0.14) !important;
   color: #bae6fd !important;
   border: 0 !important;
 }
-#admin-side-menu .admin-menu-chevron {
-  color: rgba(186, 214, 235, 0.65) !important;
+#admin-portal-view #admin-side-menu .admin-menu-chevron {
+  color: rgba(186, 214, 235, 0.72) !important;
 }
-#admin-side-menu .admin-menu-group-links {
-  background: rgba(0, 0, 0, 0.14) !important;
+#admin-portal-view #admin-side-menu .admin-menu-group-links,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-menu-group-links {
+  background: rgba(0, 0, 0, 0.18) !important;
   border-radius: 12px !important;
   margin: 4px 0 6px !important;
   padding: 5px !important;
   border: 0 !important;
 }
-#admin-side-menu .admin-menu-group-links > button,
-#admin-side-menu .admin-side-menu-items .admin-quick-actions > button {
+#admin-portal-view #admin-side-menu .admin-menu-group-links > button,
+#admin-portal-view #admin-side-menu .admin-side-menu-items .admin-quick-actions > button {
   background: transparent !important;
   border: 0 !important;
   border-radius: 11px !important;
-  color: rgba(214, 231, 246, 0.84) !important;
+  color: rgba(226, 238, 248, 0.88) !important;
   box-shadow: none !important;
   transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
 }
-#admin-side-menu .admin-menu-group-links > button > svg,
-#admin-side-menu .admin-side-menu-items .admin-quick-actions > button > svg {
-  color: rgba(148, 206, 240, 0.88) !important;
+#admin-portal-view #admin-side-menu .admin-menu-group-links > button > svg,
+#admin-portal-view #admin-side-menu .admin-side-menu-items .admin-quick-actions > button > svg {
+  color: rgba(148, 206, 240, 0.92) !important;
 }
-#admin-side-menu .admin-menu-group-links > button:hover,
-#admin-side-menu .admin-side-menu-items .admin-quick-actions > button:hover {
-  background: rgba(255, 255, 255, 0.1) !important;
+#admin-portal-view #admin-side-menu .admin-menu-group-links > button:hover,
+#admin-portal-view #admin-side-menu .admin-side-menu-items .admin-quick-actions > button:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
   color: #ffffff !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
-#admin-side-menu .admin-menu-group-links > button.is-active,
-#admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active {
+#admin-portal-view #admin-side-menu .admin-menu-group-links > button.is-active,
+#admin-portal-view #admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active {
   background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
   color: #ffffff !important;
   font-weight: 650 !important;
   border: 0 !important;
   box-shadow: 0 8px 20px rgba(37, 99, 235, 0.38) !important;
 }
-#admin-side-menu .admin-menu-group-links > button.is-active > svg,
-#admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active > svg {
+#admin-portal-view #admin-side-menu .admin-menu-group-links > button.is-active > svg,
+#admin-portal-view #admin-side-menu .admin-side-menu-items .admin-quick-actions > button.is-active > svg {
   color: #ffffff !important;
 }
-#admin-side-menu .admin-side-menu-footer {
+#admin-portal-view #admin-side-menu .admin-side-menu-footer,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-side-menu-footer {
+  background: transparent !important;
   border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
-#admin-side-menu .admin-side-menu-footer button {
-  background: rgba(255, 255, 255, 0.09) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: #f1f5f9 !important;
+#admin-portal-view #admin-side-menu .admin-side-menu-footer button,
+html[data-ashiana-theme="dark"] #admin-portal-view #admin-side-menu .admin-side-menu-footer button {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  color: #f8fafc !important;
   border-radius: 12px !important;
 }
-#admin-side-menu .admin-side-menu-footer button:hover {
-  background: rgba(255, 255, 255, 0.16) !important;
-}
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-quick-actions > .admin-menu-group,
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group[open] > summary,
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links,
-html[data-ashiana-theme="dark"] #admin-side-menu .ashiana-admin-menu-search-wrap,
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-items {
-  background: transparent !important;
-  border-color: transparent !important;
-}
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group[open] > summary {
-  background: rgba(255, 255, 255, 0.08) !important;
-}
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-menu-group-links {
-  background: rgba(0, 0, 0, 0.22) !important;
-}
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer {
-  background: transparent !important;
-  border-top-color: rgba(255, 255, 255, 0.1) !important;
-}
-html[data-ashiana-theme="dark"] #admin-side-menu .admin-side-menu-footer button {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #e2e8f0 !important;
+#admin-portal-view #admin-side-menu .admin-side-menu-footer button:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
 }
 
 /* 3. Frosted Sticky Topbar */
@@ -5556,91 +5556,95 @@ html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-rate-target {
   color: #6ee7b7 !important;
 }
 
-/* 5. Vibrant Colorful Gradient Hero KPI Cards (exact redesign style) */
-#admin-portal-view > .grid.grid-cols-2 > div {
+/* 5. Vibrant Colorful Gradient Hero KPI Cards (beats index.html 4-class selector!) */
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div,
+html[data-ashiana-theme="dark"] body #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div {
   position: relative !important;
   overflow: hidden !important;
   border: 0 !important;
   border-top: 0 !important;
   border-radius: 20px !important;
   color: #ffffff !important;
+  min-height: 112px !important;
+  padding: 18px 20px !important;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16) !important;
   transition: transform 0.22s ease, box-shadow 0.22s ease !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div::before,
-#admin-portal-view > .grid.grid-cols-2 > div::after {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div::before,
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div::after {
   content: "" !important;
   position: absolute !important;
   border-radius: 999px !important;
   background: rgba(255, 255, 255, 0.15) !important;
   pointer-events: none !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div::before {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div::before {
   width: 108px !important;
   height: 108px !important;
   top: -34px !important;
   right: -26px !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div::after {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div::after {
   width: 64px !important;
   height: 64px !important;
   bottom: -24px !important;
   right: 34px !important;
   background: rgba(255, 255, 255, 0.1) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div > * {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > * {
   position: relative !important;
   z-index: 1 !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div:hover {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:hover {
   transform: translateY(-4px) !important;
   box-shadow: 0 18px 36px rgba(15, 23, 42, 0.22) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div:nth-child(1),
-html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(1) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(1),
+html[data-ashiana-theme="dark"] body #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(1) {
   background: linear-gradient(135deg, #f59e0b 0%, #f97316 55%, #ea580c 100%) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div:nth-child(2),
-html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(2) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(2),
+html[data-ashiana-theme="dark"] body #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(2) {
   background: linear-gradient(135deg, #10b981 0%, #0d9488 55%, #0284c7 100%) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div:nth-child(3),
-html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(3) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(3),
+html[data-ashiana-theme="dark"] body #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(3) {
   background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #4f46e5 100%) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div:nth-child(4),
-html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(4) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(4),
+html[data-ashiana-theme="dark"] body #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(4) {
   background: linear-gradient(135deg, #ec4899 0%, #f43f5e 55%, #fb7185 100%) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div:nth-child(5),
-html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(5) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(5),
+html[data-ashiana-theme="dark"] body #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(5) {
   background: linear-gradient(135deg, #6366f1 0%, #7c3aed 55%, #9333ea 100%) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div:nth-child(6),
-html[data-ashiana-theme="dark"] #admin-portal-view > .grid.grid-cols-2 > div:nth-child(6) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(6),
+html[data-ashiana-theme="dark"] body #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div:nth-child(6) {
   background: linear-gradient(135deg, #14b8a6 0%, #0d9488 55%, #0f766e 100%) !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div > span:nth-child(1) {
-  color: rgba(255, 255, 255, 0.92) !important;
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:first-child {
+  color: rgba(255, 255, 255, 0.94) !important;
   font-size: 11px !important;
+  font-weight: 800 !important;
   letter-spacing: 0.08em !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div > span:nth-child(2) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:nth-child(2) {
   color: #ffffff !important;
-  font-size: 30px !important;
+  font-size: 32px !important;
   line-height: 1.15 !important;
   font-weight: 850 !important;
   font-variant-numeric: tabular-nums !important;
   display: block !important;
   margin-top: 4px !important;
 }
-#admin-portal-view > .grid.grid-cols-2 > div > span:nth-child(3) {
+html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:last-child {
   display: inline-flex !important;
   align-items: center !important;
-  margin-top: 6px !important;
-  padding: 2px 9px !important;
+  margin-top: 7px !important;
+  padding: 2px 10px !important;
   border-radius: 999px !important;
-  background: rgba(255, 255, 255, 0.2) !important;
+  background: rgba(255, 255, 255, 0.22) !important;
   color: #ffffff !important;
   font-size: 10.5px !important;
   font-weight: 650 !important;
@@ -5746,6 +5750,17 @@ html[data-ashiana-theme="dark"] #admin-portal-view .ashiana-phase2-table th {
 .ashiana-admin-back-to-top {
   background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 55%, #7c3aed 100%) !important;
   box-shadow: 0 8px 22px rgba(37, 99, 235, 0.34) !important;
+}
+
+@media (max-width: 640px) {
+  html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div {
+    min-height: 92px !important;
+    padding: 13px 14px !important;
+    border-radius: 16px !important;
+  }
+  html #admin-portal-view:not(.hidden) > .grid.grid-cols-2.sm\:grid-cols-3.lg\:grid-cols-6 > div > span:nth-child(2) {
+    font-size: 24px !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

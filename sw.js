@@ -1,4 +1,4 @@
-const CACHE_NAME = "ashiana-attendance-v160";
+const CACHE_NAME = "ashiana-attendance-v161";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -14,7 +14,7 @@ const APP_SHELL = [
   "./academic-session-rollover.js?v=1",
   "./transport-tracking.js?v=17",
   "./academic-session-rollover.js?v=1",
-  "./dark-mode.css?v=27",
+  "./dark-mode.css?v=28",
   "./rectangular-buttons.css?v=1",
   "./dark-mode.js?v=18",
   "./term-exam-master.js?v=1",
@@ -84,7 +84,7 @@ self.addEventListener("fetch", (event) => {
             const hasStaffPushRegistration = /<script\b[^>]*\bsrc=["'][^"']*staff-push-registration\.js(?:\?[^"']*)?["'][^>]*>/i.test(html);
             let withTheme = html;
             if (!hasThemeCss) {
-              withTheme = withTheme.replace(/<\/head>/i, '<link rel="stylesheet" href="./dark-mode.css?v=27"></head>');
+              withTheme = withTheme.replace(/<\/head>/i, '<link rel="stylesheet" href="./dark-mode.css?v=28"></head>');
             }
             if (!hasThemeJs) {
               withTheme = withTheme.replace(/<\/body>/i, '<script src="./dark-mode.js?v=18" defer></script></body>');
