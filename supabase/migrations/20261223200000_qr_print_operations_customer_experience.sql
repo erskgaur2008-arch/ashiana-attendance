@@ -5,9 +5,7 @@
 alter table public.qr_print_stations
   add column if not exists auto_balance_enabled boolean not null default false,
   add column if not exists selected_bw_printers text[] not null default '{}',
-  add column if not exists selected_color_printers text[] not null default '{}',
-  add column if not exists notifications_whatsapp_enabled boolean not null default false,
-  add column if not exists notifications_sms_enabled boolean not null default false;
+  add column if not exists selected_color_printers text[] not null default '{}';
 
 alter table public.qr_print_jobs
   add column if not exists source_type text not null default 'CUSTOMER_UPLOAD'
@@ -18,8 +16,10 @@ alter table public.qr_print_jobs
   add column if not exists discount_paise bigint not null default 0 check (discount_paise >= 0),
   add column if not exists total_paise bigint not null default 0 check (total_paise >= 0),
   add column if not exists pricing_snapshot jsonb not null default '{}'::jsonb,
-  add column if not exists notification_status text not null default 'NOT_REQUESTED'
-    check (notification_status in ('NOT_REQUESTED','QUEUED','SENT','FAILED','SKIPPED'));
+  add column if not exists tracking_token_hash text;
+
+create unique index if not exists qr_print_jobs_tracking_token_hash_idx
+  on public.qr_print_jobs(tracking_token_hash) where tracking_token_hash is not null;
 
 create unique index if not exists qr_print_jobs_station_idempotency_idx
   on public.qr_print_jobs(station_id, idempotency_key)
@@ -79,36 +79,13 @@ create table if not exists public.qr_print_printer_status (
 create index if not exists qr_print_printer_status_checked_idx
   on public.qr_print_printer_status(station_id, checked_at desc);
 
-create table if not exists public.qr_print_notification_outbox (
-  id uuid primary key default gen_random_uuid(),
-  job_id uuid not null references public.qr_print_jobs(id) on delete cascade,
-  station_id uuid not null references public.qr_print_stations(id) on delete cascade,
-  channel text not null check (channel in ('WHATSAPP','SMS')),
-  recipient text not null check (char_length(recipient) between 5 and 30),
-  template_key text not null default 'PRINT_READY',
-  payload jsonb not null default '{}'::jsonb,
-  status text not null default 'QUEUED' check (status in ('QUEUED','SENDING','SENT','FAILED')),
-  attempts integer not null default 0 check (attempts >= 0),
-  next_attempt_at timestamptz not null default now(),
-  provider_message_id text,
-  last_error text,
-  created_at timestamptz not null default now(),
-  sent_at timestamptz,
-  unique(job_id, channel)
-);
-create index if not exists qr_print_notification_outbox_due_idx
-  on public.qr_print_notification_outbox(status, next_attempt_at)
-  where status in ('QUEUED','FAILED');
-
 alter table public.qr_print_services enable row level security;
 alter table public.qr_print_pricing_rules enable row level security;
 alter table public.qr_print_loyalty_accounts enable row level security;
 alter table public.qr_print_printer_status enable row level security;
-alter table public.qr_print_notification_outbox enable row level security;
 
 revoke all on public.qr_print_services, public.qr_print_pricing_rules,
-  public.qr_print_loyalty_accounts, public.qr_print_printer_status,
-  public.qr_print_notification_outbox from anon, authenticated;
+  public.qr_print_loyalty_accounts, public.qr_print_printer_status from anon, authenticated;
 
 comment on table public.qr_print_services is
   'Per-counter extra services and prices; accessed only by qr-print Edge Function.';
@@ -118,7 +95,7 @@ comment on table public.qr_print_loyalty_accounts is
   'Per-counter loyalty balances keyed by a one-way hash of the customer phone number.';
 comment on table public.qr_print_printer_status is
   'Best-effort local print-agent telemetry. Missing supply data remains NULL/unknown.';
-comment on table public.qr_print_notification_outbox is
-  'Transactional outbox for print-ready WhatsApp/SMS notifications. Provider secrets stay in Edge Function secrets.';
+comment on column public.qr_print_jobs.tracking_token_hash is
+  'SHA-256 hash of a high-entropy customer tracking token. Public tracking never exposes job UUIDs or customer contact details.';
 
 notify pgrst, 'reload schema';
