@@ -905,6 +905,7 @@ if(TOOL==="doc"||TOOL==="id"){
 }
 (async()=>{
  if(TOOL)return;
+ if(trackingToken){await startCustomerTracking();return;}
  try{
   const d=await call({action:"station-info",station_id:stationId||undefined});
   $("hsub").textContent="Ashiana Public School · "+d.name;
