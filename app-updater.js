@@ -107,7 +107,7 @@
       const match = String(release.body || "").match(/Build number:\s*(\d+)/i);
       latestBuild = match ? Number.parseInt(match[1], 10) : 0;
       const asset = Array.isArray(release.assets) ? release.assets.find(item => item.name === assetName) : null;
-      if (!latestBuild || !asset || !asset.browser_download_url) throw new Error("The latest release is missing the version number or " + assetName + ".");
+      if (!latestBuild || !asset || !asset.browser_download_url || !Number.isSafeInteger(Number(asset.size)) || Number(asset.size) < 1024 * 1024 || !/^sha256:[a-f0-9]{64}$/i.test(String(asset.digest || ""))) throw new Error("The latest release is missing a valid APK, file size, or SHA-256 checksum for " + assetName + ".");
       latestAsset = asset;
       const latestVersion = "1.0." + latestBuild;
       if (Number.isFinite(currentBuild) && latestBuild <= currentBuild) {
@@ -145,7 +145,7 @@
     };
     window.addEventListener("ashiana:apk-download-progress", onProgress);
     try {
-      const result = await native.downloadAndInstallApk(latestAsset.browser_download_url, fileName);
+      const result = await native.downloadAndInstallApk(latestAsset.browser_download_url, fileName, { expectedSize: latestAsset.size, expectedSha256: latestAsset.digest });
       if (result?.permissionRequired) {
         pendingFileName = fileName;
         setStatus("Allow Ashiana Attendance to install unknown apps in Android Settings. Return here and tap Continue Installation.");
@@ -170,7 +170,7 @@
     if (busy || !pendingFileName) return;
     setBusy(true);
     try {
-      const result = await native.installDownloadedApk(pendingFileName);
+      const result = await native.installDownloadedApk(pendingFileName, { expectedSize: latestAsset?.size, expectedSha256: latestAsset?.digest });
       if (result?.permissionRequired) {
         setStatus("Please allow installation for this app in Android Settings, then return and tap Continue Installation.");
         actionButton.textContent = "Continue Installation";
