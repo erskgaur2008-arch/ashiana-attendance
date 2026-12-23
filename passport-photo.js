@@ -237,7 +237,7 @@
       '<div class="pp-mut">Agar kapde ya baal bhi kat rahe hon to slider kam karein; peeche ka rang bacha ho to badhayein.</div></div>' +
       '<div class="pp-msg pp-hide" data-r="msg"></div>' +
       '<div class="pp-acts"><button type="button" class="pp-main" data-r="pdf">⬇ PDF export</button><button type="button" data-r="jpg">⬇ JPG</button>' +
-      (counter ? '<button type="button" data-r="print">🖨 Print</button>' : '<button type="button" class="pp-main" data-r="use">🖨 Print ke liye bhejein</button>') + "</div>" +
+      (counter ? '<button type="button" data-r="print">🖨 Print</button>' : '<button type="button" class="pp-main" data-r="use">🖨 Print ke liye bhejein</button>') + '<button type="button" data-r="clear">🧹 Clear / New</button></div>' +
       '<div class="pp-mut" data-r="info"></div>' +
       '<div class="pp-sheet" data-r="sheet"><span class="pp-mut">Photo chunne ke baad yahan A4 sheet ka preview dikhega.</span></div></div>';
     var $ = {}, i;
@@ -245,6 +245,15 @@
     var bgRadios = root.querySelectorAll('.pp-sw input[type=radio]');
 
     function say(t, cls) { $.msg.textContent = t || ""; $.msg.className = "pp-msg " + (cls || "") + (t ? "" : " pp-hide"); }
+    function clearAll(){
+      items=[];$.file.value="";
+      Object.assign(S,{size:"p3545",cw:35,ch:45,paper:"A4",orient:"auto",gap:2,margin:6,guides:"lines",border:false,copies:8,fill:true,enhance:true,bg:false,bgColor:"#ffffff",tol:40});
+      $.size.value="p3545";$.paper.value="A4";$.orient.value="auto";$.cw.value="35";$.chh.value="45";$.copies.value="8";$.fill.checked=true;$.copies.disabled=true;
+      $.gap.value="2";$.margin.value="6";$.guides.value="lines";$.enh.checked=true;$.bg.checked=false;$.bgc.value="#ffffff";$.tol.value="40";$.tolv.textContent="40";
+      bgRadios.forEach(function(r){r.checked=r.value==="#ffffff";});
+      $.customRow.classList.add("pp-hide");$.bgBox.classList.add("pp-hide");$.items.replaceChildren();say("");
+      drawSheet();
+    }
     function sizeDims() { var z = SIZES.filter(function (x) { return x.id === S.size; })[0]; return z.id === "custom" ? [S.cw, S.ch] : [z.w, z.h]; }
     function ratio() { var d = sizeDims(); return d[0] / d[1]; }
 
@@ -422,17 +431,18 @@
     if ($.use) $.use.onclick = busy($.use, async function () {
       var b = await makePdf();
       if (b.size > 14.5 * 1024 * 1024) throw new Error("PDF 15 MB se badi hai. Kam photos ya copies chunein.");
-      if (opts.onUse) opts.onUse(new File([b], "passport-photos-" + label() + ".pdf", { type: "application/pdf" }));
+      if (opts.onUse) { opts.onUse(new File([b], "passport-photos-" + label() + ".pdf", { type: "application/pdf" })); clearAll(); }
     });
     if ($.print) $.print.onclick = busy($.print, async function () {
       var b = await makePdf();
       var native = window.AshianaNative && window.AshianaNative.isAndroid && window.AshianaNative.isAndroid() ? window.AshianaNative : null;
-      if (native) { await native.saveBlob(b, opts.exportName ? opts.exportName("photos-" + label() + "-print.pdf") : "photos-" + label() + "-print.pdf", "application/pdf"); return; }
+      if (native) { await native.saveBlob(b, opts.exportName ? opts.exportName("photos-" + label() + "-print.pdf") : "photos-" + label() + "-print.pdf", "application/pdf"); clearAll(); say("Print file save ho gayi. Naya kaam shuru karein.", "ok"); return; }
       var fr = document.createElement("iframe");
       fr.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
-      fr.src = URL.createObjectURL(b); document.body.appendChild(fr);
-      fr.onload = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { window.open(fr.src, "_blank"); } setTimeout(function () { fr.remove(); }, 60000); };
+      var printUrl = URL.createObjectURL(b); fr.src = printUrl; document.body.appendChild(fr);
+      fr.onload = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); fr.contentWindow.addEventListener("afterprint", function(){ clearAll(); say("Print complete. Naya kaam shuru karein.", "ok"); }, {once:true}); } catch (e) { window.open(fr.src, "_blank"); } setTimeout(function () { fr.remove(); URL.revokeObjectURL(printUrl); }, 60000); };
     });
+    $.clear.onclick = function(){ clearAll(); say("Saaf ho gaya. Nayi photo chunein.", "ok"); };
 
     /* ---- settings wiring ---- */
     function num(el, a, b, def) { var v = Number(el.value); return isFinite(v) && el.value !== "" ? clamp(v, a, b) : def; }
@@ -457,7 +467,7 @@
     $.bgc.oninput = function () { S.bgColor = $.bgc.value; bgRadios.forEach(function (r) { r.checked = false; }); redrawAll(); };
     $.file.onchange = function () { var l = Array.prototype.slice.call($.file.files); $.file.value = ""; addFiles(l); };
     drawSheet();
-    return { addFiles: addFiles };
+    return { addFiles: addFiles, clear: clearAll };
   }
 
   window.PassportMaker = { mount: mount };
