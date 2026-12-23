@@ -109,6 +109,37 @@ Deno.serve(async (req) => {
     if (!st || !st.enabled) return send({ error: "This print counter is not available right now." }, 404);
     return send({ id: st.id, name: st.name, settings: stationSettings(st) });
   }
+  if (action === "track-status") {
+    const token = String(input.tracking_token || "").trim();
+    if (token.length < 40 || token.length > 160) return send({ error: "Invalid tracking link" }, 400);
+    const tokenHash = await sha256(token);
+    const { data: job, error } = await admin.from("qr_print_jobs")
+      .select("id,status,created_at,started_at,printed_at,station_name")
+      .eq("tracking_token_hash", tokenHash).maybeSingle();
+    if (error || !job) return send({ error: "Tracking link not found or expired" }, 404);
+    const { data: events } = await admin.from("qr_print_events")
+      .select("event,created_at,detail").eq("job_id", job.id)
+      .order("created_at", { ascending: true }).limit(20);
+    const safeEvents = (events || []).map((e: any) => ({
+      event: String(e.event || "").slice(0, 32),
+      created_at: e.created_at,
+    }));
+    const status = String(job.status || "PENDING");
+    return send({
+      status,
+      station_name: job.station_name || "Selected counter",
+      created_at: job.created_at,
+      started_at: job.started_at,
+      printed_at: job.printed_at,
+      message: status === "PRINTED" ? "Ready for collection" :
+        status === "PRINTING" ? "Your documents are being printed" :
+        status === "FAILED" ? "There is a problem with this print request. Please contact the counter." :
+        status === "PENDING" ? "Your request is received and waiting to be printed" :
+        "Your print request is being processed",
+      events: safeEvents,
+    });
+  }
+
   if (action === "create-upload") {
     const name = String(input.customer_name || "").trim();
     const phone = String(input.phone || "").trim().slice(0, 20);
@@ -141,6 +172,8 @@ Deno.serve(async (req) => {
     if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
 
     const id = crypto.randomUUID();
+    const trackingToken = crypto.randomUUID() + crypto.randomUUID();
+    const trackingTokenHash = await sha256(trackingToken);
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
     const path = id + "/" + safe;
     const ins = await admin.from("qr_print_jobs").insert({
@@ -148,6 +181,7 @@ Deno.serve(async (req) => {
       byte_size: Math.floor(size), copies, paper, is_color: input.is_color === true, is_duplex: input.is_duplex === true,
       note: note || null, status: "UPLOADING", submitter_hash: submitter, station_id: station.id, station_name: station.name,
       expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null,
+      tracking_token_hash: trackingTokenHash,
     });
     if (ins.error) return send({ error: "Could not start upload" }, 500);
     const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
@@ -155,7 +189,7 @@ Deno.serve(async (req) => {
       await admin.from("qr_print_jobs").delete().eq("id", id);
       return send({ error: "Could not start upload" }, 500);
     }
-    return send({ success: true, job_id: id, path, token: signed.data.token });
+    return send({ success: true, job_id: id, path, token: signed.data.token, tracking_token: trackingToken });
   }
 
   if (action === "finalize") {

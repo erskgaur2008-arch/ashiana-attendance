@@ -865,6 +865,7 @@ function initPp(){
 
 /* ---------- server calls & send ---------- */
 const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice(0,64);
+const trackingToken=(new URLSearchParams(location.search).get("track")||"").trim();
 const TOOL=new URLSearchParams(location.search).get("tool");
 let GS={default_expire_minutes:null,export_prefix:new URLSearchParams(location.search).get("pre")||"",export_suffix:new URLSearchParams(location.search).get("suf")||""};
 function exName(full){const m=/^(.*?)(\.[^.]+)?$/.exec(String(full||"file"));const cl=v=>String(v||"").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().slice(0,30);return cl(GS.export_prefix)+m[1]+cl(GS.export_suffix)+(m[2]||"");}
@@ -922,6 +923,20 @@ async function sendOne(item,common){
  const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,item.blob,{contentType:item.mime});
  if(up.error)throw Error("File upload nahi ho payi. Dobara koshish karein.");
  await call({action:"finalize",job_id:job.job_id});
+ return {tracking_token:job.tracking_token,file_name:item.name};
+}
+function showTrackingLinks(items){
+ const out=$("out");out.replaceChildren();const box=document.createElement("div");box.className="msg ok";
+ const title=document.createElement("b");title.textContent="✅ Print request submitted";box.append(title);
+ const desc=document.createElement("p");desc.textContent="Open a link below to check the live print status.";box.append(desc);
+ for(const item of items){const a=document.createElement("a");const u=new URL(location.href);u.searchParams.set("track",item.tracking_token);a.href=u.toString();a.textContent="Track: "+item.file_name;a.style.cssText="display:block;margin:10px 0;font-weight:800;color:#075985;overflow-wrap:anywhere";a.target="_blank";a.rel="noopener";box.append(a);}out.append(box);
+}
+async function startCustomerTracking(){
+ document.querySelectorAll("main>.card,.tabs").forEach(el=>el.hidden=true);
+ const card=document.createElement("section");card.className="card";card.innerHTML="<h2>Print Status</h2><p id=\"trackMessage\">Checking your print request…</p><div id=\"trackSteps\"></div><small id=\"trackCounter\" class=\"mut\"></small>";document.querySelector("main").prepend(card);
+ const labels={UPLOADING:"Request being received",PENDING:"Waiting for printing",PRINTING:"Printing in progress",PRINTED:"Ready for collection",FAILED:"Needs counter assistance"};
+ let timer=null,finished=false;const refresh=async()=>{try{const d=await call({action:"track-status",tracking_token:trackingToken});$("trackMessage").textContent=d.message;$("trackCounter").textContent="Collection counter: "+d.station_name;const steps=$("trackSteps");steps.replaceChildren();const order=["UPLOADING","PENDING","PRINTING","PRINTED"];for(const key of order){const row=document.createElement("div");row.style.cssText="padding:12px;margin:7px 0;border-radius:10px;background:"+(order.indexOf(d.status)>=order.indexOf(key)?"#e0f2fe":"#f1f5f9");row.textContent=(order.indexOf(d.status)>=order.indexOf(key)?"✓ ":"○ ")+labels[key];steps.append(row);}if(d.status==="FAILED"){const fail=document.createElement("p");fail.textContent="Please contact the counter for help.";steps.append(fail);}if(d.status==="PRINTED"){finished=true;if(timer)clearInterval(timer);}}catch(e){$("trackMessage").textContent=e.message||"Could not load print status.";}};
+ await refresh();if(!finished)timer=setInterval(refresh,7000);
 }
 $("send").onclick=async()=>{
  const btn=$("send"),name=$("nm").value.trim();
@@ -936,25 +951,25 @@ $("send").onclick=async()=>{
    renderId();
    const blob=await toBlob($("idcv"),0.93);
    say("Bhej rahe hain… page band na karein.","info");
-   await sendOne({blob,name:"ID card"+(slots.back.bmp?" front+back":" front")+".jpg",mime:"image/jpeg",paper:"A4",note:"ID card (A4, asli size)"},common);
+   const track=await sendOne({blob,name:"ID card"+(slots.back.bmp?" front+back":" front")+".jpg",mime:"image/jpeg",paper:"A4",note:"ID card (A4, asli size)"},common);
    slots.front={bmp:null,crop:null,rot:0,enh:null};slots.back={bmp:null,crop:null,rot:0,enh:null};$("fF").value="";$("fB").value="";renderId();
-   say("✅ ID card bhej diya gaya. Office se apna naam batakar print le lein.","ok");
+   showTrackingLinks([track]);
   }else{
-   let done=0;
+   let done=0;const trackItems=[];
    if($("toPdf").checked&&files.some(isImg)){
     const imgs=files.filter(isImg);
     say("Photos se PDF bana rahe hain…","info");
     const blob=await photosPdf(imgs);
-    await sendOne({blob,name:(imgs.length===1?imgs[0].name.replace(/\.[^.]+$/,""):"Photos")+".pdf",mime:"application/pdf",note:imgs.length+" photo se PDF"},common);
+    trackItems.push(await sendOne({blob,name:(imgs.length===1?imgs[0].name.replace(/\.[^.]+$/,""):"Photos")+".pdf",mime:"application/pdf",note:imgs.length+" photo se PDF"},common));
     files=files.filter(f=>!isImg(f));done++;draw();
    }
    for(const f of [...files]){
     say("Taiyar kar rahe hain ("+(done+1)+"/"+(done+files.length)+")… page band na karein.","info");
     const item=await prepare(f);
-    await sendOne(item,common);
+    trackItems.push(await sendOne(item,common));
     files.splice(files.indexOf(f),1);done++;draw();
    }
-   say("✅ "+done+" file bhej di gayi. Office se apna naam batakar print le lein.","ok");
+   showTrackingLinks(trackItems);
   }
  }catch(e){say(e.message||"Kuch galat ho gaya.","err");}
  btn.disabled=false;
