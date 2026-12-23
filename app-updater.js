@@ -13,6 +13,7 @@
   const native = window.AshianaNative;
   if (!native || typeof native.isAndroid !== "function" || !native.isAndroid()) return;
 
+  function init() {
   const root = document.documentElement;
   const role = root.dataset.printsetuCounterApp === "true"
     ? "counter"
@@ -183,4 +184,7 @@
       setBusy(false);
     }
   }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+  else init();
 })();
