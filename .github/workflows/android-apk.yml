@@ -321,23 +321,55 @@ jobs:
               }
           }
           GRADLE
+      - name: Configure Maven Central mirror for Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/maven-mirror.init.gradle" <<'GRADLE'
+          // Put Google's Maven Central mirror ahead of Maven Central to avoid
+          // transient HTTP 429 responses from repo.maven.apache.org.
+          def centralMirror = {
+              maven {
+                  name = "GoogleMavenCentralMirror"
+                  url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+              }
+          }
+          allprojects {
+              buildscript.repositories {
+                  centralMirror()
+              }
+              repositories {
+                  centralMirror()
+              }
+          }
+          gradle.settingsEvaluated { settings ->
+              settings.pluginManagement.repositories {
+                  maven {
+                      name = "GooglePluginPortalMirror"
+                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                  }
+              }
+          }
+          GRADLE
+          test -s "$RUNNER_TEMP/maven-mirror.init.gradle"
       - name: Build debug APK
         working-directory: android
+        shell: bash
         run: |
-          set -e
-          # Maven Central can temporarily rate-limit parallel Android matrix jobs.
-          # Retry transient dependency-download failures before failing the APK job.
-          for attempt in 1 2 3; do
-            if ./gradlew assembleDebug --no-daemon --max-workers=2 --stacktrace; then
+          set -euo pipefail
+          # Use a Central mirror first and limit Gradle concurrency. Retry only
+          # transient network failures; no application or dependency versions change.
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleDebug --no-daemon --max-workers=1 --init-script "$RUNNER_TEMP/maven-mirror.init.gradle" --stacktrace; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
-              delay=$((attempt * 30))
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 45))
               echo "Gradle build attempt $attempt failed; retrying in $delay seconds."
               sleep "$delay"
             fi
           done
-          echo "::error::Android APK build failed after 3 attempts."
+          echo "::error::Android APK build failed after 4 attempts, including the configured Maven Central mirror."
           exit 1
       - name: Rename APK
         shell: bash
