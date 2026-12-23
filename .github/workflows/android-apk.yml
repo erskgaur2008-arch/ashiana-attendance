@@ -285,7 +285,7 @@ jobs:
               provider = """
               <provider
                   android:name="androidx.core.content.FileProvider"
-                  android:authorities="AUTHORITY"
+                  android:authorities="AUTHORITY.apk-updater.fileprovider"
                   android:exported="false"
                   android:grantUriPermissions="true">
                   <meta-data
@@ -293,7 +293,7 @@ jobs:
                       android:resource="@xml/ashiana_apk_file_paths" />
               </provider>
           """
-              xml = xml.replace("</application>", provider.replace("AUTHORITY", package_name + ".fileprovider") + "\n    </application>", 1)
+              xml = xml.replace("</application>", provider.replace("AUTHORITY", package_name) + "\n    </application>", 1)
           manifest.write_text(xml)
           resource = Path("android/app/src/main/res/xml")
           resource.mkdir(parents=True, exist_ok=True)
