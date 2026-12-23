@@ -301,8 +301,11 @@ Deno.serve(async (req) => {
       if (!Number.isFinite(size) || size < 16 || size > MAX_BYTES) return send({ error: "Scanned page must be smaller than 15 MB." }, 400);
       if (!Number.isFinite(copies) || copies < 1 || copies > 200) return send({ error: "Copies must be between 1 and 200." }, 400);
       if (!PAPERS.has(paper)) return send({ error: "Invalid paper size." }, 400);
-      const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING");
-      if (!pending.error && (pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please try again later." }, 429);
+      // Enforce the queue cap per assigned station. Fail closed if the count
+      // cannot be verified, rather than allowing unbounded job creation.
+      const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("station_id", station.id).eq("status", "PENDING");
+      if (pending.error) return send({ error: "Could not verify counter queue capacity. Please try again." }, 503);
+      if ((pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please try again later." }, 429);
       const id = crypto.randomUUID();
       const safe = fileName.replace(/[^\w.-]+/g, "_").slice(-80) || "photocopy.jpg";
       const path = id + "/" + safe;
