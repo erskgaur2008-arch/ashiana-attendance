@@ -364,6 +364,29 @@ Deno.serve(async (req) => {
       if (cleared.error) return send({ error: "Could not clear the logo setting for this counter." }, 500);
       return send({ success: true });
     }
+    if (action === "counter-get-services") {
+      const [services,rules]=await Promise.all([
+        admin.from("qr_print_services").select("service_key,label,enabled,price_paise,price_unit,sort_order").eq("station_id",operator.station_id).order("sort_order"),
+        admin.from("qr_print_pricing_rules").select("rule_key,enabled,config").eq("station_id",operator.station_id)
+      ]);
+      if(services.error||rules.error)return send({error:"Could not load service pricing."},500);
+      return send({services:services.data||[],rules:rules.data||[]});
+    }
+    if (action === "counter-save-services") {
+      const services=Array.isArray(input.services)?input.services.slice(0,3):[];
+      const allowed=new Set(["LAMINATION","SPIRAL_BINDING","STAPLING"]);
+      for(const s of services)if(!allowed.has(String(s.service_key))||typeof s.enabled!=="boolean"||!Number.isSafeInteger(Number(s.price_paise))||Number(s.price_paise)<0||!["ORDER","COPY","PAGE"].includes(String(s.price_unit)))return send({error:"Invalid service or price."},400);
+      const labels:any={LAMINATION:"Lamination",SPIRAL_BINDING:"Spiral Binding",STAPLING:"Stapling"};
+      const rows=services.map((s:any,i:number)=>({station_id:operator.station_id,service_key:String(s.service_key),label:labels[String(s.service_key)],enabled:s.enabled,price_paise:Number(s.price_paise),price_unit:String(s.price_unit),sort_order:i,updated_at:new Date().toISOString()}));
+      if(rows.length){const saved=await admin.from("qr_print_services").upsert(rows,{onConflict:"station_id,service_key"});if(saved.error)return send({error:"Could not save extra service prices."},500);}
+      const rules=Array.isArray(input.rules)?input.rules.slice(0,2):[];
+      for(const r of rules){if(!["BULK_DISCOUNT","LOYALTY"].includes(String(r.rule_key))||typeof r.enabled!=="boolean"||!r.config||typeof r.config!=="object")return send({error:"Invalid discount rule."},400);
+        if(r.rule_key==="BULK_DISCOUNT"){const min=Number(r.config.minimum_copies),pct=Number(r.config.discount_percent);if(!Number.isInteger(min)||min<2||min>200||!Number.isFinite(pct)||pct<1||pct>50)return send({error:"Bulk discount must be 1–50% for 2–200 copies."},400);}
+        else if(Number(r.config.free_after)!==10)return send({error:"Loyalty reward is fixed at 10 eligible prints."},400);
+      }
+      if(rules.length){const saved=await admin.from("qr_print_pricing_rules").upsert(rules.map((r:any)=>({station_id:operator.station_id,rule_key:r.rule_key,enabled:r.enabled,config:r.config,updated_at:new Date().toISOString()})),{onConflict:"station_id,rule_key"});if(saved.error)return send({error:"Could not save discount rules."},500);}
+      return send({success:true});
+    }
     if (action === "counter-save-settings") {
       // Scoped to this operator's own counter only -- never shared with other counters.
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
