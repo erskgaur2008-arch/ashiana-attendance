@@ -81,7 +81,7 @@ async function getNativeAppInfo() {
 async function installDownloadedApk(fileName) {
   if (!isNativeAndroid()) throw new Error("APK installation is available only in the Android app.");
   const safeName = String(fileName || "").trim();
-  if (!/^[a-zA-Z0-9._-]+\\.apk$/i.test(safeName)) throw new Error("The downloaded APK filename is invalid.");
+  if (!/^[a-zA-Z0-9._-]+\.apk$/i.test(safeName)) throw new Error("The downloaded APK filename is invalid.");
   return await ApkInstaller.installApk({ fileName: safeName });
 }
 
@@ -92,7 +92,7 @@ async function downloadAndInstallApk(url, fileName) {
     throw new Error("APK downloads must come from the official GitHub release.");
   }
   const safeName = String(fileName || "").trim();
-  if (!/^[a-zA-Z0-9._-]+\\.apk$/i.test(safeName)) throw new Error("The APK filename is invalid.");
+  if (!/^[a-zA-Z0-9._-]+\.apk$/i.test(safeName)) throw new Error("The APK filename is invalid.");
   let progressListener = null;
   try {
     progressListener = await Filesystem.addListener("progress", progress => {
