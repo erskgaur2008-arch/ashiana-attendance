@@ -7,6 +7,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/android-apk.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: read
@@ -14,7 +18,7 @@ permissions:
 jobs:
   build-apk:
     name: Build ${{ matrix.role }} APK
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
