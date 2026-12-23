@@ -9,12 +9,14 @@ on:
       - '.github/workflows/android-apk.yml'
       - 'app-updater.js'
       - 'mobile/native-bridge.js'
+      - 'qr-print-counter.html'
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/android-apk.yml'
       - 'app-updater.js'
       - 'mobile/native-bridge.js'
+      - 'qr-print-counter.html'
 
 permissions:
   contents: read
@@ -135,6 +137,8 @@ jobs:
           if [ "$APP_ROLE" = "counter" ]; then
             grep -q "PrintSetu · Counter Portal" mobile/www/index.html
             grep -q "qrcode.min.js" mobile/www/index.html
+            grep -q 'data-view="appupdates"' mobile/www/index.html
+            grep -q 'id="app-updates-launcher"' mobile/www/index.html
             test -s mobile/www/print.html
             test -s mobile/www/passport-photo.js
             test -s mobile/www/favicon.svg
