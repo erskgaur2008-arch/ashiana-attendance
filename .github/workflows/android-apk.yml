@@ -182,15 +182,17 @@ jobs:
           # Keep the Ashiana branding for school apps, but use the dedicated
           # PrintSetu artwork for the isolated Counter APK launcher icon.
           if [ "$APP_ROLE" = "counter" ]; then
-            SRC="printsetu-favicon-192.png"
-            test -s "$SRC" || { echo "::error::Missing dedicated PrintSetu launcher artwork"; exit 1; }
+            ARTWORK="printsetu-counter-launcher.svg"
+            test -s "$ARTWORK" || { echo "::error::Missing dedicated PrintSetu Counter launcher artwork"; exit 1; }
+            # Render the dedicated PrintSetu brand artwork to a transparent
+            # square PNG; do not reuse the website favicon for the APK icon.
+            convert -background none "$ARTWORK" -resize 512x512 /tmp/printsetu-counter-launcher.png
+            SRC="/tmp/printsetu-counter-launcher.png"
+            echo "Using dedicated PrintSetu Counter Portal launcher artwork"
+            test "$(identify -format '%wx%h' "$SRC")" = "512x512"
           else
             SRC="logo 2.png"
-          fi
-          test -s "$SRC"
-          if [ "$APP_ROLE" = "counter" ]; then
-            echo "Using PrintSetu launcher artwork for counter APK"
-            test "$(identify -format '%wx%h' "$SRC")" = "192x192"
+            test -s "$SRC"
           fi
           for spec in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
             DIR="${spec%%:*}"; SIZE="${spec##*:}"; mkdir -p "$RES/$DIR"
