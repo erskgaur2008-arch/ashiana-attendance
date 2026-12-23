@@ -22,7 +22,7 @@ permissions:
 jobs:
   build-apk:
     name: Build ${{ matrix.role }} APK
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -536,7 +536,7 @@ jobs:
     name: Publish APK downloads
     needs: build-apk
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     permissions:
       contents: write
       actions: read
