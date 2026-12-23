@@ -595,9 +595,9 @@ jobs:
       - name: Verify APK archive, package ID, version and signature
         shell: bash
         env:
-          APK_FILE: \${{ matrix.label }}.apk
-          APP_BUILD_NUMBER: \${{ github.run_number }}
-          APP_ROLE: \${{ matrix.role }}
+          APK_FILE: ${{ matrix.label }}.apk
+          APP_BUILD_NUMBER: ${{ github.run_number }}
+          APP_ROLE: ${{ matrix.role }}
         run: |
           set -euo pipefail
           case "$APP_ROLE" in
