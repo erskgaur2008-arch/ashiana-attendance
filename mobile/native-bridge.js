@@ -12,6 +12,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { App } from "@capacitor/app";
 
 const BackgroundGeolocation = registerPlugin("BackgroundGeolocation");
+const ApkInstaller = registerPlugin("ApkInstaller");
 let transportLocationWatcherId = null;
 
 function isNativeAndroid() {
@@ -70,6 +71,49 @@ async function saveBlob(blob, fileName, mimeType = "application/octet-stream") {
     dialogTitle: "Save or share " + safeName,
     files: [result.uri]
   });
+}
+
+async function getNativeAppInfo() {
+  if (!isNativeAndroid()) throw new Error("Native app information is available only in the Android app.");
+  return await App.getInfo();
+}
+
+async function installDownloadedApk(fileName) {
+  if (!isNativeAndroid()) throw new Error("APK installation is available only in the Android app.");
+  const safeName = String(fileName || "").trim();
+  if (!/^[a-zA-Z0-9._-]+\.apk$/i.test(safeName)) throw new Error("The downloaded APK filename is invalid.");
+  return await ApkInstaller.installApk({ fileName: safeName });
+}
+
+async function downloadAndInstallApk(url, fileName) {
+  if (!isNativeAndroid()) throw new Error("APK updates are available only in the Android app.");
+  const parsed = new URL(String(url || ""));
+  if (parsed.protocol !== "https:" || parsed.hostname !== "github.com") {
+    throw new Error("APK downloads must come from the official GitHub release.");
+  }
+  const safeName = String(fileName || "").trim();
+  if (!/^[a-zA-Z0-9._-]+\.apk$/i.test(safeName)) throw new Error("The APK filename is invalid.");
+  let progressListener = null;
+  try {
+    progressListener = await Filesystem.addListener("progress", progress => {
+      window.dispatchEvent(new CustomEvent("ashiana:apk-download-progress", { detail: progress || {} }));
+    });
+    await Filesystem.downloadFile({
+      url: parsed.href,
+      path: safeName,
+      directory: Directory.Cache,
+      progress: true,
+      recursive: true
+    });
+  } finally {
+    try { await progressListener?.remove(); } catch (_) {}
+  }
+  const stat = await Filesystem.stat({ path: safeName, directory: Directory.Cache });
+  if (!Number.isFinite(Number(stat?.size)) || Number(stat.size) < 1024 * 1024) {
+    try { await Filesystem.deleteFile({ path: safeName, directory: Directory.Cache }); } catch (_) {}
+    throw new Error("The downloaded APK is incomplete or invalid. Please retry.");
+  }
+  return await installDownloadedApk(safeName);
 }
 
 async function openUrl(url) {
@@ -541,6 +585,9 @@ window.AshianaNative = Object.freeze({
   stopTransportLocationTracking,
   printHtml,
   saveBlob,
+  getAppInfo: getNativeAppInfo,
+  downloadAndInstallApk,
+  installDownloadedApk,
   openUrl,
   registerPushNotifications,
   getRegisteredPushToken,
