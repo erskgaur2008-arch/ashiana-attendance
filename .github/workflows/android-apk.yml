@@ -219,13 +219,76 @@ jobs:
           import com.getcapacitor.PluginMethod;
           import com.getcapacitor.annotation.CapacitorPlugin;
           import java.io.File;
+          import java.io.FileInputStream;
           import java.io.RandomAccessFile;
+          import java.security.MessageDigest;
+          import java.util.Arrays;
+          import java.util.zip.ZipFile;
+          import android.content.pm.PackageInfo;
+          import android.content.pm.PackageManager;
+          import android.content.pm.Signature;
 
           @CapacitorPlugin(name = "ApkInstaller")
           public class ApkInstallerPlugin extends Plugin {
+              private void validateApk(File apk, long expectedSize, String expectedSha256) throws Exception {
+                  if (!apk.isFile() || apk.length() != expectedSize || expectedSize < 1024 * 1024) {
+                      throw new Exception("Downloaded APK size does not match the official release.");
+                  }
+                  try (ZipFile zip = new ZipFile(apk)) {
+                      if (zip.getEntry("AndroidManifest.xml") == null || zip.getEntry("classes.dex") == null) {
+                          throw new Exception("The downloaded file is not a complete Android APK.");
+                      }
+                  }
+                  MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                  try (FileInputStream input = new FileInputStream(apk)) {
+                      byte[] buffer = new byte[65536];
+                      int count;
+                      while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+                  }
+                  StringBuilder actualHash = new StringBuilder();
+                  for (byte value : digest.digest()) actualHash.append(String.format("%02x", value & 0xff));
+                  if (!actualHash.toString().equalsIgnoreCase(expectedSha256)) {
+                      throw new Exception("APK checksum verification failed. The downloaded file was rejected.");
+                  }
+                  PackageManager manager = getContext().getPackageManager();
+                  int flags = Build.VERSION.SDK_INT >= 28
+                          ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+                  PackageInfo archive = manager.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+                  if (archive == null || !getContext().getPackageName().equals(archive.packageName)) {
+                      throw new Exception("APK package ID does not match this installed application.");
+                  }
+                  PackageInfo installed = manager.getPackageInfo(getContext().getPackageName(), flags);
+                  long archiveVersion = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
+                  long installedVersion = Build.VERSION.SDK_INT >= 28 ? installed.getLongVersionCode() : installed.versionCode;
+                  if (archiveVersion <= installedVersion) {
+                      throw new Exception("This APK is not newer than the installed version. No installation was started.");
+                  }
+                  Signature[] oldSigners = Build.VERSION.SDK_INT >= 28
+                          ? installed.signingInfo.getApkContentsSigners() : installed.signatures;
+                  Signature[] newSigners = Build.VERSION.SDK_INT >= 28
+                          ? archive.signingInfo.getApkContentsSigners() : archive.signatures;
+                  if (oldSigners == null || newSigners == null || oldSigners.length == 0 || oldSigners.length != newSigners.length) {
+                      throw new Exception("Could not verify the APK signing certificate.");
+                  }
+                  boolean[] matched = new boolean[newSigners.length];
+                  for (Signature oldSigner : oldSigners) {
+                      boolean found = false;
+                      for (int i = 0; i < newSigners.length; i++) {
+                          if (!matched[i] && Arrays.equals(oldSigner.toByteArray(), newSigners[i].toByteArray())) {
+                              matched[i] = true;
+                              found = true;
+                              break;
+                          }
+                      }
+                      if (!found) throw new Exception("APK signing certificate differs from the installed app. Update stopped.");
+                  }
+              }
+
               @PluginMethod
               public void installApk(PluginCall call) {
                   String fileName = call.getString("fileName", "");
+                  long expectedSize = call.getLong("expectedSize", -1L);
+                  String expectedSha256 = call.getString("expectedSha256", "");
                   if (fileName.isEmpty() || fileName.contains("/") || fileName.contains("\\\\") || !fileName.toLowerCase().endsWith(".apk")) {
                       call.reject("Invalid APK filename.");
                       return;
@@ -242,17 +305,8 @@ jobs:
                       return;
                   }
                   File apk = new File(getContext().getCacheDir(), fileName);
-                  if (!apk.isFile() || apk.length() < 1024 * 1024) {
-                      call.reject("Downloaded APK is missing or incomplete.");
-                      return;
-                  }
-                  try (RandomAccessFile input = new RandomAccessFile(apk, "r")) {
-                      byte[] signature = new byte[4];
-                      input.readFully(signature);
-                      if (signature[0] != 0x50 || signature[1] != 0x4b) {
-                          call.reject("Downloaded file is not a valid APK archive.");
-                          return;
-                      }
+                  try {
+                      validateApk(apk, expectedSize, expectedSha256);
                       Uri contentUri = FileProvider.getUriForFile(getContext(),
                               getContext().getPackageName() + ".apk-updater.fileprovider", apk);
                       Intent install = new Intent(Intent.ACTION_VIEW);
@@ -263,7 +317,7 @@ jobs:
                       result.put("launched", true);
                       call.resolve(result);
                   } catch (Exception error) {
-                      call.reject("Could not open Android package installer: " + error.getMessage());
+                      call.reject("APK verification or installer launch failed: " + error.getMessage());
                   }
               }
           }
@@ -538,6 +592,32 @@ jobs:
       - name: Rename APK
         shell: bash
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "${{ matrix.label }}.apk"
+      - name: Verify APK archive, package ID, version and signature
+        shell: bash
+        env:
+          APK_FILE: \${{ matrix.label }}.apk
+          APP_BUILD_NUMBER: \${{ github.run_number }}
+          APP_ROLE: \${{ matrix.role }}
+        run: |
+          set -euo pipefail
+          case "$APP_ROLE" in
+            admin) EXPECTED_PACKAGE="com.ashianapublicschool.attendance.admin" ;;
+            staff) EXPECTED_PACKAGE="com.ashianapublicschool.attendance.staff" ;;
+            student) EXPECTED_PACKAGE="com.ashianapublicschool.attendance.student" ;;
+            transport) EXPECTED_PACKAGE="com.ashianapublicschool.attendance.transport" ;;
+            counter) EXPECTED_PACKAGE="com.printsetu.counter" ;;
+            *) echo "::error::Unknown APK role: $APP_ROLE"; exit 1 ;;
+          esac
+          test -s "$APK_FILE"
+          unzip -t "$APK_FILE" >/dev/null
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_FILE"
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK_FILE")"
+          echo "$BADGING" | grep -F "package: name='$EXPECTED_PACKAGE' versionCode='$APP_BUILD_NUMBER' versionName='1.0.$APP_BUILD_NUMBER'"
+          sha256sum "$APK_FILE"
+          echo "APK archive, application ID, version and signing certificate checks passed."
       - name: Upload role-specific APK
         uses: actions/upload-artifact@v6
         with:
