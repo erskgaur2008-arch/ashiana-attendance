@@ -65,6 +65,7 @@ jobs:
           cp event-photo-gallery.js mobile/www/
           cp transport-tracking.js mobile/www/
           cp school-settings.js mobile/www/
+          cp app-updater.js mobile/www/
           cp exam-admit-cards.js mobile/www/
           cp classes-subjects.js mobile/www/
           cp academic-session-rollover.js mobile/www/
@@ -171,7 +172,10 @@ jobs:
               raise SystemExit("Could not find a unique Supabase script insertion point")
           anchor = matches[0]
           bridge = '<script src="./assets/vendor/ashiana-native-bridge.js"></script>'
-          path.write_text(html.replace(anchor, anchor + '\n' + bridge, 1))
+          updater = '<script src="./app-updater.js"></script>'
+          if 'app-updater.js' not in html:
+              html = html.replace(anchor, anchor + '\n' + bridge + '\n' + updater, 1)
+          path.write_text(html)
           PY
       - name: Verify Capacitor environment
         run: npx cap doctor
