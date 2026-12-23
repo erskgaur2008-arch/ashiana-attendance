@@ -338,9 +338,9 @@ jobs:
                   url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
               }
           }
-          allprojects {
-              addCentralMirror(buildscript.repositories)
-              addCentralMirror(repositories)
+          gradle.beforeProject { project ->
+              addCentralMirror(project.buildscript.repositories)
+              addCentralMirror(project.repositories)
           }
           gradle.settingsEvaluated { settings ->
               settings.pluginManagement.repositories.maven {
