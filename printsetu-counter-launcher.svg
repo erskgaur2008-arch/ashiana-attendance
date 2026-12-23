@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="92" fill="#ffffff"/>
+<rect x="12" y="12" width="488" height="488" rx="82" fill="none" stroke="#dce8f7" stroke-width="8"/>
+<path d="M92 205c35-69 93-111 164-111h104c29 0 52 23 52 52v23H225c-43 0-79 18-107 51z" fill="#f58220"/>
+<path d="M112 204c30-66 84-106 151-106h116c20 0 36 16 36 36v12H260c-60 0-104 21-148 58z" fill="#0871c9"/>
+<rect x="164" y="74" width="190" height="126" rx="17" fill="#0756a4"/>
+<rect x="181" y="91" width="156" height="91" rx="8" fill="#ffffff"/>
+<rect x="84" y="182" width="344" height="194" rx="40" fill="#0756a4"/>
+<rect x="111" y="211" width="290" height="137" rx="20" fill="#ffffff"/>
+<rect x="154" y="226" width="204" height="92" rx="9" fill="#f8fbff" stroke="#0b376d" stroke-width="7"/>
+<g fill="#102f5c">
+<rect x="169" y="240" width="22" height="22"/><rect x="194" y="240" width="8" height="8"/><rect x="208" y="240" width="8" height="8"/><rect x="222" y="240" width="22" height="22"/>
+<rect x="169" y="266" width="8" height="8"/><rect x="183" y="266" width="8" height="8"/><rect x="197" y="266" width="22" height="22"/><rect x="225" y="266" width="8" height="8"/><rect x="239" y="266" width="8" height="8"/>
+<rect x="267" y="240" width="8" height="8"/><rect x="281" y="240" width="22" height="22"/><rect x="309" y="240" width="8" height="8"/><rect x="323" y="240" width="22" height="22"/>
+<rect x="267" y="268" width="22" height="22"/><rect x="295" y="268" width="8" height="8"/><rect x="309" y="268" width="8" height="8"/><rect x="323" y="268" width="22" height="22"/>
+</g>
+<path d="M179 328c7-30 29-48 55-48s48 18 55 48" fill="#0756a4"/>
+<circle cx="234" cy="293" r="17" fill="#0756a4"/>
+<text x="256" y="421" text-anchor="middle" font-family="Arial,sans-serif" font-size="66" font-weight="800" font-style="italic" fill="#092d62">Print<tspan fill="#f58220">Setu</tspan></text>
+<rect x="45" y="438" width="422" height="54" rx="27" fill="#0756a4"/>
+<text x="256" y="475" text-anchor="middle" font-family="Arial,sans-serif" font-size="31" font-weight="700" fill="#ffffff">Counter Portal</text>
+</svg>
