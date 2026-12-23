@@ -291,6 +291,39 @@ Deno.serve(async (req) => {
     if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
     const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address,shop_logo_path,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
+    if (action === "counter-create-photocopy") {
+      const fileName = String(input.file_name || "photocopy.jpg").trim().slice(0, 160);
+      const mime = String(input.mime_type || "");
+      const size = Number(input.byte_size);
+      const copies = Math.floor(Number(input.copies ?? 1));
+      const paper = String(input.paper || "A4");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return send({ error: "Please capture a JPG, PNG or WebP document image." }, 400);
+      if (!Number.isFinite(size) || size < 16 || size > MAX_BYTES) return send({ error: "Scanned page must be smaller than 15 MB." }, 400);
+      if (!Number.isFinite(copies) || copies < 1 || copies > 200) return send({ error: "Copies must be between 1 and 200." }, 400);
+      if (!PAPERS.has(paper)) return send({ error: "Invalid paper size." }, 400);
+      const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING");
+      if (!pending.error && (pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please try again later." }, 429);
+      const id = crypto.randomUUID();
+      const safe = fileName.replace(/[^\\w.\\-]+/g, "_").slice(-80) || "photocopy.jpg";
+      const path = id + "/" + safe;
+      const expMin = station.default_expire_minutes;
+      const ins = await admin.from("qr_print_jobs").insert({
+        id, customer_name: "Counter Photocopy", phone: null, file_name: fileName, file_path: path,
+        mime_type: mime, byte_size: Math.floor(size), copies, paper,
+        is_color: input.is_color === true, is_duplex: input.is_duplex === true,
+        note: "Scanned by counter operator", status: "UPLOADING",
+        submitter_hash: await sha256("counter-photocopy|" + operator.id),
+        station_id: station.id, station_name: station.name, source_type: "COUNTER_PHOTOCOPY",
+        expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null
+      });
+      if (ins.error) return send({ error: "Could not create photocopy job." }, 500);
+      const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+      if (signed.error || !signed.data) {
+        await admin.from("qr_print_jobs").delete().eq("id", id);
+        return send({ error: "Could not prepare the scanned page upload." }, 500);
+      }
+      return send({ success: true, job_id: id, path, token: signed.data.token });
+    }
     if (action === "counter-session") {
       let shopLogoUrl: string | null = null;
       if (station.shop_logo_path) {
