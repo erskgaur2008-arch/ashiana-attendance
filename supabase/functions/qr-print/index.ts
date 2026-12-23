@@ -114,11 +114,11 @@ Deno.serve(async (req) => {
     if (token.length < 40 || token.length > 160) return send({ error: "Invalid tracking link" }, 400);
     const tokenHash = await sha256(token);
     const { data: job, error } = await admin.from("qr_print_jobs")
-      .select("status,created_at,started_at,printed_at,station_name,error_message")
+      .select("id,status,created_at,started_at,printed_at,station_name")
       .eq("tracking_token_hash", tokenHash).maybeSingle();
     if (error || !job) return send({ error: "Tracking link not found or expired" }, 404);
     const { data: events } = await admin.from("qr_print_events")
-      .select("event,created_at,detail").eq("job_id", (await admin.from("qr_print_jobs").select("id").eq("tracking_token_hash", tokenHash).maybeSingle()).data?.id || "")
+      .select("event,created_at,detail").eq("job_id", job.id)
       .order("created_at", { ascending: true }).limit(20);
     const safeEvents = (events || []).map((e: any) => ({
       event: String(e.event || "").slice(0, 32),
