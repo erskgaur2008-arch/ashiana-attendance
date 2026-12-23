@@ -101,7 +101,7 @@
       });
       if (!response.ok) throw new Error(response.status === 404 ? "No published APK release was found yet." : "Could not check GitHub Releases (HTTP " + response.status + ").");
       const release = await response.json();
-      const match = String(release.body || "").match(/Build number:\\s*(\\d+)/i);
+      const match = String(release.body || "").match(/Build number:\s*(\d+)/i);
       latestBuild = match ? Number.parseInt(match[1], 10) : 0;
       const asset = Array.isArray(release.assets) ? release.assets.find(item => item.name === assetName) : null;
       if (!latestBuild || !asset || !asset.browser_download_url) throw new Error("The latest release is missing the version number or " + assetName + ".");
@@ -114,7 +114,7 @@
         return;
       }
       setStatus("A new version is available: " + latestVersion + ".\nAPK: " + assetName);
-      notesNode.textContent = String(release.body || "").replace(/^Build number:\\s*\\d+\\s*$/im, "").trim() || "Performance improvements and fixes.";
+      notesNode.textContent = String(release.body || "").replace(/^Build number:\s*\d+\s*$/im, "").trim() || "Performance improvements and fixes.";
       notesNode.hidden = false;
       actionButton.textContent = "Download & Install";
       actionButton.onclick = downloadAndInstall;
