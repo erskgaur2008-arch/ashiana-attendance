@@ -1033,7 +1033,7 @@ main:has(> #login:not(.hidden)) {
 <section id="view-idcard" class="hidden"><div class="panel"><h2>ID card print</h2><p class="muted">Front/back photo chunein, card apne aap crop hoga, A4 par asli size me print karein.</p><iframe id="frame-idcard" class="tool-frame" title="ID card print" data-src="./print.html?tool=id"></iframe></div></section>
 <section id="view-signverify" class="hidden"><div class="panel"><h2>PDF digital signature verify</h2><p class="muted">Aadhaar jaise digitally signed PDF ko yahan chunein. File sirf is browser me check hoti hai, kahin upload nahi hoti.</p>
 <label class="sv-drop" for="sv-file">📄 Signed PDF chunne ke liye tap karein<input id="sv-file" type="file" accept="application/pdf,.pdf" hidden></label>
-<div id="sv-result" aria-live="polite"></div>
+<div id="sv-result" aria-live="polite"></div><button id="sv-clear" type="button" class="sv-btn">🧹 Clear / New PDF</button>
 <details class="sv-trust"><summary>Trusted root certificate (optional)</summary><p class="muted">Agar aapke paas signing authority ka official root certificate (.cer/.crt/.pem) hai, to yahan jodein. Phir chain "Trusted" dikhegi. Ye certificate sirf is browser me save hota hai.</p><input id="sv-root" type="file" accept=".cer,.crt,.pem,.der" multiple><div id="sv-roots" class="muted"></div></details>
 <p class="muted">Dhyan: yeh signature ki mathematical jaanch hai (file badli to nahi) aur certificate chain dikhata hai. Certificate revoke hua ya nahi (OCSP/CRL) online check nahi hota.</p></div></section>
 <section id="view-photo" class="hidden"><div class="panel"><h2>Passport / Stamp / Photo maker</h2><p class="muted">Photo chunein, size select karein, A4 sheet banayein, PDF export ya seedha print karein.</p><div id="photo-root"></div></div></section>
@@ -1110,6 +1110,8 @@ function initSign(){
  const ascii=t=>String(t==null?"":t).replace(/[^\x20-\x7e\u00a0-\u00ff]/g,"?");
  const hexOf=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("");
  let cur=null,prevUrl="";
+ function clearSignVerify(){cur=null;if(prevUrl){URL.revokeObjectURL(prevUrl);prevUrl="";} $("sv-file").value="";$("sv-result").replaceChildren();$("sv-root").value="";}
+ $("sv-clear").onclick=()=>{clearSignVerify();out.innerHTML='<div class="sv-badge ok">Cleared. Choose a new PDF to verify.</div>';};
  async function needPdfLib(){if(window.PDFLib)return;await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf-lib.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("PDF tool load nahi hua."));document.head.appendChild(sc);});}
  async function needPdfJs(){if(!window.pdfjsLib)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="./assets/vendor/pdf.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("PDF tool load nahi hua."));document.head.appendChild(sc);});window.pdfjsLib.GlobalWorkerOptions.workerSrc=new URL("./assets/vendor/pdf.worker.min.js",location.href).href;}
  async function verifiedCopy(buf,name,r){
@@ -1192,7 +1194,7 @@ function initSign(){
   return new Blob([await doc.save()],{type:"application/pdf"});
  }
  $("sv-file").onchange=async e=>{
-  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const f=e.target.files[0];clearSignVerify();if(!f)return;
   out.innerHTML='<div class="sv-badge warn">Jaanch ho rahi hai…</div>';
   try{
    await lib();const buf=await f.arrayBuffer(),r=await window.PdfSignVerify.verifyPdf(buf,load().map(unb64));cur={buf,name:f.name,r};
