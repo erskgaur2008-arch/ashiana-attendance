@@ -12,6 +12,7 @@ import { Geolocation } from "@capacitor/geolocation";
 import { App } from "@capacitor/app";
 
 const BackgroundGeolocation = registerPlugin("BackgroundGeolocation");
+const ApkInstaller = registerPlugin("ApkInstaller");
 let transportLocationWatcherId = null;
 
 function isNativeAndroid() {
@@ -541,6 +542,7 @@ window.AshianaNative = Object.freeze({
   stopTransportLocationTracking,
   printHtml,
   saveBlob,
+  installDownloadedApk,
   openUrl,
   registerPushNotifications,
   getRegisteredPushToken,
