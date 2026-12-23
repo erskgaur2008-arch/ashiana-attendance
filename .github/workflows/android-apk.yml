@@ -328,26 +328,20 @@ jobs:
           cat > "$RUNNER_TEMP/maven-mirror.init.gradle" <<'GRADLE'
           // Put Google's Maven Central mirror ahead of Maven Central to avoid
           // transient HTTP 429 responses from repo.maven.apache.org.
-          def centralMirror = {
-              maven {
+          def addCentralMirror = { repositoryHandler ->
+              repositoryHandler.maven {
                   name = "GoogleMavenCentralMirror"
                   url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
               }
           }
           allprojects {
-              buildscript.repositories {
-                  centralMirror()
-              }
-              repositories {
-                  centralMirror()
-              }
+              addCentralMirror(buildscript.repositories)
+              addCentralMirror(repositories)
           }
           gradle.settingsEvaluated { settings ->
-              settings.pluginManagement.repositories {
-                  maven {
-                      name = "GooglePluginPortalMirror"
-                      url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
-                  }
+              settings.pluginManagement.repositories.maven {
+                  name = "GooglePluginPortalMirror"
+                  url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
               }
           }
           GRADLE
