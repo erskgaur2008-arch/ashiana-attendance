@@ -289,11 +289,14 @@ jobs:
               if end < 0:
                   raise SystemExit("Could not locate Android manifest root")
               xml = xml[:end + 1] + '\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' + xml[end + 1:]
-          if "androidx.core.content.FileProvider" not in xml:
+          authority = package_name + ".apk-updater.fileprovider"
+          # Capacitor may already declare its own FileProvider. Check this updater's
+          # exact authority, not the provider class, and add a separate provider when needed.
+          if authority not in xml:
               provider = """
               <provider
                   android:name="androidx.core.content.FileProvider"
-                  android:authorities="AUTHORITY.apk-updater.fileprovider"
+                  android:authorities="AUTHORITY"
                   android:exported="false"
                   android:grantUriPermissions="true">
                   <meta-data
@@ -301,15 +304,22 @@ jobs:
                       android:resource="@xml/ashiana_apk_file_paths" />
               </provider>
           """
-              xml = xml.replace("</application>", provider.replace("AUTHORITY", package_name) + "\n    </application>", 1)
+              if "</application>" not in xml:
+                  raise SystemExit("Could not locate Android application manifest closing tag")
+              xml = xml.replace("</application>", provider.replace("AUTHORITY", authority) + "\n    </application>", 1)
+          if authority not in xml or "ashiana_apk_file_paths" not in xml:
+              raise SystemExit("APK updater FileProvider manifest registration is missing")
           manifest.write_text(xml)
           resource = Path("android/app/src/main/res/xml")
           resource.mkdir(parents=True, exist_ok=True)
-          (resource / "ashiana_apk_file_paths.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          paths_file = resource / "ashiana_apk_file_paths.xml"
+          paths_file.write_text("""<?xml version="1.0" encoding="utf-8"?>
           <paths xmlns:android="http://schemas.android.com/apk/res/android">
               <cache-path name="apk_updates" path="." />
           </paths>
           """)
+          if not paths_file.is_file():
+              raise SystemExit("APK updater FileProvider paths XML was not created")
           PY
       - name: Set monotonic Android application version
         shell: bash
