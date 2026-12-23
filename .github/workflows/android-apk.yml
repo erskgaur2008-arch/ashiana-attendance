@@ -306,7 +306,7 @@ jobs:
       - name: Set monotonic Android application version
         shell: bash
         env:
-          APP_BUILD_NUMBER: \${{ github.run_number }}
+          APP_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
