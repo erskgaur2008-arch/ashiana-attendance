@@ -17,7 +17,9 @@
   const root = document.documentElement;
   const role = root.dataset.printsetuCounterApp === "true"
     ? "counter"
-    : String(root.dataset.ashianaNativeRole || "").toLowerCase();
+    : root.dataset.ashianaTransportApp === "true"
+      ? "transport"
+      : String(root.dataset.ashianaNativeRole || "").toLowerCase();
   const assetName = ROLE_FILES[role];
   if (!assetName) return;
 
