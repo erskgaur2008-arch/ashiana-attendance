@@ -78,14 +78,19 @@ async function getNativeAppInfo() {
   return await App.getInfo();
 }
 
-async function installDownloadedApk(fileName) {
+async function installDownloadedApk(fileName, validation = {}) {
   if (!isNativeAndroid()) throw new Error("APK installation is available only in the Android app.");
   const safeName = String(fileName || "").trim();
   if (!/^[a-zA-Z0-9._-]+\.apk$/i.test(safeName)) throw new Error("The downloaded APK filename is invalid.");
-  return await ApkInstaller.installApk({ fileName: safeName });
+  const expectedSize = Number(validation.expectedSize || 0);
+  const expectedSha256 = String(validation.expectedSha256 || "").replace(/^sha256:/i, "").toLowerCase();
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 1024 * 1024 || !/^[a-f0-9]{64}$/.test(expectedSha256)) {
+    throw new Error("The release did not provide a valid APK size and SHA-256 checksum. Installation was stopped for safety.");
+  }
+  return await ApkInstaller.installApk({ fileName: safeName, expectedSize, expectedSha256 });
 }
 
-async function downloadAndInstallApk(url, fileName) {
+async function downloadAndInstallApk(url, fileName, validation = {}) {
   if (!isNativeAndroid()) throw new Error("APK updates are available only in the Android app.");
   const parsed = new URL(String(url || ""));
   if (parsed.protocol !== "https:" || parsed.hostname !== "github.com") {
@@ -95,6 +100,7 @@ async function downloadAndInstallApk(url, fileName) {
   if (!/^[a-zA-Z0-9._-]+\.apk$/i.test(safeName)) throw new Error("The APK filename is invalid.");
   let progressListener = null;
   try {
+    try { await Filesystem.deleteFile({ path: safeName, directory: Directory.Cache }); } catch (_) {}
     progressListener = await Filesystem.addListener("progress", progress => {
       window.dispatchEvent(new CustomEvent("ashiana:apk-download-progress", { detail: progress || {} }));
     });
@@ -109,11 +115,12 @@ async function downloadAndInstallApk(url, fileName) {
     try { await progressListener?.remove(); } catch (_) {}
   }
   const stat = await Filesystem.stat({ path: safeName, directory: Directory.Cache });
-  if (!Number.isFinite(Number(stat?.size)) || Number(stat.size) < 1024 * 1024) {
+  const expectedSize = Number(validation.expectedSize || 0);
+  if (!Number.isFinite(Number(stat?.size)) || Number(stat.size) < 1024 * 1024 || !Number.isSafeInteger(expectedSize) || Number(stat.size) !== expectedSize) {
     try { await Filesystem.deleteFile({ path: safeName, directory: Directory.Cache }); } catch (_) {}
-    throw new Error("The downloaded APK is incomplete or invalid. Please retry.");
+    throw new Error("Downloaded APK size does not match the official GitHub release. The unexpected file was deleted; please retry.");
   }
-  return await installDownloadedApk(safeName);
+  return await installDownloadedApk(safeName, validation);
 }
 
 async function openUrl(url) {
