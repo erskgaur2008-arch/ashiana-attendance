@@ -7,10 +7,14 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/android-apk.yml'
+      - 'app-updater.js'
+      - 'mobile/native-bridge.js'
   pull_request:
     branches: [main]
     paths:
       - '.github/workflows/android-apk.yml'
+      - 'app-updater.js'
+      - 'mobile/native-bridge.js'
 
 permissions:
   contents: read
