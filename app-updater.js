@@ -27,7 +27,7 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    #ashiana-app-update-launcher{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:9990;border:0;border-radius:999px;padding:10px 14px;background:#064e3b;color:#fff;font:700 13px system-ui,-apple-system,sans-serif;box-shadow:0 5px 18px #0003;min-height:42px}
+    body:not([data-printsetu-counter-app="true"]) #ashiana-app-update-launcher{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:9990;border:0;border-radius:999px;padding:10px 14px;background:#064e3b;color:#fff;font:700 13px system-ui,-apple-system,sans-serif;box-shadow:0 5px 18px #0003;min-height:42px}
     #ashiana-app-update-modal{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:18px;background:#0f172acc;font-family:system-ui,-apple-system,sans-serif}
     #ashiana-app-update-modal.open{display:flex}
     #ashiana-app-update-card{width:min(100%,420px);max-height:85vh;overflow:auto;background:#fff;color:#0f172a;border-radius:20px;padding:20px;box-shadow:0 20px 60px #0005}
@@ -44,12 +44,15 @@
   `;
   document.head.appendChild(style);
 
-  const launcher = document.createElement("button");
+  const launcher = role === "counter"
+    ? document.getElementById("app-updates-launcher")
+    : document.createElement("button");
+  if (!launcher) return;
   launcher.type = "button";
   launcher.id = "ashiana-app-update-launcher";
   launcher.textContent = "↻ Check for Updates";
   launcher.setAttribute("aria-label", "Check for application updates");
-  document.body.appendChild(launcher);
+  if (role !== "counter") document.body.appendChild(launcher);
 
   modal = document.createElement("div");
   modal.id = "ashiana-app-update-modal";
