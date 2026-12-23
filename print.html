@@ -122,7 +122,7 @@ body.tool .btn2:hover:not(:disabled){background:#e8f4fa}
     </div>
     <div id="ntBox"><label for="nt">Note (optional)</label><textarea id="nt" rows="2" maxlength="400" placeholder="Jaise: sirf page 1 se 5"></textarea></div>
     <button id="send" type="button">Print ke liye bhejein</button>
-    <div id="toolActs" class="hide"><button type="button" id="tPrint">🖨 Print karein</button><button type="button" class="btn2" id="tPdf">⬇ PDF download</button></div>
+    <div id="toolActs" class="hide"><button type="button" id="tPrint">🖨 Print karein</button><button type="button" class="btn2" id="tPdf">⬇ PDF download</button><button type="button" class="btn2 hide" id="tClear">🧹 Clear Photos / New ID Card</button></div>
     </div>
     <div id="out" role="status"></div>
   </div>
@@ -883,11 +883,17 @@ async function toolPdf(){
  }
  return new Blob([await out.save()],{type:"application/pdf"});
 }
-function toolRun(btn,fn){return async()=>{const t=btn.textContent;btn.disabled=true;btn.textContent="Ban raha hai…";try{await fn(await toolPdf());}catch(e){say(e.message||"Kuch galat ho gaya.","err");}btn.disabled=false;btn.textContent=t;};}
+function clearIdCardPhotos(){
+ for(const key of ["front","back"]){const slot=slots[key];for(const item of [slot.bmp,slot.enh]){try{item?.close?.();}catch(_){}}slots[key]={bmp:null,crop:null,rot:0,enh:null,triedEnh:false};}
+ $("fF").value="";$("fB").value="";$("angleF").textContent="0°";$("angleB").textContent="0°";renderId();
+}
+function toolRun(btn,fn){return async()=>{const t=btn.textContent;btn.disabled=true;btn.textContent="Ban raha hai…";try{await fn(await toolPdf());}catch(e){say(e.message||"Kuch galat ho gaya.","err");}finally{btn.disabled=false;btn.textContent=t;}};}
 if(TOOL==="doc"||TOOL==="id"){
  document.body.classList.add("tool");setMode(TOOL);
+ $("tClear").classList.toggle("hide",TOOL!=="id");
+ $("tClear").onclick=()=>{clearIdCardPhotos();say("Photos cleared. Aap naya ID card select kar sakte hain.","ok");};
  $("tPdf").onclick=toolRun($("tPdf"),async b=>{const name=exName((TOOL==="id"?"ID-card":"Document")+".pdf");const native=(()=>{try{return parent?.AshianaNative?.isAndroid?.()?parent.AshianaNative:null;}catch(_){return null;}})();if(native)await native.saveBlob(b,name,"application/pdf");else{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}});
- $("tPrint").onclick=toolRun($("tPrint"),async b=>{const name=exName((TOOL==="id"?"ID-card":"Document")+"-print.pdf");const native=(()=>{try{return parent?.AshianaNative?.isAndroid?.()?parent.AshianaNative:null;}catch(_){return null;}})();if(native){await native.saveBlob(b,name,"application/pdf");return;}const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";fr.src=URL.createObjectURL(b);document.body.append(fr);fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();}catch(_){window.open(fr.src,"_blank");}setTimeout(()=>fr.remove(),60000);};});
+ $("tPrint").onclick=toolRun($("tPrint"),async b=>{const name=exName((TOOL==="id"?"ID-card":"Document")+"-print.pdf");const native=(()=>{try{return parent?.AshianaNative?.isAndroid?.()?parent.AshianaNative:null;}catch(_){return null;}})();if(native){await native.saveBlob(b,name,"application/pdf");if(TOOL==="id"){clearIdCardPhotos();say("✅ Print action complete. ID card photos cleared; ready for the next card.","ok");}return;}const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";const objectUrl=URL.createObjectURL(b);fr.src=objectUrl;document.body.append(fr);fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();if(TOOL==="id"){clearIdCardPhotos();say("✅ Print dialog closed. ID card photos cleared; ready for the next card.","ok");}}catch(_){window.open(fr.src,"_blank");}setTimeout(()=>{fr.remove();URL.revokeObjectURL(objectUrl);},60000);};});
  const tell=()=>{try{parent.postMessage({printTool:TOOL,h:document.documentElement.scrollHeight},location.origin);}catch(_){}};
  new ResizeObserver(tell).observe(document.body);tell();
 }
