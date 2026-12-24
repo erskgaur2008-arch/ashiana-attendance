@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { calculateExtraServicePricing, countDocumentPages, type ConfiguredExtraService } from "./pricing.ts";
+import { choosePrinterForJob } from "./printer-balancing.ts";
 
 // QR se Print.
 // Public actions (no login):  create-upload, finalize  -> used by print.html
@@ -423,19 +424,18 @@ Deno.serve(async (req) => {
       const configuredPool = next.is_color
         ? (Array.isArray(st.selected_color_printers) && st.selected_color_printers.length ? st.selected_color_printers : [st.selected_color_printer])
         : (Array.isArray(st.selected_bw_printers) && st.selected_bw_printers.length ? st.selected_bw_printers : [st.selected_bw_printer]);
-      const validPool = configuredPool.filter((name: any) => typeof name === "string" && printerList.includes(name));
-      let selectedPrinter = next.is_color ? st.selected_color_printer : st.selected_bw_printer;
-      if (st.auto_balance_enabled && validPool.length > 1) {
+      let healthRows: any[] = [], healthAvailable = false;
+      if (st.auto_balance_enabled && configuredPool.length > 1) {
         const health = await admin.from("qr_print_printer_status").select("printer_name,state,queue_length")
-          .eq("station_id", st.id).in("printer_name", validPool);
-        if (!health.error && health.data?.length) {
-          const healthy = health.data.filter((row: any) => ["READY", "PRINTING"].includes(row.state));
-          healthy.sort((x: any, y: any) => Number(x.queue_length || 0) - Number(y.queue_length || 0));
-          selectedPrinter = healthy.length ? healthy[0].printer_name : null;
-        }
+          .eq("station_id", st.id).in("printer_name", configuredPool);
+        healthRows = health.data || [];
+        healthAvailable = !health.error && healthRows.length > 0;
       }
-      if (!selectedPrinter && validPool.length && !st.auto_balance_enabled) selectedPrinter = validPool[0];
-      if (!selectedPrinter || !validPool.includes(selectedPrinter)) selectedPrinter = null;
+      const selectedPrinter = choosePrinterForJob({
+        pool: configuredPool, installed: printerList,
+        primary: next.is_color ? st.selected_color_printer : st.selected_bw_printer,
+        autoBalance: st.auto_balance_enabled === true, healthRows, healthAvailable,
+      });
       if (!selectedPrinter || !printerList.includes(selectedPrinter)) {
         return sendP({ job: null, reason: next.is_color ? "colour-printer-not-configured" : "bw-printer-not-configured" });
       }
