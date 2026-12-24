@@ -67,7 +67,8 @@ async function printFile(job, file) {
   if (ext === ".pdf" || ext === ".jpg" || ext === ".png" || ext === ".webp") {
     if (!existsSync(SUMATRA)) throw new Error("SumatraPDF not found at " + SUMATRA);
     const paper = { A4: "paper=A4", A3: "paper=A3", Legal: "paper=legal" }[job.paper];
-    const settings = [job.copies + "x", job.is_duplex ? "duplexlong" : "simplex", job.is_color ? "color" : "monochrome", paper, "fit"].filter(Boolean).join(",");
+    const scale = ({ fit: "fit", actual: "noscale", shrink: "shrink" })[job.page_scaling] || "fit";
+    const settings = [job.copies + "x", job.is_duplex ? "duplexlong" : "simplex", job.is_color ? "color" : "monochrome", paper, scale].filter(Boolean).join(",");
     await run(SUMATRA, ["-print-to", printer, "-print-settings", settings, "-silent", file]);
   } else if (ext === ".txt") {
     for (let i = 0; i < job.copies; i++) await run("notepad.exe", ["/pt", file, printer]);
