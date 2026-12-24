@@ -204,13 +204,6 @@ Deno.serve(async (req) => {
 
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
     const submitter = await sha256("qr-print|" + ip + "|" + (req.headers.get("user-agent") || ""));
-    const since = new Date(Date.now() - 3600_000).toISOString();
-    const recent = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("submitter_hash", submitter).gte("created_at", since);
-    if (recent.error) return send({ error: "Could not check upload limit" }, 500);
-    if ((recent.count || 0) >= MAX_JOBS_PER_HOUR) return send({ error: "Too many uploads. Please try again later." }, 429);
-    const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING");
-    if (pending.error) return send({ error: "Could not verify print queue capacity. Please try again." }, 503);
-    if ((pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please visit the office." }, 429);
 
     const station = await resolveStation(input.station_id);
     if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
@@ -240,6 +233,16 @@ Deno.serve(async (req) => {
       if (retryUpload.error || !retryUpload.data) return send({ error: "Could not resume this upload. Please retry shortly." }, 503);
       return send({ success: true, job_id: existing.data.id, path: existing.data.file_path, token: retryUpload.data.token, tracking_token: trackingToken, pricing: savedPricing });
     }
+
+    // Apply rate and queue limits only to new requests; retries with the same
+    // idempotency key must always be able to resume an already-created upload.
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const recent = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("submitter_hash", submitter).gte("created_at", since);
+    if (recent.error) return send({ error: "Could not check upload limit" }, 500);
+    if ((recent.count || 0) >= MAX_JOBS_PER_HOUR) return send({ error: "Too many uploads. Please try again later." }, 429);
+    const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING");
+    if (pending.error) return send({ error: "Could not verify print queue capacity. Please try again." }, 503);
+    if ((pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please visit the office." }, 429);
 
     // Rates come only from this counter's server-side configuration. PAGE pricing is
     // rejected until page counts can be derived server-side from the uploaded document.
