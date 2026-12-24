@@ -987,9 +987,10 @@ window.addEventListener("online",drainOfflineQueue);
 
 function showTrackingLinks(items,synced=false){
  const out=$("out");out.replaceChildren();const box=document.createElement("div");box.className="msg ok";
- const title=document.createElement("b");title.textContent=synced?"✅ Offline requests synced and submitted":"✅ Print request submitted";box.append(title);
- const desc=document.createElement("p");desc.textContent="Open a link below to check the live print status.";box.append(desc);
- const queued=items.filter(x=>x.queued);if(queued.length){const q=document.createElement("p");q.textContent=queued.length+" request(s) saved securely on this device. They will sync automatically when internet returns.";box.append(q);}
+ const queued=items.filter(x=>x.queued);
+ const title=document.createElement("b");title.textContent=synced?"✅ Offline requests synced and submitted":queued.length?"💾 Print requests saved on this device":"✅ Print request submitted";box.append(title);
+ const desc=document.createElement("p");desc.textContent=queued.length?"Saved securely on this device. Requests sync automatically when internet returns.":"Open a link below to check the live print status.";box.append(desc);
+ if(queued.length){const q=document.createElement("p");q.textContent=queued.length+" request(s) are waiting for internet access.";box.append(q);}
  if(items.some(x=>x.pricing?.free_print_reward)){const reward=document.createElement("p");reward.textContent="A free basic print reward has been reserved for this request. Optional extra services remain chargeable.";box.append(reward);}
  const prices=items.map(x=>Number(x.pricing?.total_paise||0)).filter(x=>x>0);if(prices.length){const price=document.createElement("p");price.textContent="Server-confirmed extra-service charges: "+(prices.reduce((a,b)=>a+b,0)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});box.append(price);}
  for(const item of items.filter(x=>!x.queued)){const a=document.createElement("a");const u=new URL(location.href);u.searchParams.set("track",item.tracking_token);a.href=u.toString();a.textContent="Track: "+item.file_name;a.style.cssText="display:block;margin:10px 0;font-weight:800;color:#075985;overflow-wrap:anywhere";a.target="_blank";a.rel="noopener";box.append(a);}out.append(box);
