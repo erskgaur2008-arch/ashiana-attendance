@@ -231,8 +231,10 @@ jobs:
           @CapacitorPlugin(name = "ApkInstaller")
           public class ApkInstallerPlugin extends Plugin {
               private void validateApk(File apk, long expectedSize, String expectedSha256) throws Exception {
-                  if (!apk.isFile() || apk.length() != expectedSize || expectedSize < 1024 * 1024) {
-                      throw new Exception("Downloaded APK size does not match the official release.");
+                  // Release asset size is advisory because Android download providers can
+                  // report different stat lengths. SHA-256 below is the integrity authority.
+                  if (!apk.isFile() || apk.length() < 1024 * 1024 || expectedSize < 1024 * 1024) {
+                      throw new Exception("Downloaded APK is incomplete or too small.");
                   }
                   try (ZipFile zip = new ZipFile(apk)) {
                       if (zip.getEntry("AndroidManifest.xml") == null || zip.getEntry("classes.dex") == null) {
