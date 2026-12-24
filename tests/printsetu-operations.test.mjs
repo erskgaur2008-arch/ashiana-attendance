@@ -66,6 +66,9 @@ test("loyalty rewards are hashed, reserved, settled, and released idempotently",
 test("printer telemetry and load balancing exclude unhealthy printers", () => {
   assert.match(agent, /Get-Printer/);
   assert.match(agent, /Get-PrintJob/);
+  assert.match(agent, /DetectedErrorState/);
+  assert.match(agent, /Low paper/);
+  assert.match(agent, /Low toner/);
   assert.match(edge, /qr_print_printer_status/);
   assert.match(edge, /auto_balance_enabled/);
   assert.match(edge, /\["READY", "PRINTING"\]/);
