@@ -31,6 +31,12 @@ jobs:
           node-version: 22
       - name: Run PrintSetu operations regression tests
         run: node --test tests/printsetu-operations.test.mjs
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check PrintSetu Edge Function
+        run: deno check --no-lock supabase/functions/qr-print/index.ts
       - name: Validate dedicated app identity and bundle inputs
         shell: bash
         run: |
