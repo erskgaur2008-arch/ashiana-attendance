@@ -53,7 +53,7 @@ async function listPrinters() {
 
 async function printerTelemetry(printers) {
   if (DRY) return printers.map(name => ({ printer_name: name, state: "READY", queue_length: 0, paper_level_percent: null, toner_level_percent: null, supplies: {}, status_detail: "Dry-run telemetry" }));
-  const script = "Get-Printer | ForEach-Object { $p = $_; $n = @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue).Count; [pscustomobject]@{ name = $p.Name; printer_status = [string]$p.PrinterStatus; work_offline = [bool]$p.WorkOffline; queue_length = [int]$n } } | ConvertTo-Json -Compress";
+  const script = "$wmi = Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue; Get-Printer | ForEach-Object { $p = $_; $n = @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue).Count; $w = $wmi | Where-Object { $_.Name -eq $p.Name } | Select-Object -First 1; $err = [int]($w.DetectedErrorState); $detail = @{ 3 = 'Low paper'; 4 = 'Out of paper'; 5 = 'Low toner'; 6 = 'Out of toner'; 8 = 'Paper jam'; 9 = 'Offline'; 10 = 'Service requested'; 11 = 'Output bin full' }[$err]; [pscustomobject]@{ name = $p.Name; printer_status = [string]$p.PrinterStatus; work_offline = [bool]$p.WorkOffline; detected_error = [string]$detail; queue_length = [int]$n } } | ConvertTo-Json -Compress";
   try {
     const out = await run("powershell.exe", ["-NoProfile", "-Command", script], 20000);
     const parsed = out.trim() ? JSON.parse(out) : [];
@@ -61,7 +61,8 @@ async function printerTelemetry(printers) {
     return rows.filter(row => printers.includes(String(row.name))).map(row => {
       const status = String(row.printer_status || "").toLowerCase();
       const offline = row.work_offline === true || status.includes("offline");
-      const failed = /error|paused|stopped/.test(status);
+      const detail = String(row.detected_error || "").toLowerCase();
+      const failed = /error|paused|stopped|out of paper|out of toner|paper jam|service requested|output bin full/.test(status + " " + detail);
       const queue = Math.max(0, Number(row.queue_length) || 0);
       return {
         printer_name: String(row.name).slice(0, 120),
@@ -70,7 +71,7 @@ async function printerTelemetry(printers) {
         paper_level_percent: null,
         toner_level_percent: null,
         supplies: {},
-        status_detail: status || (offline ? "Offline" : "Status not exposed by driver"),
+        status_detail: [status, detail].filter(Boolean).join(" · ") || (offline ? "Offline" : "Status not exposed by driver"),
       };
     });
   } catch (error) {
