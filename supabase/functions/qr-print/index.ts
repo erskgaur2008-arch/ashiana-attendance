@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
   const cleanFix = (v: unknown) => String(v ?? "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 30);
   const stationSettings = (st: any) => ({ default_expire_minutes: st?.default_expire_minutes ?? null, export_prefix: st?.export_prefix || "", export_suffix: st?.export_suffix || "" });
   const loyaltyPhoneHash = async (phone: unknown) => {
-    const digits = String(phone || "").replace(/\\D/g, "");
+    const digits = String(phone || "").replace(/\D/g, "");
     return digits.length >= 10 && digits.length <= 15 ? await sha256("printsetu-loyalty-v1|" + digits) : null;
   };
   const releaseLoyaltyReward = async (stationId: string, jobId: string) => {
