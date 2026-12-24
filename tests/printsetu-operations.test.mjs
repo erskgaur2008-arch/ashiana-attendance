@@ -104,3 +104,8 @@ test("manual printed confirmation preserves reserved free-print rewards", () => 
   assert.match(edge, /if \(job\.pricing_snapshot\?\.free_print_reward === true\)/);
   assert.match(edge, /The free-print reward could not be confirmed/);
 });
+
+test("Indian +91 phone formatting maps to the same loyalty key", () => {
+  assert.match(edge, /digits\.length === 12 && digits\.startsWith\("91"\)/);
+  assert.match(edge, /normalizeLoyaltyPhone\(phone\)/);
+});
