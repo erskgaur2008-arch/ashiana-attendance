@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { calculateExtraServicePricing, countDocumentPages, type ConfiguredExtraService } from "./pricing.ts";
 
 // QR se Print.
 // Public actions (no login):  create-upload, finalize  -> used by print.html
@@ -262,21 +263,19 @@ Deno.serve(async (req) => {
         .eq("station_id", station.id).in("service_key", requestedServiceKeys).eq("enabled", true);
       if (configuredError) return send({ error: "Could not verify extra-service prices. Please try again." }, 503);
       if ((configured || []).length !== requestedServiceKeys.length) return send({ error: "One selected extra service is no longer available. Refresh and try again." }, 409);
-      if ((configured || []).some((v: any) => v.price_unit === "PAGE")) {
-        return send({ error: "This counter has a per-page service. Please ask the counter operator to confirm the page count and price." }, 409);
-      }
-      if ((configured || []).some((v: any) => !["ORDER", "COPY"].includes(v.price_unit) || !Number.isSafeInteger(Number(v.price_paise)) || Number(v.price_paise) < 0)) {
+      if ((configured || []).some((v: any) => !["ORDER", "COPY", "PAGE"].includes(v.price_unit) || !Number.isSafeInteger(Number(v.price_paise)) || Number(v.price_paise) < 0)) {
         return send({ error: "The counter's saved service price is invalid. Please contact the counter operator." }, 503);
       }
       selectedServices = (configured || []).map((v: any) => {
-        const quantity = v.price_unit === "COPY" ? copies : 1;
+        const quantity = v.price_unit === "PAGE" ? 0 : v.price_unit === "COPY" ? copies : 1;
         const amount = Number(v.price_paise) * quantity;
         servicesSubtotal += amount;
         return { service_key: v.service_key, label: v.label, price_paise: Number(v.price_paise), price_unit: v.price_unit, quantity, total_paise: amount };
       });
       if (!Number.isSafeInteger(servicesSubtotal) || servicesSubtotal < 0) return send({ error: "The configured service total is too large to calculate safely." }, 503);
     }
-    const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal, free_print_reward: false };
+    const pageCountPending = selectedServices.some((service: any) => service.price_unit === "PAGE");
+    const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal, page_count: null, page_count_pending: pageCountPending, free_print_reward: false };
 
     const id = crypto.randomUUID();
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
@@ -329,8 +328,8 @@ Deno.serve(async (req) => {
   if (action === "finalize") {
     const id = String(input.job_id || "");
     if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,mime_type,byte_size,status,station_id").eq("id", id).maybeSingle();
-    if (job?.status === "PENDING") return send({ success: true, already_finalized: true });
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,mime_type,byte_size,status,station_id,copies,service_options,pricing_snapshot").eq("id", id).maybeSingle();
+    if (job?.status === "PENDING") return send({ success: true, already_finalized: true, pricing: job.pricing_snapshot || {} });
     if (!job || job.status !== "UPLOADING") return send({ error: "Upload not found" }, 404);
     const fail = async (msg: string, code = 400) => {
       if (job.station_id) await releaseLoyaltyReward(job.station_id, id);
@@ -338,20 +337,34 @@ Deno.serve(async (req) => {
       await admin.from("qr_print_jobs").delete().eq("id", id);
       return send({ error: msg }, code);
     };
-    const signed = await admin.storage.from(BUCKET).createSignedUrl(job.file_path, 60);
-    if (signed.error || !signed.data) return fail("File was not uploaded. Please try again.");
-    let head: Uint8Array;
-    try {
-      const r = await fetch(signed.data.signedUrl, { headers: { Range: "bytes=0-15" } });
-      if (!r.ok) return fail("File was not uploaded. Please try again.");
-      head = new Uint8Array(await r.arrayBuffer());
-    } catch { return fail("Could not verify the file. Please try again.", 500); }
-    if (!head.length || !signatureOk(job.mime_type, head)) return fail("File content does not match its type.");
-    const upd = await admin.from("qr_print_jobs").update({ status: "PENDING" }).eq("id", id).eq("status", "UPLOADING");
+    const { data: uploadedFile, error: downloadError } = await admin.storage.from(BUCKET).download(job.file_path);
+    if (downloadError || !uploadedFile) return fail("File was not uploaded. Please try again.");
+    const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
+    if (bytes.byteLength !== Number(job.byte_size)) return fail("Uploaded file size does not match the request.");
+    if (!bytes.length || !signatureOk(job.mime_type, bytes.subarray(0, 16))) return fail("File content does not match its type.");
+    const configuredServices = Array.isArray(job.service_options) ? job.service_options as ConfiguredExtraService[] : [];
+    const needsPageCount = configuredServices.some((service) => service.price_unit === "PAGE");
+    let pageCount = 1;
+    if (needsPageCount) {
+      try { pageCount = await countDocumentPages(job.mime_type, bytes); }
+      catch (error) { return fail(error instanceof Error ? error.message : "Could not calculate the document page count."); }
+    }
+    let calculated;
+    try { calculated = calculateExtraServicePricing(configuredServices, Number(job.copies) || 1, pageCount); }
+    catch (error) { return fail(error instanceof Error ? error.message : "Could not calculate the extra-service price.", 503); }
+    const pricingSnapshot = {
+      currency: "INR", services: calculated.services, services_subtotal_paise: calculated.subtotal_paise,
+      total_paise: calculated.subtotal_paise, page_count: needsPageCount ? pageCount : null,
+      page_count_pending: false, free_print_reward: job.pricing_snapshot?.free_print_reward === true,
+    };
+    const upd = await admin.from("qr_print_jobs").update({
+      status: "PENDING", service_options: calculated.services, subtotal_paise: calculated.subtotal_paise,
+      discount_paise: 0, total_paise: calculated.subtotal_paise, pricing_snapshot: pricingSnapshot,
+    }).eq("id", id).eq("status", "UPLOADING");
     if (upd.error) return send({ error: "Could not save your request" }, 500);
     const meta = await admin.from("qr_print_jobs").select("customer_name,file_name,station_name,station_id").eq("id", id).maybeSingle();
     await admin.from("qr_print_events").insert({ job_id: id, customer_name: meta.data?.customer_name, file_name: meta.data?.file_name, station_name: meta.data?.station_name, station_id: meta.data?.station_id || null, event: "UPLOADED" });
-    return send({ success: true });
+    return send({ success: true, pricing: pricingSnapshot });
   }
 
   /* ---------------- Print agent (school computer) ---------------- */
