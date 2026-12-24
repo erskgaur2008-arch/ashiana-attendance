@@ -981,7 +981,7 @@ async function drainOfflineQueue(){
   for(const record of jobs){if(!navigator.onLine)break;try{synced.push(await submitOfflineRecord(record));await offlineDelete(record.id);sent++;}catch(error){if(!isNetworkFailure(error))await offlineDelete(record.id);else break;}}
   if(sent)showTrackingLinks(synced,true);
  }catch(error){console.warn("PrintSetu offline sync:",error);}
- finally{offlineSyncBusy=false;}
+ finally{offlineSyncBusy=false;if(navigator.onLine)window.setTimeout(async()=>{try{if((await offlineGetAll()).length)drainOfflineQueue();}catch(_){}},30000);}
 }
 window.addEventListener("online",drainOfflineQueue);
 
