@@ -50,7 +50,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check PrintSetu Edge Function
-        run: deno check --no-lock supabase/functions/qr-print/index.ts
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/qr-print/index.ts
       - name: Validate loyalty migration and idempotent transactions
         run: |
           sudo apt-get update
