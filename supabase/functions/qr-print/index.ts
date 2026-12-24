@@ -372,7 +372,10 @@ Deno.serve(async (req) => {
       for (const j of stuck.data || []) {
         const recovered = await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Agent did not report back (timed out)", release: false }).eq("id", j.id).eq("station_id", st.id).eq("status", "PRINTING").select("id").maybeSingle();
         if (recovered.error) return sendP({ job: null, reason: "timeout-recovery-unavailable" });
-        if (recovered.data) await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, station_id: st.id, detail: "Agent did not report back (timed out)" });
+        if (recovered.data) {
+          await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, station_id: st.id, detail: "Agent did not report back (timed out)" });
+          await releaseLoyaltyReward(st.id, j.id);
+        }
       }
       await sweepExpired();
       const keepDays = ({ DAYS_7: 7, DAYS_30: 30 } as Record<string, number>)[retention];
@@ -724,8 +727,9 @@ Deno.serve(async (req) => {
   if (action === "admin-list") {
     await sweepExpired();
     // Drop abandoned uploads (never finalized) older than 1 hour.
-    const stale = await admin.from("qr_print_jobs").select("id,file_path").eq("status", "UPLOADING").lt("created_at", new Date(Date.now() - 3600_000).toISOString()).limit(100);
+    const stale = await admin.from("qr_print_jobs").select("id,file_path,station_id").eq("status", "UPLOADING").lt("created_at", new Date(Date.now() - 3600_000).toISOString()).limit(100);
     if (stale.data?.length) {
+      for (const j of stale.data) if (j.station_id) await releaseLoyaltyReward(j.station_id, j.id);
       await admin.storage.from(BUCKET).remove(stale.data.map((j: any) => j.file_path));
       await admin.from("qr_print_jobs").delete().in("id", stale.data.map((j: any) => j.id));
     }
@@ -850,7 +854,7 @@ Deno.serve(async (req) => {
 
   const id = String(input.id || "");
   if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", id).maybeSingle();
+  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", id).maybeSingle();
   if (!job) return send({ error: "Job not found" }, 404);
 
   if (action === "signed-url") {
@@ -864,6 +868,7 @@ Deno.serve(async (req) => {
     const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", id);
     if (!error) {
       await ev("MARKED_PRINTED", "Marked printed manually by admin");
+      await settleLoyaltyAndEarn(job);
       const { data: st } = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
       if ((st?.file_retention === "NOW" || job.expire_minutes === 0) && !job.file_deleted_at) await purgeFiles([job], "Deleted right after printing (setting)");
     }
@@ -897,6 +902,7 @@ Deno.serve(async (req) => {
   }
   // delete-job
   await ev("DELETED");
+  if (job.station_id) await releaseLoyaltyReward(job.station_id, job.id);
   await admin.storage.from(BUCKET).remove([job.file_path]);
   const { error } = await admin.from("qr_print_jobs").delete().eq("id", id);
   return error ? send({ error: "Could not delete job" }, 500) : send({ success: true });
