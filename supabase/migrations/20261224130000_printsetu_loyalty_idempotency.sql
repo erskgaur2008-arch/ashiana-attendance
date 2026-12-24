@@ -37,8 +37,8 @@ declare
 begin
   select * into v_job from public.qr_print_jobs
     where id = p_job_id and station_id = p_station_id for update;
-  if not found or v_job.status <> 'UPLOADING' then
-    return jsonb_build_object('reserved', false, 'reason', 'job_not_uploading');
+  if not found or v_job.status not in ('UPLOADING','PENDING','FAILED') then
+    return jsonb_build_object('reserved', false, 'reason', 'job_not_reservable');
   end if;
   if p_phone_hash is null or length(p_phone_hash) <> 64 then
     return jsonb_build_object('reserved', false, 'reason', 'invalid_customer_key');
@@ -46,8 +46,8 @@ begin
 
   select * into v_redemption from public.qr_print_loyalty_redemptions
     where job_id = p_job_id for update;
-  if found then
-    return jsonb_build_object('reserved', v_redemption.status in ('RESERVED','REDEEMED'), 'status', v_redemption.status);
+  if found and v_redemption.status in ('RESERVED','REDEEMED') then
+    return jsonb_build_object('reserved', true, 'status', v_redemption.status);
   end if;
 
   insert into public.qr_print_loyalty_accounts(station_id, phone_hash)
@@ -59,8 +59,13 @@ begin
     return jsonb_build_object('reserved', false, 'reason', 'no_free_print_available');
   end if;
 
-  insert into public.qr_print_loyalty_redemptions(job_id, station_id, phone_hash, status)
-    values (p_job_id, p_station_id, p_phone_hash, 'RESERVED');
+  if found then
+    update public.qr_print_loyalty_redemptions set status = 'RESERVED', updated_at = now()
+      where job_id = p_job_id and status = 'RELEASED';
+  else
+    insert into public.qr_print_loyalty_redemptions(job_id, station_id, phone_hash, status)
+      values (p_job_id, p_station_id, p_phone_hash, 'RESERVED');
+  end if;
   update public.qr_print_loyalty_accounts
     set free_prints_redeemed = free_prints_redeemed + 1, updated_at = now()
     where id = v_account.id;
