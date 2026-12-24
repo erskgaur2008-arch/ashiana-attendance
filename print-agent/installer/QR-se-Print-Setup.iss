@@ -65,8 +65,15 @@ var
 
 procedure InitializeWizard;
 begin
-  KeyPage := CreateInputQueryPage(wpSelectDir, 'Enter Agent Key (Provided by Company)', '', '');
+  KeyPage := CreateInputQueryPage(wpSelectDir, 'Enter Agent Key (Provided by Company)', 'Leave blank if updating an existing installation.', '');
   KeyPage.Add('', False);
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  if (PageID = KeyPage.ID) and FileExists(ExpandConstant('{app}\config.json')) then
+    Result := True;
 end;
 
 function KeyLooksValid(const K: String): Boolean;
