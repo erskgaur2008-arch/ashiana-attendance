@@ -33,8 +33,12 @@
     #ashiana-app-update-card{width:min(100%,420px);max-height:85vh;overflow:auto;background:#fff;color:#0f172a;border-radius:20px;padding:20px;box-shadow:0 20px 60px #0005}
     #ashiana-app-update-card h2{font-size:20px;font-weight:800;margin:0 0 6px}
     #ashiana-app-update-card p{font-size:13px;line-height:1.5;color:#475569;margin:8px 0}
-    #ashiana-app-update-status{margin:14px 0;padding:12px;border-radius:12px;background:#f1f5f9;color:#334155;font-size:13px;line-height:1.5;white-space:pre-wrap}
-    #ashiana-app-update-notes{max-height:150px;overflow:auto;white-space:pre-wrap;font-size:12px;color:#475569;background:#f8fafc;border-radius:10px;padding:10px}
+    #ashiana-app-update-status{margin:14px 0 8px;padding:12px;border-radius:12px;background:#f1f5f9;color:#334155;font-size:14px;line-height:1.45;white-space:normal}
+    #ashiana-app-update-progress{height:8px;margin:10px 0 4px;overflow:hidden;border-radius:999px;background:#e2e8f0}
+    #ashiana-app-update-progress[hidden]{display:none}
+    #ashiana-app-update-progress-bar{height:100%;width:0;background:#0284c7;border-radius:999px;transition:width .2s ease}
+    #ashiana-app-update-progress-label{font-size:12px;color:#475569;text-align:right;margin:0 0 8px}
+    #ashiana-app-update-notes{display:none!important}
     #ashiana-app-update-actions{display:flex;gap:9px;margin-top:16px}
     #ashiana-app-update-actions button{flex:1;border:0;border-radius:11px;padding:12px 10px;font-weight:750;font-size:13px;min-height:44px}
     #ashiana-app-update-primary{background:#047857;color:#fff}
@@ -63,7 +67,9 @@
     <section id="ashiana-app-update-card">
       <h2 id="ashiana-app-update-title">Application Updates</h2>
       <p id="ashiana-app-update-current"></p>
-      <div id="ashiana-app-update-status" role="status" aria-live="polite">Ready to check for updates.</div>
+      <div id="ashiana-app-update-status" role="status" aria-live="polite">Checking for updates…</div>
+      <div id="ashiana-app-update-progress" hidden><div id="ashiana-app-update-progress-bar"></div></div>
+      <p id="ashiana-app-update-progress-label" hidden></p>
       <div id="ashiana-app-update-notes" hidden></div>
       <div id="ashiana-app-update-actions">
         <button type="button" id="ashiana-app-update-close">Close</button>
@@ -75,8 +81,24 @@
   actionButton = modal.querySelector("#ashiana-app-update-primary");
   const currentNode = modal.querySelector("#ashiana-app-update-current");
   const notesNode = modal.querySelector("#ashiana-app-update-notes");
+  const progressNode = modal.querySelector("#ashiana-app-update-progress");
+  const progressBar = modal.querySelector("#ashiana-app-update-progress-bar");
+  const progressLabel = modal.querySelector("#ashiana-app-update-progress-label");
 
   function setStatus(message) { statusNode.textContent = String(message || ""); }
+  function setProgress(percent) {
+    const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    progressNode.hidden = false;
+    progressLabel.hidden = false;
+    progressBar.style.width = value + "%";
+    progressLabel.textContent = value + "%";
+  }
+  function hideProgress() {
+    progressNode.hidden = true;
+    progressLabel.hidden = true;
+    progressBar.style.width = "0%";
+    progressLabel.textContent = "";
+  }
   function setBusy(value) { busy = Boolean(value); actionButton.disabled = busy; }
   function close() { if (!busy) modal.classList.remove("open"); }
   modal.querySelector("#ashiana-app-update-close").addEventListener("click", close);
@@ -84,6 +106,7 @@
   launcher.addEventListener("click", async () => {
     modal.classList.add("open");
     notesNode.hidden = true;
+    hideProgress();
     actionButton.textContent = "Check for Updates";
     actionButton.onclick = checkForUpdates;
     setStatus("Checking the latest published version…");
@@ -116,13 +139,13 @@
         actionButton.onclick = checkForUpdates;
         return;
       }
-      setStatus("A new version is available: " + latestVersion + ".\nAPK: " + assetName);
-      notesNode.textContent = String(release.body || "").replace(/^Build number:\s*\d+\s*$/im, "").trim() || "Performance improvements and fixes.";
-      notesNode.hidden = false;
+      setStatus("New version available: " + latestVersion);
+      notesNode.hidden = true;
       actionButton.textContent = "Download & Install";
       actionButton.onclick = downloadAndInstall;
     } catch (error) {
-      setStatus(error?.message || "Update check failed. Please try again.");
+      console.error("[AppUpdater] Update check failed:", error);
+      setStatus("Couldn't check for updates. Please try again.");
       actionButton.textContent = "Try Again";
       actionButton.onclick = checkForUpdates;
     } finally {
@@ -136,12 +159,13 @@
     if (!latestAsset || !latestBuild) return checkForUpdates();
     setBusy(true);
     const fileName = "app-update-" + role + "-" + latestBuild + ".apk";
-    setStatus("Downloading " + assetName + "… Keep the app open until the download finishes.");
+    setStatus("Downloading update…");
+    setProgress(0);
     const onProgress = event => {
       const detail = event?.detail || {};
       const total = Number(detail.total || 0);
       const loaded = Number(detail.bytes || 0);
-      if (total > 0) setStatus("Downloading update… " + Math.min(100, Math.round(loaded / total * 100)) + "%");
+      if (total > 0) setProgress((loaded / total) * 100);
     };
     window.addEventListener("ashiana:apk-download-progress", onProgress);
     try {
@@ -152,12 +176,15 @@
         actionButton.textContent = "Continue Installation";
         actionButton.onclick = continueInstall;
       } else {
-        setStatus("Android installer opened. Follow the Android confirmation to finish updating.");
+        setProgress(100);
+        setStatus("Download complete. Opening installer…");
         actionButton.textContent = "Done";
         actionButton.onclick = close;
       }
     } catch (error) {
-      setStatus(error?.message || "Download or installation could not be started. Please retry.");
+      console.error("[AppUpdater] APK download/install failed:", error);
+      hideProgress();
+      setStatus("Download failed. Please tap Retry Download.");
       actionButton.textContent = "Retry Download";
       actionButton.onclick = downloadAndInstall;
     } finally {
@@ -177,12 +204,13 @@
         actionButton.onclick = continueInstall;
       } else {
         pendingFileName = "";
-        setStatus("Android installer opened. Follow the Android confirmation to finish updating.");
+        setStatus("Opening installer…");
         actionButton.textContent = "Done";
         actionButton.onclick = close;
       }
     } catch (error) {
-      setStatus(error?.message || "Could not open the Android installer. Please retry.");
+      console.error("[AppUpdater] APK installation failed:", error);
+      setStatus("Couldn't open the installer. Please try again.");
       actionButton.textContent = "Retry Installation";
       actionButton.onclick = continueInstall;
     } finally {
