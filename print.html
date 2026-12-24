@@ -979,15 +979,15 @@ async function drainOfflineQueue(){
  try{
   const jobs=await offlineGetAll();let sent=0;const synced=[];
   for(const record of jobs){if(!navigator.onLine)break;try{synced.push(await submitOfflineRecord(record));await offlineDelete(record.id);sent++;}catch(error){if(!isNetworkFailure(error))await offlineDelete(record.id);else break;}}
-  if(sent){showTrackingLinks(synced);say("✅ Internet wapas aa gaya. "+sent+" saved print request(s) automatically submit ho gayi. Tracking links are ready below.","ok");}
+  if(sent)showTrackingLinks(synced,true);
  }catch(error){console.warn("PrintSetu offline sync:",error);}
  finally{offlineSyncBusy=false;}
 }
 window.addEventListener("online",drainOfflineQueue);
 
-function showTrackingLinks(items){
+function showTrackingLinks(items,synced=false){
  const out=$("out");out.replaceChildren();const box=document.createElement("div");box.className="msg ok";
- const title=document.createElement("b");title.textContent="✅ Print request submitted";box.append(title);
+ const title=document.createElement("b");title.textContent=synced?"✅ Offline requests synced and submitted":"✅ Print request submitted";box.append(title);
  const desc=document.createElement("p");desc.textContent="Open a link below to check the live print status.";box.append(desc);
  const queued=items.filter(x=>x.queued);if(queued.length){const q=document.createElement("p");q.textContent=queued.length+" request(s) saved securely on this device. They will sync automatically when internet returns.";box.append(q);}
  if(items.some(x=>x.pricing?.free_print_reward)){const reward=document.createElement("p");reward.textContent="A free basic print reward has been reserved for this request. Optional extra services remain chargeable.";box.append(reward);}
