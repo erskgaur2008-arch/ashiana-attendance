@@ -40,7 +40,7 @@ declare
 begin
   select * into v_job from public.qr_print_jobs
     where id = p_job_id and station_id = p_station_id for update;
-  if not found or v_job.status not in ('UPLOADING','PENDING','FAILED') then
+  if not found or v_job.status not in ('UPLOADING','PENDING','FAILED','PRINTING') then
     return jsonb_build_object('reserved', false, 'reason', 'job_not_reservable');
   end if;
   if p_phone_hash is null or length(p_phone_hash) <> 64 or v_job.loyalty_phone_hash is distinct from p_phone_hash then
