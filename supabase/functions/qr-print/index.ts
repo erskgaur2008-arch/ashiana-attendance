@@ -616,7 +616,7 @@ Deno.serve(async (req) => {
     }
     const jobId = String(input.id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request." }, 400);
-    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,pricing_snapshot,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
     if (!job) return send({ error: "This request does not belong to your counter." }, 404);
     const log = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, station_id: job.station_id || null, detail: detail || null });
     if (action === "counter-signed-url") {
@@ -643,8 +643,17 @@ Deno.serve(async (req) => {
     if (action === "counter-reprint") {
       if (!["PRINTED", "FAILED"].includes(job.status) || job.file_deleted_at) return send({ error: "This request cannot be reprinted because it is not finished or its file was deleted." }, 400);
       const { error } = await admin.from("qr_print_jobs").update({ status: "PENDING", release: true, error_message: null, printed_at: null }).eq("id", job.id).eq("station_id", operator.station_id);
-      if (!error) await log("REPRINT", "Re-queued by counter user " + operator.display_name);
-      return error ? send({ error: "Could not re-queue request." }, 500) : send({ success: true });
+      if (error) return send({ error: "Could not re-queue request." }, 500);
+      if (job.pricing_snapshot?.free_print_reward === true && job.phone) {
+        const phoneHash = await loyaltyPhoneHash(job.phone);
+        const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: operator.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+        if (reserved.error || reserved.data?.reserved !== true) {
+          await admin.from("qr_print_jobs").update({ status: "FAILED", release: false, error_message: "Free-print reward could not be re-reserved. Please create a new request." }).eq("id", job.id).eq("station_id", operator.station_id);
+          return send({ error: "Free-print reward could not be re-reserved. Please create a new request." }, 409);
+        }
+      }
+      await log("REPRINT", "Re-queued by counter user " + operator.display_name);
+      return send({ success: true });
     }
   }
 
@@ -900,8 +909,17 @@ Deno.serve(async (req) => {
     if (job.file_deleted_at) return send({ error: "The file was deleted after printing, so it cannot be reprinted. Ask the customer to send it again." }, 410);
     if (!job.station_id) return send({ error: "This job has no counter. Move it to a counter first." }, 400);
     const { error } = await admin.from("qr_print_jobs").update({ status: "PENDING", release: true, error_message: null, printed_at: null }).eq("id", id);
-    if (!error) await ev("REPRINT", "Re-queued by admin");
-    return error ? send({ error: "Could not update job" }, 500) : send({ success: true });
+    if (error) return send({ error: "Could not update job" }, 500);
+    if (job.pricing_snapshot?.free_print_reward === true && job.phone) {
+      const phoneHash = await loyaltyPhoneHash(job.phone);
+      const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: job.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+      if (reserved.error || reserved.data?.reserved !== true) {
+        await admin.from("qr_print_jobs").update({ status: "FAILED", release: false, error_message: "Free-print reward could not be re-reserved. Please create a new request." }).eq("id", id);
+        return send({ error: "Free-print reward could not be re-reserved. Please create a new request." }, 409);
+      }
+    }
+    await ev("REPRINT", "Re-queued by admin");
+    return send({ success: true });
   }
   // delete-job
   await ev("DELETED");
