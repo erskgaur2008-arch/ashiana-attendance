@@ -977,9 +977,9 @@ async function drainOfflineQueue(){
  if(offlineSyncBusy||!navigator.onLine||!resolvedStationId||TOOL||trackingToken)return;
  offlineSyncBusy=true;
  try{
-  const jobs=await offlineGetAll();let sent=0;
-  for(const record of jobs){if(!navigator.onLine)break;try{await submitOfflineRecord(record);await offlineDelete(record.id);sent++;}catch(error){if(!isNetworkFailure(error))await offlineDelete(record.id);else break;}}
-  if(sent&&$("out"))say("✅ Internet wapas aa gaya. "+sent+" saved print request(s) automatically submit ho gayi.","ok");
+  const jobs=await offlineGetAll();let sent=0;const synced=[];
+  for(const record of jobs){if(!navigator.onLine)break;try{synced.push(await submitOfflineRecord(record));await offlineDelete(record.id);sent++;}catch(error){if(!isNetworkFailure(error))await offlineDelete(record.id);else break;}}
+  if(sent){showTrackingLinks(synced);say("✅ Internet wapas aa gaya. "+sent+" saved print request(s) automatically submit ho gayi. Tracking links are ready below.","ok");}
  }catch(error){console.warn("PrintSetu offline sync:",error);}
  finally{offlineSyncBusy=false;}
 }
