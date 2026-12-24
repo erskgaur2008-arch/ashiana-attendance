@@ -111,7 +111,11 @@ Deno.serve(async (req) => {
       .select("service_key,label,enabled,price_paise,price_unit,sort_order")
       .eq("station_id", st.id).eq("enabled", true).order("sort_order");
     if (servicesError) return send({ error: "Could not load this counter's services." }, 503);
-    return send({ id: st.id, name: st.name, settings: stationSettings(st), services: services || [] });
+    const { data: loyaltyRule, error: loyaltyError } = await admin.from("qr_print_pricing_rules")
+      .select("enabled,config").eq("station_id", st.id).eq("rule_key", "LOYALTY").maybeSingle();
+    if (loyaltyError) return send({ error: "Could not load this counter's loyalty settings." }, 503);
+    return send({ id: st.id, name: st.name, settings: stationSettings(st), services: services || [],
+      loyalty: { enabled: loyaltyRule?.enabled === true, free_after: Math.max(1, Math.min(100, Number(loyaltyRule?.config?.free_after) || 10)) } });
   }
   if (action === "track-status") {
     const token = String(input.tracking_token || "").trim();
@@ -147,6 +151,8 @@ Deno.serve(async (req) => {
   if (action === "create-upload") {
     const name = String(input.customer_name || "").trim();
     const phone = String(input.phone || "").trim().slice(0, 20);
+    const phoneDigits = phone.replace(/\D/g, "");
+    const redeemLoyalty = input.redeem_loyalty === true;
     const fileName = String(input.file_name || "").trim().slice(0, 200);
     const mime = String(input.mime_type || "");
     const size = Number(input.byte_size);
@@ -184,6 +190,15 @@ Deno.serve(async (req) => {
     const station = await resolveStation(input.station_id);
     if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
     if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
+    let loyaltyEnabled = false, loyaltyFreeAfter = 10;
+    const { data: loyaltyRule, error: loyaltyRuleError } = await admin.from("qr_print_pricing_rules")
+      .select("enabled,config").eq("station_id", station.id).eq("rule_key", "LOYALTY").maybeSingle();
+    if (loyaltyRuleError) return send({ error: "Could not verify loyalty settings." }, 503);
+    loyaltyEnabled = loyaltyRule?.enabled === true;
+    loyaltyFreeAfter = Math.max(1, Math.min(100, Number(loyaltyRule?.config?.free_after) || 10));
+    if (redeemLoyalty && (!loyaltyEnabled || phoneDigits.length < 10 || phoneDigits.length > 15)) {
+      return send({ error: "Enter a valid phone number and ensure the counter's loyalty programme is enabled." }, 400);
+    }
 
     // Stable client idempotency keys make retries safe after a dropped connection.
     const existing = await admin.from("qr_print_jobs")
@@ -224,7 +239,7 @@ Deno.serve(async (req) => {
         return { service_key: v.service_key, label: v.label, price_paise: Number(v.price_paise), price_unit: v.price_unit, quantity, total_paise: amount };
       });
     }
-    const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal };
+    const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal, free_print_reward: false };
 
     const id = crypto.randomUUID();
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
@@ -250,8 +265,19 @@ Deno.serve(async (req) => {
       }
       return send({ error: "Could not start upload. Please retry shortly." }, 503);
     }
+    if (redeemLoyalty) {
+      const phoneHash = await sha256("printsetu-loyalty-v1|" + phoneDigits);
+      const reserved = await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: station.id, p_job_id: id, p_phone_hash: phoneHash });
+      if (reserved.error || reserved.data?.reserved !== true) {
+        await admin.from("qr_print_jobs").delete().eq("id", id);
+        return send({ error: reserved.error ? "Could not reserve the loyalty reward. Please retry." : "No free print is available for this phone number." }, reserved.error ? 503 : 409);
+      }
+      pricingSnapshot.free_print_reward = true;
+      await admin.from("qr_print_jobs").update({ pricing_snapshot: pricingSnapshot }).eq("id", id);
+    }
     const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
     if (signed.error || !signed.data) {
+      if (redeemLoyalty) await admin.rpc("printsetu_release_loyalty_reward", { p_station_id: station.id, p_job_id: id });
       await admin.from("qr_print_jobs").delete().eq("id", id);
       return send({ error: "Could not start upload" }, 500);
     }
