@@ -399,10 +399,11 @@ Deno.serve(async (req) => {
         if (!health.error && health.data?.length) {
           const healthy = health.data.filter((row: any) => ["READY", "PRINTING"].includes(row.state));
           healthy.sort((x: any, y: any) => Number(x.queue_length || 0) - Number(y.queue_length || 0));
-          if (healthy.length) selectedPrinter = healthy[0].printer_name;
+          selectedPrinter = healthy.length ? healthy[0].printer_name : null;
         }
       }
-      if (!selectedPrinter || !validPool.includes(selectedPrinter)) selectedPrinter = validPool[0] || null;
+      if (!selectedPrinter && validPool.length && !st.auto_balance_enabled) selectedPrinter = validPool[0];
+      if (!selectedPrinter || !validPool.includes(selectedPrinter)) selectedPrinter = selectedPrinter ? null : (validPool.length ? null : null);
       if (!selectedPrinter || !printerList.includes(selectedPrinter)) {
         return sendP({ job: null, reason: next.is_color ? "colour-printer-not-configured" : "bw-printer-not-configured" });
       }
