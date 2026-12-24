@@ -977,9 +977,10 @@ async function drainOfflineQueue(){
  if(offlineSyncBusy||!navigator.onLine||!resolvedStationId||TOOL||trackingToken)return;
  offlineSyncBusy=true;
  try{
-  const jobs=await offlineGetAll();let sent=0;const synced=[];
-  for(const record of jobs){if(!navigator.onLine)break;try{synced.push(await submitOfflineRecord(record));await offlineDelete(record.id);sent++;}catch(error){if(!isNetworkFailure(error))await offlineDelete(record.id);else break;}}
+  const jobs=await offlineGetAll();let sent=0;const synced=[],failed=[];
+  for(const record of jobs){if(!navigator.onLine)break;try{synced.push(await submitOfflineRecord(record));await offlineDelete(record.id);sent++;}catch(error){if(!isNetworkFailure(error)){await offlineDelete(record.id);failed.push({name:record.item?.name||"Print request",message:String(error?.message||"Could not submit request.")});}else break;}}
   if(sent)showTrackingLinks(synced,true);
+  if(failed.length){let host=$("out")?.firstElementChild;if(!host){host=document.createElement("div");host.className="msg err";$("out")?.append(host);}const warning=document.createElement("p");warning.textContent="Some saved requests need attention: "+failed.map(x=>x.name+": "+x.message).join(" | ");host.append(warning);}
  }catch(error){console.warn("PrintSetu offline sync:",error);}
  finally{offlineSyncBusy=false;if(navigator.onLine)window.setTimeout(async()=>{try{if((await offlineGetAll()).length)drainOfflineQueue();}catch(_){}},30000);}
 }
