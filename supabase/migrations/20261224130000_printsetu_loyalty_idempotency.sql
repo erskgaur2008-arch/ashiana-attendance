@@ -1,4 +1,6 @@
 -- PrintSetu loyalty accounting. Additive only; no existing customer or job rows are changed.
+alter table public.qr_print_jobs add column if not exists loyalty_phone_hash text;
+
 create table if not exists public.qr_print_loyalty_redemptions (
   job_id uuid primary key references public.qr_print_jobs(id) on delete cascade,
   station_id uuid not null references public.qr_print_stations(id) on delete cascade,
@@ -41,7 +43,7 @@ begin
   if not found or v_job.status not in ('UPLOADING','PENDING','FAILED') then
     return jsonb_build_object('reserved', false, 'reason', 'job_not_reservable');
   end if;
-  if p_phone_hash is null or length(p_phone_hash) <> 64 then
+  if p_phone_hash is null or length(p_phone_hash) <> 64 or v_job.loyalty_phone_hash is distinct from p_phone_hash then
     return jsonb_build_object('reserved', false, 'reason', 'invalid_customer_key');
   end if;
 
@@ -132,7 +134,8 @@ begin
   select * into v_job from public.qr_print_jobs
     where id = p_job_id and station_id = p_station_id;
   if not found or v_job.status <> 'PRINTED' or v_job.source_type <> 'CUSTOMER_UPLOAD'
-     or p_phone_hash is null or length(p_phone_hash) <> 64 then
+     or p_phone_hash is null or length(p_phone_hash) <> 64
+     or v_job.loyalty_phone_hash is distinct from p_phone_hash then
     return jsonb_build_object('recorded', false, 'reason', 'not_eligible');
   end if;
   if exists (select 1 from public.qr_print_loyalty_redemptions
