@@ -13,6 +13,8 @@ on:
       - 'assets/vendor/**'
       - 'favicon.svg'
       - 'supabase/functions/qr-print/index.ts'
+      - 'supabase/functions/qr-print/pricing.ts'
+      - 'supabase/functions/qr-print/pricing.test.ts'
       - 'print-agent/agent.mjs'
       - 'tests/printsetu-operations.test.mjs'
       - 'tests/printsetu-loyalty-migration.sql'
@@ -51,6 +53,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check PrintSetu Edge Function
         run: deno check --no-lock --node-modules-dir=auto supabase/functions/qr-print/index.ts
+      - name: Test server-side page counting and extra-service pricing
+        run: deno test --no-lock --node-modules-dir=auto supabase/functions/qr-print/pricing.test.ts
       - name: Validate loyalty migration and idempotent transactions
         run: |
           sudo apt-get update
