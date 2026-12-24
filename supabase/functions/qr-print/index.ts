@@ -268,7 +268,7 @@ Deno.serve(async (req) => {
         return sendP({ job: null });
       }
       await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "STARTED", printer_name: selectedPrinter });
-      return sendP({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: selectedPrinter } });
+      return sendP({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: selectedPrinter, page_scaling: (String(next.note || "").match(/page-scaling=(fit|actual|shrink)/) || [])[1] || "fit" } });
     }
 
     // agent-report
@@ -300,6 +300,8 @@ Deno.serve(async (req) => {
       const size = Number(input.byte_size);
       const copies = Math.floor(Number(input.copies ?? 1));
       const paper = String(input.paper || "A4");
+      const pageScaling = String(input.page_scaling || "fit");
+      if (!["fit", "actual", "shrink"].includes(pageScaling)) return send({ error: "Invalid page scaling option." }, 400);
       if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return send({ error: "Please capture a JPG, PNG or WebP document image." }, 400);
       if (!Number.isFinite(size) || size < 16 || size > MAX_BYTES) return send({ error: "Scanned page must be smaller than 15 MB." }, 400);
       if (!Number.isFinite(copies) || copies < 1 || copies > 200) return send({ error: "Copies must be between 1 and 200." }, 400);
@@ -317,7 +319,7 @@ Deno.serve(async (req) => {
         id, customer_name: "Counter Photocopy", phone: null, file_name: fileName, file_path: path,
         mime_type: mime, byte_size: Math.floor(size), copies, paper,
         is_color: input.is_color === true, is_duplex: input.is_duplex === true,
-        note: "Scanned by counter operator", status: "UPLOADING",
+        note: "Scanned by counter operator | page-scaling=" + pageScaling, status: "UPLOADING",
         submitter_hash: await sha256("counter-photocopy|" + operator.id),
         station_id: station.id, station_name: station.name, source_type: "COUNTER_PHOTOCOPY",
         expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null
