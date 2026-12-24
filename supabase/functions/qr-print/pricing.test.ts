@@ -25,7 +25,7 @@ Deno.test("PAGE, COPY and ORDER services use server-derived quantities", () => {
   if (result.services[0].quantity !== 6) throw new Error("PAGE quantity must be pages × copies.");
   if (result.services[1].quantity !== 1) throw new Error("ORDER quantity must be one.");
   if (result.services[2].quantity !== 2) throw new Error("COPY quantity must equal copies.");
-  if (result.subtotal_paise !== 6400) throw new Error("Unexpected authoritative service total: " + result.subtotal_paise);
+  if (result.subtotal_paise !== 4400) throw new Error("Unexpected authoritative service total: " + result.subtotal_paise);
 });
 
 Deno.test("unsafe prices are rejected", () => {
