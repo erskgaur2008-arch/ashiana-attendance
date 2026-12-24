@@ -1037,7 +1037,7 @@ main:has(> #login:not(.hidden)) {
 <details class="sv-trust"><summary>Trusted root certificate (optional)</summary><p class="muted">Agar aapke paas signing authority ka official root certificate (.cer/.crt/.pem) hai, to yahan jodein. Phir chain "Trusted" dikhegi. Ye certificate sirf is browser me save hota hai.</p><input id="sv-root" type="file" accept=".cer,.crt,.pem,.der" multiple><div id="sv-roots" class="muted"></div></details>
 <p class="muted">Dhyan: yeh signature ki mathematical jaanch hai (file badli to nahi) aur certificate chain dikhata hai. Certificate revoke hua ya nahi (OCSP/CRL) online check nahi hota.</p></div></section>
 <section id="view-photo" class="hidden"><div class="panel"><h2>Passport / Stamp / Photo maker</h2><p class="muted">Photo chunein, size select karein, A4 sheet banayein, PDF export ya seedha print karein.</p><div id="photo-root"></div></div></section>
-<section id="view-report" class="hidden"><div class="panel"><h2>Counter report</h2><div class="actions"><label>From<input id="report-from" type="date"></label><label>To<input id="report-to" type="date"></label><button id="report-load">Show report</button></div><div id="report-output"><p class="muted">Choose dates and load the report.</p></div></div></section><section id="view-appupdates" class="hidden"><div class="panel"><h2>App Updates</h2><p class="muted">Check the latest PrintSetu Counter version and install updates directly from this app.</p><p class="muted">Your print requests, counter settings and account data are not removed by an app update.</p><button id="app-updates-launcher" type="button">↻ Check for Updates</button></div></section><section id="view-settings" class="hidden"><div class="panel"><h2>Settings</h2>
+<section id="view-report" class="hidden"><div class="panel"><h2>Counter report</h2><div class="actions"><label>From<input id="report-from" type="date"></label><label>To<input id="report-to" type="date"></label><button id="report-load">Show report</button></div><div id="report-output"><p class="muted">Choose dates and load the report.</p></div></div></section><section id="view-appupdates" class="hidden"><div class="panel"><h2>App Updates</h2><p class="muted" id="app-updates-desc">Check the latest PrintSetu Counter version and install updates directly from this app.</p><p class="muted">Your print requests, counter settings and account data are not removed by an app update.</p><p id="app-updates-current" class="muted hidden"></p><div class="actions" style="margin-top:14px;align-items:center"><button id="app-updates-launcher" type="button">↻ Check for Updates</button><button id="app-updates-install" type="button" class="hidden">Download &amp; Install Update</button><a id="app-updates-download" class="sv-btn hidden" href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/download/print-agent-latest/PrintSetu-Setup.exe" target="_blank" rel="noopener">↓ Download PrintSetu-Setup.exe</a></div><div id="app-updates-status" class="hidden" role="status" aria-live="polite" style="margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid #dbe7f2;background:#f4f8fc;color:#1e293b;font-size:13.5px;line-height:1.5;white-space:pre-wrap"></div><div id="app-updates-progress-wrap" class="hidden" style="margin-top:10px;height:10px;border-radius:999px;background:#e2e8f0;overflow:hidden"><div id="app-updates-progress-bar" style="width:0%;height:100%;border-radius:999px;background:linear-gradient(90deg,#087ab7,#38bdf8);transition:width .15s ease"></div></div></div></section><section id="view-settings" class="hidden"><div class="panel"><h2>Settings</h2>
 <form id="globalsettingsform">
 <label for="gset-exp">Default document expiry (jab customer khud na chune)</label>
 <select id="gset-exp"><option value="">Koi default nahi (school retention setting chalegi)</option><option value="0">Print hote hi delete</option><option value="60">1 ghanta</option><option value="360">6 ghante</option><option value="1440">24 ghante</option><option value="10080">7 din</option></select>
@@ -1259,6 +1259,104 @@ function gsetPreview(){const pre=$("gset-pre").value.trim(),suf=$("gset-suf").va
 function fillGlobalSettingsForm(){const g=gs();$("gset-exp").value=g.default_expire_minutes==null?"":String(g.default_expire_minutes);$("gset-pre").value=g.export_prefix||"";$("gset-suf").value=g.export_suffix||"";gsetPreview();}
 $("gset-pre").oninput=gsetPreview;$("gset-suf").oninput=gsetPreview;
 $("globalsettingsform").onsubmit=async e=>{e.preventDefault();const msg=$("gset-msg");msg.textContent="Saving…";try{const v=$("gset-exp").value;const patch={default_expire_minutes:v===""?null:Number(v),export_prefix:$("gset-pre").value,export_suffix:$("gset-suf").value};await api("counter-save-settings",patch);profile.settings={default_expire_minutes:patch.default_expire_minutes,export_prefix:$("gset-pre").value.replace(/[^\p{L}\p{N} ._-]/gu,"").trim(),export_suffix:$("gset-suf").value.replace(/[^\p{L}\p{N} ._-]/gu,"").trim()};fillGlobalSettingsForm();msg.textContent="Saved ✓";}catch(err){msg.textContent=err.message;}};
+
+// Windows desktop (Electron) & browser App Updates handler.
+// Android APK builds inject the native Android updater script, which owns #app-updates-launcher on Android.
+(()=>{
+ if(window.AshianaNative?.isAndroid?.())return;
+ const launcher=$("app-updates-launcher"),installBtn=$("app-updates-install"),dlLink=$("app-updates-download");
+ const descEl=$("app-updates-desc"),curEl=$("app-updates-current"),statusEl=$("app-updates-status");
+ const progWrap=$("app-updates-progress-wrap"),progBar=$("app-updates-progress-bar");
+ if(!launcher||!statusEl)return;
+ const desktop=window.PrintSetuDesktop&&typeof window.PrintSetuDesktop.isDesktop==="function"&&window.PrintSetuDesktop.isDesktop()?window.PrintSetuDesktop:null;
+ const RELEASE_API="https://api.github.com/repos/erskgaur2008-arch/ashiana-attendance/releases/tags/print-agent-latest";
+ let latestAsset=null,busy=false,offProgress=null;
+ const setStatus=(txt,tone="")=>{statusEl.classList.remove("hidden");statusEl.textContent=String(txt||"");statusEl.style.background=tone==="error"?"#fff1f2":tone==="ok"?"#ecfdf5":"#f4f8fc";statusEl.style.borderColor=tone==="error"?"#fecdd3":tone==="ok"?"#a7f3d0":"#dbe7f2";statusEl.style.color=tone==="error"?"#9f1239":tone==="ok"?"#065f46":"#1e293b";};
+ const fmtMb=bytes=>bytes>0?(bytes/(1024*1024)).toFixed(1)+" MB":"";
+ const fmtDate=iso=>{if(!iso)return"";const d=new Date(iso);return Number.isNaN(d.getTime())?"":d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});};
+ if(desktop){
+  descEl.textContent="Check the latest PrintSetu PC software version and install updates directly inside this app.";
+  desktop.getAppInfo().then(info=>{if(!info)return;curEl.textContent="Installed: "+(info.name||"PrintSetu")+" "+(info.version||"1.0.0")+(info.build?" (build "+info.build+")":"");curEl.classList.remove("hidden");}).catch(()=>{});
+ }else{
+  descEl.textContent="Check the latest PrintSetu PC installer (PrintSetu-Setup.exe) and download it directly.";
+ }
+ async function checkPcUpdates(){
+  if(busy)return;
+  busy=true;launcher.disabled=true;installBtn.classList.add("hidden");dlLink.classList.add("hidden");progWrap.classList.add("hidden");progBar.style.width="0%";
+  setStatus("Checking the latest published PrintSetu PC release…");
+  try{
+   const res=await fetch(RELEASE_API,{cache:"no-store",headers:{Accept:"application/vnd.github+json"}});
+   if(!res.ok)throw new Error(res.status===404?"No published PrintSetu PC installer release was found yet.":"Could not check GitHub Releases (HTTP "+res.status+").");
+   const rel=await res.json();
+   const assets=Array.isArray(rel.assets)?rel.assets:[];
+   const asset=assets.find(a=>a.name==="PrintSetu-Setup.exe");
+   if(!asset||!asset.browser_download_url)throw new Error("The latest release does not contain PrintSetu-Setup.exe.");
+   latestAsset=asset;
+   const mBuild=String(rel.body||"").match(/Build number:\s*(\d+)/i);
+   const latestBuild=mBuild?Number.parseInt(mBuild[1],10):0;
+   const mVer=String(rel.body||"").match(/Version:\s*([0-9.]+)/i);
+   const latestVer=mVer?mVer[1]:(latestBuild?"1.0."+latestBuild:"latest");
+   const sizeTxt=fmtMb(Number(asset.size||0));
+   const dateTxt=fmtDate(asset.updated_at||rel.updated_at||rel.published_at);
+   const metaLine=[latestVer?"Version "+latestVer:"",sizeTxt,dateTxt?"Updated "+dateTxt:""].filter(Boolean).join(" · ");
+   if(desktop){
+    const info=await desktop.getAppInfo().catch(()=>({build:0,version:"1.0.0"}));
+    const curBuild=Number.parseInt(String(info?.build||"0"),10)||0;
+    curEl.textContent="Installed: "+(info?.name||"PrintSetu")+" "+(info?.version||"1.0.0")+(curBuild?" (build "+curBuild+")":"");
+    curEl.classList.remove("hidden");
+    if(latestBuild>0&&curBuild>0&&latestBuild<=curBuild){
+     setStatus("You're already using the latest PrintSetu PC version ("+(info.version||latestVer)+")."+(dateTxt?"\nPublished: "+dateTxt:""),"ok");
+     return;
+    }
+    const validSha=/^sha256:[a-f0-9]{64}$/i.test(String(asset.digest||""));
+    if(validSha&&Number.isSafeInteger(Number(asset.size))&&Number(asset.size)>=1024*1024){
+     setStatus("New PrintSetu PC update available!\n"+metaLine+"\nClick below to download, verify SHA-256, and update automatically (your counter settings and printer stay saved).");
+     installBtn.classList.remove("hidden");
+     installBtn.disabled=false;
+     installBtn.textContent="↻ Download & Install Update";
+    }else{
+     dlLink.href=asset.browser_download_url;
+     dlLink.classList.remove("hidden");
+     setStatus("Latest PrintSetu PC installer is available:\n"+metaLine+"\nChecksum metadata is missing, so please download and run the installer manually.");
+    }
+   }else{
+    dlLink.href=asset.browser_download_url;
+    dlLink.classList.remove("hidden");
+    setStatus("Latest PrintSetu PC installer ready:\n"+metaLine+"\nIf you are running an older PrintSetu PC app, install this update once — future updates will then install automatically inside the app.");
+   }
+  }catch(err){
+   setStatus(err?.message||"Could not check for updates. Please check your internet connection and try again.","error");
+  }finally{
+   busy=false;launcher.disabled=false;
+  }
+ }
+ async function installPcUpdate(){
+  if(busy||!desktop||!latestAsset)return;
+  busy=true;launcher.disabled=true;installBtn.disabled=true;progWrap.classList.remove("hidden");progBar.style.width="2%";
+  setStatus("Downloading PrintSetu-Setup.exe… Keep PrintSetu open until the installer starts.");
+  if(typeof offProgress==="function"){try{offProgress();}catch(_){}}
+  offProgress=desktop.onDownloadProgress(p=>{
+   const total=Number(p?.total||latestAsset?.size||0),bytes=Number(p?.bytes||0);
+   if(total>0){const pct=Math.min(100,Math.round(bytes/total*100));progBar.style.width=pct+"%";setStatus("Downloading PrintSetu PC update… "+pct+"% ("+fmtMb(bytes)+" / "+fmtMb(total)+")");}
+  });
+  try{
+   await desktop.downloadAndInstallUpdate(latestAsset.browser_download_url,{expectedSize:latestAsset.size,expectedSha256:latestAsset.digest});
+   progBar.style.width="100%";
+   setStatus("Download verified! Starting the installer — PrintSetu will close and reopen automatically in a few seconds.","ok");
+  }catch(err){
+   setStatus(err?.message||"Update download or installation failed. Please try again.","error");
+   dlLink.href=latestAsset.browser_download_url;
+   dlLink.classList.remove("hidden");
+   installBtn.disabled=false;
+   busy=false;launcher.disabled=false;
+  }finally{
+   if(typeof offProgress==="function"){try{offProgress();}catch(_){}offProgress=null;}
+  }
+ }
+ launcher.addEventListener("click",checkPcUpdates);
+ installBtn.addEventListener("click",installPcUpdate);
+ dlLink.addEventListener("click",e=>{if(desktop){e.preventDefault();desktop.openExternal(dlLink.href).catch(()=>{});}});
+})();
 
 enter();
 })();

@@ -52,6 +52,22 @@ jobs:
           if (-not $exe) { throw "SumatraPDF exe not found in archive" }
           Copy-Item $exe.FullName print-agent/installer/build/SumatraPDF.exe
 
+      - name: Stamp PrintSetu PC build number
+        shell: pwsh
+        run: |
+          $build = [int]$env:GITHUB_RUN_NUMBER
+          $version = "1.0.$build"
+          $pkgPath = "print-agent/app/package.json"
+          $pkg = Get-Content $pkgPath -Raw | ConvertFrom-Json
+          $pkg.version = $version
+          $pkg | Add-Member -NotePropertyName buildNumber -NotePropertyValue $build -Force
+          $pkg | ConvertTo-Json -Depth 4 | Set-Content -Path $pkgPath -Encoding UTF8
+          $issPath = "print-agent/installer/QR-se-Print-Setup.iss"
+          (Get-Content $issPath -Raw) -replace '#define AppVersion "[^"]+"', "#define AppVersion `"$version`"" | Set-Content -Path $issPath -Encoding UTF8 -NoNewline
+          $buildJsPath = "print-agent/app/build-app.js"
+          (Get-Content $buildJsPath -Raw) -replace '"file-version": "[^"]+", "product-version": "[^"]+"', "`"file-version`": `"$version.0`", `"product-version`": `"$version.0`"" | Set-Content -Path $buildJsPath -Encoding UTF8 -NoNewline
+          Write-Host "Stamped PrintSetu PC version $version (build $build)"
+
       - name: Build "PrintSetu" desktop app (Electron)
         shell: pwsh
         run: |
@@ -86,8 +102,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $build = [int]$env:GITHUB_RUN_NUMBER
+          $version = "1.0.$build"
+          $notes = "Build number: $build`nVersion: $version`n`nDownload PrintSetu-Setup.exe and run it on the school computer connected to the printer. Existing counter configuration and printers are preserved on update."
           gh release view print-agent-latest 2>$null
           if ($LASTEXITCODE -ne 0) {
-            gh release create print-agent-latest --title "PrintSetu Agent (latest installer)" --notes "Download PrintSetu-Setup.exe and run it on the school computer connected to the printer." --target ${{ github.sha }}
+            gh release create print-agent-latest --title "PrintSetu Agent (latest installer)" --notes $notes --target ${{ github.sha }}
+          } else {
+            gh release edit print-agent-latest --title "PrintSetu Agent (latest installer)" --notes $notes
           }
           gh release upload print-agent-latest print-agent/installer/output/PrintSetu-Setup.exe --clobber

@@ -49,7 +49,8 @@ Name: "{userprograms}\PrintSetu Agent - open log"; Filename: "{win}\notepad.exe"
 
 [Run]
 Filename: "{sys}\wscript.exe"; Parameters: """{app}\run-hidden.vbs"""; WorkingDir: "{app}"; Flags: nowait runhidden; StatusMsg: "Starting the print agent..."
-Filename: "{app}\app\PrintSetu.exe"; WorkingDir: "{app}\app"; Description: "Open PrintSetu"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\app\PrintSetu.exe"; WorkingDir: "{app}\app"; Description: "Open PrintSetu"; Flags: nowait postinstall skipifsilent; Check: ShouldOpenAfterWizard
+Filename: "{app}\app\PrintSetu.exe"; WorkingDir: "{app}\app"; Flags: nowait; Check: IsSilentUpdate
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM ""PrintSetu.exe"""; Flags: runhidden; RunOnceId: "StopApp"
@@ -118,6 +119,16 @@ begin
   Result := '';
 end;
 
+function IsSilentUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+function ShouldOpenAfterWizard: Boolean;
+begin
+  Result := not IsSilentUpdate;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   K, Json: String;
@@ -136,8 +147,8 @@ begin
         '}' + #13#10;
       SaveStringToFile(ExpandConstant('{app}\config.json'), Json, False);
     end;
-    { Ask which printer this PC uses. Runs now (config.json exists) and before the agent is started by [Run]. }
-    if FileExists(ExpandConstant('{app}\config.json')) then
+    { Ask which printer this PC uses on fresh installs, not during silent in-app updates. }
+    if (not IsSilentUpdate) and FileExists(ExpandConstant('{app}\config.json')) then
       Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
         '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ExpandConstant('{app}\choose-printer.ps1') + '" -NoRestart',
         ExpandConstant('{app}'), SW_SHOWNORMAL, ewWaitUntilTerminated, Code);

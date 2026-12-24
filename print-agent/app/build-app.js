@@ -44,7 +44,7 @@ async function build() {
   fs.renameSync(path.join(out, "electron.exe"), exe);
   const appDir = path.join(out, "resources", "app");
   fs.mkdirSync(appDir, { recursive: true });
-  for (const f of ["main.js", "package.json"]) fs.copyFileSync(path.join(agentRoot, "app", f), path.join(appDir, f));
+  for (const f of ["main.js", "preload.js", "package.json"]) fs.copyFileSync(path.join(agentRoot, "app", f), path.join(appDir, f));
   fs.rmSync(path.join(out, "resources", "default_app.asar"), { force: true });
 
   await require(path.join(modulesDir, "rcedit"))(exe, {
