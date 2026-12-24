@@ -976,6 +976,24 @@ main:has(> #login:not(.hidden)) {
  #dashboard .sidebar .menu-close{top:8px!important;right:4px!important}
 }
 
+</style><style id="printsetu-document-print-responsive">
+/* PrintSetu Counter Portal: prevent the embedded document tool from clipping on phones */
+#view-docprint{min-width:0;width:100%;max-width:100%;overflow:hidden}
+#view-docprint>.panel{min-width:0;width:100%;max-width:100%;overflow:hidden;padding:clamp(12px,3vw,20px)}
+#view-docprint>.panel>h2,#view-docprint>.panel>p{overflow-wrap:anywhere}
+#frame-docprint{display:block;width:100%;max-width:100%;min-width:0;border:0;border-radius:12px;background:#fff;overflow:hidden}
+#view-idcard,#view-idcard>.panel,#frame-idcard{min-width:0;max-width:100%;overflow:hidden}
+@media(max-width:600px){
+ .view>section:not(#view-printer){padding:10px 9px 0!important}
+ #view-docprint>.panel{padding:12px 10px!important;border-radius:15px!important}
+ #view-docprint>.panel>h2{font-size:19px!important;line-height:1.25}
+ #view-docprint>.panel>p{font-size:13px!important;line-height:1.45}
+ #frame-docprint{width:100%!important;min-height:940px!important;margin:0!important}
+}
+@media(max-width:380px){
+ #view-docprint>.panel{padding:10px 8px!important}
+ #frame-docprint{min-height:980px!important}
+}
 </style></head><body>
 <header><div><h1>🖨️ PrintSetu</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>

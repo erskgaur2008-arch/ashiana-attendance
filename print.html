@@ -72,6 +72,42 @@ body.tool .btn2:hover:not(:disabled){background:#e8f4fa}
   body.tool #idMode > .chk,
   body.tool #idMode > #idcv{grid-column:1/-1}
 }
+
+/* PrintSetu document print: responsive form and preview layout */
+html{width:100%;min-width:0;overflow-x:hidden}
+body{width:100%;min-width:0;max-width:100%;overflow-x:hidden}
+header{width:100%;padding:14px clamp(14px,4vw,22px)}
+main{width:100%;max-width:620px;margin:0 auto;padding:14px clamp(12px,3.5vw,20px) 24px}
+main>.card{width:100%;min-width:0;padding:clamp(13px,3.5vw,18px);overflow:hidden}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:100%}
+.tab{min-width:0;padding:10px 5px;font-size:clamp(12px,3.4vw,15px);line-height:1.25;overflow-wrap:anywhere}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;align-items:start}
+.row>*{min-width:0;width:100%}
+label{line-height:1.35;overflow-wrap:anywhere}
+input,select,textarea{display:block;width:100%;max-width:100%;min-width:0;font-size:16px}
+.drop{width:100%;min-width:0;padding:clamp(14px,4vw,22px) 10px;overflow-wrap:anywhere}
+.file{min-width:0;flex-wrap:wrap;align-items:flex-start}
+.file>span{min-width:0;overflow-wrap:anywhere;flex:1 1 150px}
+.file .acts{max-width:100%;flex-wrap:wrap}
+#pdfRow,#enRow,#pgEntry,#commonBox,#docMode,#pvbox{width:100%;min-width:0}
+#pv{max-width:100%;white-space:normal}
+.thumbs{width:100%;min-width:0;align-items:flex-start}
+.thumb{min-width:0;max-width:100%;overflow:hidden}
+.thumb canvas,.thumb img{width:auto;max-width:min(100%,150px);height:auto;max-height:210px;object-fit:contain}
+#idcv{display:block;width:100%;height:auto;max-width:100%}
+#send,#toolActs,#toolActs button{width:100%;max-width:100%;min-width:0}
+#toolActs{grid-template-columns:1fr}
+.msg{overflow-wrap:anywhere}
+@media(max-width:380px){
+ main{padding-left:10px;padding-right:10px}
+ main>.card{padding:12px}
+ .row{gap:7px}
+ .tab{font-size:12px}
+ .file .acts{gap:4px}
+}
+@media(min-width:560px){
+ #toolActs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>

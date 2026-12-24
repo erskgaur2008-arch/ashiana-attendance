@@ -126,3 +126,18 @@ test("Indian +91 phone formatting maps to the same loyalty key", () => {
   assert.match(edge, /digits\.length === 12 && digits\.startsWith\("91"\)/);
   assert.match(edge, /normalizeLoyaltyPhone\(phone\)/);
 });
+
+test("customer document print layout remains responsive on narrow screens", () => {
+  assert.match(customer, /PrintSetu document print: responsive form and preview layout/);
+  assert.match(customer, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(customer, /\.row\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(customer, /input,select,textarea\{display:block;width:100%;max-width:100%;min-width:0/);
+  assert.match(customer, /#send,#toolActs,#toolActs button\{width:100%/);
+});
+
+test("counter document-print iframe is constrained to the available mobile width", () => {
+  assert.match(counter, /printsetu-document-print-responsive/);
+  assert.match(counter, /#view-docprint\{min-width:0;width:100%;max-width:100%;overflow:hidden\}/);
+  assert.match(counter, /#frame-docprint\{display:block;width:100%;max-width:100%;min-width:0/);
+  assert.match(counter, /@media\(max-width:600px\)/);
+});
