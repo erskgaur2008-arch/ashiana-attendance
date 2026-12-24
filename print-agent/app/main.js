@@ -47,54 +47,171 @@ function assertAllowedHttpsUrl(rawUrl) {
   return parsed;
 }
 
-function downloadFileWithHash(url, destPath, onProgress, redirectsLeft = 5) {
+function hashFileSha256(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash("sha256");
+    const stream = fs.createReadStream(filePath);
+    stream.on("data", (chunk) => hash.update(chunk));
+    stream.on("error", reject);
+    stream.on("end", () => resolve("sha256:" + hash.digest("hex").toLowerCase()));
+  });
+}
+
+function downloadAttempt(url, partPath, startOffset, expectedSize, onProgress, redirectsLeft = 6) {
   return new Promise((resolve, reject) => {
     let parsed;
     try { parsed = assertAllowedHttpsUrl(url); } catch (err) { reject(err); return; }
-    const req = https.get(parsed, { headers: { "User-Agent": "PrintSetu-Desktop-Updater" } }, (res) => {
+    const headers = {
+      "User-Agent": "PrintSetu-Desktop-Updater",
+      "Accept": "application/octet-stream",
+      "Connection": "close",
+    };
+    if (startOffset > 0) headers["Range"] = "bytes=" + startOffset + "-";
+
+    let settled = false;
+    let out = null;
+    let idleTimer = null;
+    const clearIdle = () => { if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; } };
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      clearIdle();
+      if (err) reject(err);
+      else resolve(val);
+    };
+
+    const req = https.get(parsed, { headers }, (res) => {
       const code = Number(res.statusCode || 0);
       if ([301, 302, 303, 307, 308].includes(code) && res.headers.location) {
         res.resume();
-        if (redirectsLeft <= 0) { reject(new Error("Too many redirects while downloading update.")); return; }
+        if (redirectsLeft <= 0) { finish(new Error("Too many redirects while downloading update.")); return; }
         let nextUrl;
-        try { nextUrl = new URL(res.headers.location, parsed).toString(); } catch (err) { reject(err); return; }
-        downloadFileWithHash(nextUrl, destPath, onProgress, redirectsLeft - 1).then(resolve, reject);
+        try { nextUrl = new URL(res.headers.location, parsed).toString(); } catch (err) { finish(err); return; }
+        downloadAttempt(nextUrl, partPath, startOffset, expectedSize, onProgress, redirectsLeft - 1).then(
+          (val) => finish(null, val),
+          (err) => finish(err)
+        );
         return;
       }
-      if (code !== 200) {
+
+      if (code === 416 && startOffset >= expectedSize) {
         res.resume();
-        reject(new Error("Download failed (HTTP " + code + ")."));
+        finish(null, { bytes: startOffset });
         return;
       }
-      const total = Number(res.headers["content-length"] || 0);
-      let bytes = 0;
+
+      let offset = startOffset;
+      if (code === 200) {
+        // Server ignored Range or this is a fresh attempt; restart cleanly from 0.
+        offset = 0;
+      } else if (code !== 206) {
+        res.resume();
+        finish(new Error("Download failed (HTTP " + code + ")."));
+        return;
+      }
+
+      const contentLen = Number(res.headers["content-length"] || 0);
+      const total = expectedSize > 0 ? expectedSize : (contentLen > 0 ? offset + contentLen : 0);
+      let bytes = offset;
       let lastReport = 0;
-      const hash = crypto.createHash("sha256");
-      const out = fs.createWriteStream(destPath);
-      const fail = (err) => {
-        try { out.destroy(); } catch (_) {}
-        try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch (_) {}
-        reject(err);
+
+      const resetIdle = () => {
+        clearIdle();
+        idleTimer = setTimeout(() => {
+          req.destroy(new Error("Download stalled. Retrying…"));
+        }, 30000);
       };
+      resetIdle();
+
+      out = fs.createWriteStream(partPath, { flags: offset > 0 ? "a" : "w" });
+      const failAndClose = (err) => {
+        clearIdle();
+        try { if (out) out.end(() => finish(err)); else finish(err); } catch (_) { finish(err); }
+      };
+
       res.on("data", (chunk) => {
+        resetIdle();
         bytes += chunk.length;
-        hash.update(chunk);
         const now = Date.now();
         if (typeof onProgress === "function" && (now - lastReport > 120 || (total > 0 && bytes >= total))) {
           lastReport = now;
           onProgress({ bytes, total });
         }
       });
-      res.on("error", fail);
-      out.on("error", fail);
+      res.on("aborted", () => failAndClose(new Error("Connection dropped mid-download.")));
+      res.on("error", failAndClose);
+      out.on("error", failAndClose);
       out.on("finish", () => {
-        out.close(() => resolve({ bytes, sha256: "sha256:" + hash.digest("hex").toLowerCase() }));
+        out.close(() => {
+          if (expectedSize > 0 && bytes < expectedSize) {
+            finish(new Error("Incomplete download (" + bytes + " / " + expectedSize + " bytes)."));
+          } else {
+            finish(null, { bytes });
+          }
+        });
       });
       res.pipe(out);
     });
-    req.setTimeout(120000, () => req.destroy(new Error("Download timed out. Please try again.")));
-    req.on("error", reject);
+
+    req.setTimeout(30000, () => req.destroy(new Error("Connection timed out.")));
+    req.on("error", (err) => {
+      if (out) {
+        try { out.end(() => finish(err)); } catch (_) { finish(err); }
+      } else {
+        finish(err);
+      }
+    });
   });
+}
+
+async function downloadFileWithHash(url, destPath, expectedSize, onProgress) {
+  const partPath = destPath + ".part";
+  // Reset any stale partial file from a different size target.
+  try {
+    if (fs.existsSync(partPath)) {
+      const sz = fs.statSync(partPath).size;
+      if (sz > expectedSize) fs.unlinkSync(partPath);
+    }
+  } catch (_) {}
+
+  const maxAttempts = 8;
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let startOffset = 0;
+    try {
+      if (fs.existsSync(partPath)) startOffset = fs.statSync(partPath).size;
+    } catch (_) { startOffset = 0; }
+    if (expectedSize > 0 && startOffset === expectedSize) break;
+    try {
+      await downloadAttempt(url, partPath, startOffset, expectedSize, onProgress);
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts) {
+        let curBytes = startOffset;
+        try { if (fs.existsSync(partPath)) curBytes = fs.statSync(partPath).size; } catch (_) {}
+        if (typeof onProgress === "function") {
+          onProgress({ bytes: curBytes, total: expectedSize, retrying: true, attempt: attempt + 1, maxAttempts });
+        }
+        await new Promise((r) => setTimeout(r, Math.min(4000, 700 * attempt)));
+      }
+    }
+  }
+
+  let finalBytes = 0;
+  try { finalBytes = fs.statSync(partPath).size; } catch (_) {}
+  if (finalBytes !== expectedSize) {
+    throw new Error(
+      (lastErr && lastErr.message ? lastErr.message + " " : "") +
+      "Could not finish downloading the installer (" + (finalBytes / (1024 * 1024)).toFixed(1) +
+      " / " + (expectedSize / (1024 * 1024)).toFixed(1) + " MB). Click Retry or use the manual download button."
+    );
+  }
+
+  const sha256 = await hashFileSha256(partPath);
+  try { if (fs.existsSync(destPath)) fs.unlinkSync(destPath); } catch (_) {}
+  fs.renameSync(partPath, destPath);
+  return { bytes: finalBytes, sha256 };
 }
 
 function registerUpdateIpc() {
@@ -119,7 +236,7 @@ function registerUpdateIpc() {
     updateInFlight = true;
     const tempInstaller = path.join(app.getPath("temp"), "PrintSetu-Setup-update.exe");
     try {
-      const result = await downloadFileWithHash(url, tempInstaller, (progress) => {
+      const result = await downloadFileWithHash(url, tempInstaller, expectedSize, (progress) => {
         try { event.sender.send("printsetu:update-progress", progress); } catch (_) {}
       });
       if (result.bytes !== expectedSize) {

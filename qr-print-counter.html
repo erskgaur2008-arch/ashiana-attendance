@@ -1337,16 +1337,18 @@ $("globalsettingsform").onsubmit=async e=>{e.preventDefault();const msg=$("gset-
   if(typeof offProgress==="function"){try{offProgress();}catch(_){}}
   offProgress=desktop.onDownloadProgress(p=>{
    const total=Number(p?.total||latestAsset?.size||0),bytes=Number(p?.bytes||0);
-   if(total>0){const pct=Math.min(100,Math.round(bytes/total*100));progBar.style.width=pct+"%";setStatus("Downloading PrintSetu PC update… "+pct+"% ("+fmtMb(bytes)+" / "+fmtMb(total)+")");}
+   if(total>0){const pct=Math.min(100,Math.round(bytes/total*100));progBar.style.width=pct+"%";setStatus((p?.retrying?"Connection interrupted — resuming ("+p.attempt+"/"+p.maxAttempts+")… ":"Downloading PrintSetu PC update… ")+pct+"% ("+fmtMb(bytes)+" / "+fmtMb(total)+")");}
   });
   try{
    await desktop.downloadAndInstallUpdate(latestAsset.browser_download_url,{expectedSize:latestAsset.size,expectedSha256:latestAsset.digest});
    progBar.style.width="100%";
    setStatus("Download verified! Starting the installer — PrintSetu will close and reopen automatically in a few seconds.","ok");
   }catch(err){
-   setStatus(err?.message||"Update download or installation failed. Please try again.","error");
+   const cleanMsg=String(err?.message||"").replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i,"").trim();
+   setStatus(cleanMsg||"Update download or installation failed. Please try again.","error");
    dlLink.href=latestAsset.browser_download_url;
    dlLink.classList.remove("hidden");
+   installBtn.textContent="↻ Retry Update";
    installBtn.disabled=false;
    busy=false;launcher.disabled=false;
   }finally{
