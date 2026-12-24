@@ -107,7 +107,11 @@ Deno.serve(async (req) => {
   if (action === "station-info") {
     const st = await resolveStation(input.station_id);
     if (!st || !st.enabled) return send({ error: "This print counter is not available right now." }, 404);
-    return send({ id: st.id, name: st.name, settings: stationSettings(st) });
+    const { data: services, error: servicesError } = await admin.from("qr_print_services")
+      .select("service_key,label,enabled,price_paise,price_unit,sort_order")
+      .eq("station_id", st.id).eq("enabled", true).order("sort_order");
+    if (servicesError) return send({ error: "Could not load this counter's services." }, 503);
+    return send({ id: st.id, name: st.name, settings: stationSettings(st), services: services || [] });
   }
   if (action === "track-status") {
     const token = String(input.tracking_token || "").trim();
@@ -149,6 +153,11 @@ Deno.serve(async (req) => {
     const copies = Math.floor(Number(input.copies));
     const paper = String(input.paper || "A4");
     const note = String(input.note || "").trim().slice(0, 500);
+    const rawServiceOptions = Array.isArray(input.service_options) ? input.service_options.slice(0, 3) : [];
+    const requestedServiceKeys = [...new Set(rawServiceOptions.map((v) => String(v || "").trim()))];
+    if (requestedServiceKeys.some((v) => !["LAMINATION", "SPIRAL_BINDING", "STAPLING"].includes(v))) {
+      return send({ error: "Invalid extra service selection." }, 400);
+    }
     const expRaw = input.expire_minutes;
     let expMin = expRaw === undefined || expRaw === null || expRaw === "" ? null : Math.floor(Number(expRaw));
     if (expMin !== null && ![0, 60, 360, 1440, 10080].includes(expMin)) return send({ error: "Invalid file expiry option" }, 400);
@@ -172,6 +181,29 @@ Deno.serve(async (req) => {
     if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
     if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
 
+    // Rates come only from this counter's server-side configuration. PAGE pricing is
+    // rejected until page counts can be derived server-side from the uploaded document.
+    let selectedServices: any[] = [];
+    let servicesSubtotal = 0;
+    if (requestedServiceKeys.length) {
+      const { data: configured, error: configuredError } = await admin.from("qr_print_services")
+        .select("service_key,label,enabled,price_paise,price_unit")
+        .eq("station_id", station.id).in("service_key", requestedServiceKeys).eq("enabled", true);
+      if (configuredError) return send({ error: "Could not verify extra-service prices. Please try again." }, 503);
+      if ((configured || []).length !== requestedServiceKeys.length) return send({ error: "One selected extra service is no longer available. Refresh and try again." }, 409);
+      if ((configured || []).some((v: any) => v.price_unit === "PAGE")) {
+        return send({ error: "This counter has a per-page service. Please ask the counter operator to confirm the page count and price." }, 409);
+      }
+      selectedServices = (configured || []).map((v: any) => {
+        const quantity = v.price_unit === "COPY" ? copies : 1;
+        const amount = Number(v.price_paise) * quantity;
+        if (!Number.isSafeInteger(amount) || amount < 0) throw new Error("Invalid configured service price");
+        servicesSubtotal += amount;
+        return { service_key: v.service_key, label: v.label, price_paise: Number(v.price_paise), price_unit: v.price_unit, quantity, total_paise: amount };
+      });
+    }
+    const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal };
+
     const id = crypto.randomUUID();
     const trackingToken = crypto.randomUUID() + crypto.randomUUID();
     const trackingTokenHash = await sha256(trackingToken);
@@ -181,6 +213,8 @@ Deno.serve(async (req) => {
       id, customer_name: name, phone: phone || null, file_name: fileName, file_path: path, mime_type: mime,
       byte_size: Math.floor(size), copies, paper, is_color: input.is_color === true, is_duplex: input.is_duplex === true,
       note: note || null, status: "UPLOADING", submitter_hash: submitter, station_id: station.id, station_name: station.name,
+      service_options: selectedServices, subtotal_paise: servicesSubtotal, discount_paise: 0, total_paise: servicesSubtotal,
+      pricing_snapshot: pricingSnapshot,
       expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null,
       tracking_token_hash: trackingTokenHash,
     });
@@ -190,7 +224,7 @@ Deno.serve(async (req) => {
       await admin.from("qr_print_jobs").delete().eq("id", id);
       return send({ error: "Could not start upload" }, 500);
     }
-    return send({ success: true, job_id: id, path, token: signed.data.token, tracking_token: trackingToken });
+    return send({ success: true, job_id: id, path, token: signed.data.token, tracking_token: trackingToken, pricing: pricingSnapshot });
   }
 
   if (action === "finalize") {
