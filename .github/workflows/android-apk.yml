@@ -233,8 +233,14 @@ jobs:
               private void validateApk(File apk, long expectedSize, String expectedSha256) throws Exception {
                   // Release asset size is advisory because Android download providers can
                   // report different stat lengths. SHA-256 below is the integrity authority.
-                  if (!apk.isFile() || apk.length() < 1024 * 1024 || expectedSize < 1024 * 1024) {
-                      throw new Exception("Downloaded APK is incomplete or too small.");
+                  if (expectedSize < 1024 * 1024) {
+                      throw new Exception("Official release metadata reports an invalid APK size.");
+                  }
+                  if (!apk.isFile()) {
+                      throw new Exception("Downloaded APK was not found in the app cache. Please retry the download.");
+                  }
+                  if (apk.length() < 1024 * 1024) {
+                      throw new Exception("Downloaded APK cache file is only " + apk.length() + " bytes; the download is incomplete.");
                   }
                   try (ZipFile zip = new ZipFile(apk)) {
                       if (zip.getEntry("AndroidManifest.xml") == null || zip.getEntry("classes.dex") == null) {
