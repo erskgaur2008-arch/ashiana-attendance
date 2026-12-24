@@ -108,4 +108,5 @@ test("manual printed confirmation preserves reserved free-print rewards", () => 
 test("Indian +91 phone formatting maps to the same loyalty key", () => {
   assert.match(edge, /digits\.length === 12 && digits\.startsWith\("91"\)/);
   assert.match(edge, /normalizeLoyaltyPhone\(phone\)/);
+  assert.match(edge, /loyalty_phone_hash: loyaltyPhoneHashValue/);
 });
