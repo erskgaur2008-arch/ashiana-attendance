@@ -103,4 +103,5 @@ test("agent dispatch uses the tested safe printer-selection function", () => {
 test("manual printed confirmation preserves reserved free-print rewards", () => {
   assert.match(edge, /if \(job\.pricing_snapshot\?\.free_print_reward === true\)/);
   assert.match(edge, /The free-print reward could not be confirmed/);
+  assert.match(edge, /\["UPLOADING", "PENDING", "FAILED", "PRINTING"\]/);
 });
