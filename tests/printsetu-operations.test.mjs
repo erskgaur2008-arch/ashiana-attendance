@@ -26,6 +26,7 @@ test("customer upload retries are idempotent", () => {
   assert.match(customer, /idempotency_key:crypto\.randomUUID\(\)/);
   assert.match(customer, /addEventListener\("online",drainOfflineQueue\)/);
   assert.match(customer, /window\.setTimeout\(async\(\)=>/);
+  assert.match(customer, /Some saved requests need attention/);
 });
 
 test("page scaling options are passed to SumatraPDF", () => {
