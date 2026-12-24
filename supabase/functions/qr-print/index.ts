@@ -74,8 +74,12 @@ Deno.serve(async (req) => {
   // (names of exported files + default file expiry) -- never shared across counters.
   const cleanFix = (v: unknown) => String(v ?? "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 30);
   const stationSettings = (st: any) => ({ default_expire_minutes: st?.default_expire_minutes ?? null, export_prefix: st?.export_prefix || "", export_suffix: st?.export_suffix || "" });
-  const loyaltyPhoneHash = async (phone: unknown) => {
+  const normalizeLoyaltyPhone = (phone: unknown) => {
     const digits = String(phone || "").replace(/\D/g, "");
+    return digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  };
+  const loyaltyPhoneHash = async (phone: unknown) => {
+    const digits = normalizeLoyaltyPhone(phone);
     return digits.length >= 10 && digits.length <= 15 ? await sha256("printsetu-loyalty-v1|" + digits) : null;
   };
   const releaseLoyaltyReward = async (stationId: string, jobId: string) => {
@@ -178,7 +182,7 @@ Deno.serve(async (req) => {
   if (action === "create-upload") {
     const name = String(input.customer_name || "").trim();
     const phone = String(input.phone || "").trim().slice(0, 20);
-    const phoneDigits = phone.replace(/\D/g, "");
+    const phoneDigits = normalizeLoyaltyPhone(phone);
     const redeemLoyalty = input.redeem_loyalty === true;
     const fileName = String(input.file_name || "").trim().slice(0, 200);
     const mime = String(input.mime_type || "");
