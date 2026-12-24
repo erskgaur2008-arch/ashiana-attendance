@@ -7,6 +7,7 @@ const customer = readFileSync("print.html", "utf8");
 const agent = readFileSync("print-agent/agent.mjs", "utf8");
 const counter = readFileSync("qr-print-counter.html", "utf8");
 const pricing = readFileSync("supabase/functions/qr-print/pricing.ts", "utf8");
+const balancing = readFileSync("supabase/functions/qr-print/printer-balancing.ts", "utf8");
 
 test("customer service rates are loaded from the selected counter", () => {
   assert.match(edge, /from\("qr_print_services"\)/);
@@ -90,4 +91,11 @@ test("per-page extra-service pricing uses the uploaded document's server-derived
   assert.match(pricing, /PDFDocument\.load/);
   assert.match(pricing, /pageCount \* copies/);
   assert.doesNotMatch(edge, /input\.page_count/);
+});
+
+test("agent dispatch uses the tested safe printer-selection function", () => {
+  assert.match(edge, /choosePrinterForJob/);
+  assert.match(balancing, /\["READY", "PRINTING"\]/);
+  assert.match(balancing, /queue_length/);
+  assert.match(balancing, /localeCompare/);
 });
