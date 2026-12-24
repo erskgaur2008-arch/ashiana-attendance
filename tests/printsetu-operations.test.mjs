@@ -76,3 +76,9 @@ test("printer telemetry and load balancing exclude unhealthy printers", () => {
   assert.match(counter, /auto-balance-enabled/);
   assert.match(counter, /printer-health/);
 });
+
+test("customer live tracking polls with a hashed server token", () => {
+  assert.match(edge, /track-status/);
+  assert.match(edge, /tracking_token_hash/);
+  assert.match(customer, /setInterval\(refresh,7000\)/);
+});
