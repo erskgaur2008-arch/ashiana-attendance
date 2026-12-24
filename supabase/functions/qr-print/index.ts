@@ -1,4 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { calculateExtraServicePricing, countDocumentPages, type ConfiguredExtraService } from "./pricing.ts";
+import { choosePrinterForJob } from "./printer-balancing.ts";
 
 // QR se Print.
 // Public actions (no login):  create-upload, finalize  -> used by print.html
@@ -72,6 +74,29 @@ Deno.serve(async (req) => {
   // (names of exported files + default file expiry) -- never shared across counters.
   const cleanFix = (v: unknown) => String(v ?? "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 30);
   const stationSettings = (st: any) => ({ default_expire_minutes: st?.default_expire_minutes ?? null, export_prefix: st?.export_prefix || "", export_suffix: st?.export_suffix || "" });
+  const loyaltyPhoneHash = async (phone: unknown) => {
+    const digits = String(phone || "").replace(/\D/g, "");
+    return digits.length >= 10 && digits.length <= 15 ? await sha256("printsetu-loyalty-v1|" + digits) : null;
+  };
+  const releaseLoyaltyReward = async (stationId: string, jobId: string) => {
+    const { error } = await admin.rpc("printsetu_release_loyalty_reward", { p_station_id: stationId, p_job_id: jobId });
+    if (error) console.warn("PrintSetu loyalty reward release failed:", error.code);
+  };
+  const settleLoyaltyAndEarn = async (job: any) => {
+    const settled = await admin.rpc("printsetu_settle_loyalty_reward", { p_station_id: job.station_id, p_job_id: job.id });
+    if (settled.error) console.warn("PrintSetu loyalty reward settlement failed:", settled.error.code);
+    if (job.source_type !== "CUSTOMER_UPLOAD" || !job.phone) return;
+    const phoneHash = await loyaltyPhoneHash(job.phone);
+    if (!phoneHash) return;
+    const { data: rule, error } = await admin.from("qr_print_pricing_rules").select("enabled,config")
+      .eq("station_id", job.station_id).eq("rule_key", "LOYALTY").maybeSingle();
+    if (error || rule?.enabled !== true) return;
+    const freeAfter = Math.max(1, Math.min(100, Number(rule.config?.free_after) || 10));
+    const earned = await admin.rpc("printsetu_record_loyalty_earning", {
+      p_station_id: job.station_id, p_job_id: job.id, p_phone_hash: phoneHash, p_free_after: freeAfter,
+    });
+    if (earned.error) console.warn("PrintSetu loyalty earning failed:", earned.error.code);
+  };
 
   // Customer-chosen file expiry: delete files whose expires_at has passed (not while printing).
   const sweepExpired = async () => {
@@ -79,7 +104,9 @@ Deno.serve(async (req) => {
     const due = await admin.from("qr_print_jobs").select("id,file_path,customer_name,file_name,printer_name,station_name,station_id,status").is("file_deleted_at", null).not("expires_at", "is", null).lte("expires_at", nowIso).in("status", ["PENDING", "FAILED", "PRINTED"]).limit(50);
     const rows = due.data || [];
     if (!rows.length) return;
-    const open = rows.filter((r: any) => r.status !== "PRINTED").map((r: any) => r.id);
+    const openRows = rows.filter((r: any) => r.status !== "PRINTED");
+    const open = openRows.map((r: any) => r.id);
+    for (const row of openRows) if (row.station_id) await releaseLoyaltyReward(row.station_id, row.id);
     if (open.length) await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Customer ne file expiry set ki thi; file hat gayi", release: false }).in("id", open);
     await purgeFiles(rows, "Auto-deleted: customer ki chuni hui expiry poori ho gayi");
   };
@@ -107,7 +134,15 @@ Deno.serve(async (req) => {
   if (action === "station-info") {
     const st = await resolveStation(input.station_id);
     if (!st || !st.enabled) return send({ error: "This print counter is not available right now." }, 404);
-    return send({ id: st.id, name: st.name, settings: stationSettings(st) });
+    const { data: services, error: servicesError } = await admin.from("qr_print_services")
+      .select("service_key,label,enabled,price_paise,price_unit,sort_order")
+      .eq("station_id", st.id).eq("enabled", true).order("sort_order");
+    if (servicesError) return send({ error: "Could not load this counter's services." }, 503);
+    const { data: loyaltyRule, error: loyaltyError } = await admin.from("qr_print_pricing_rules")
+      .select("enabled,config").eq("station_id", st.id).eq("rule_key", "LOYALTY").maybeSingle();
+    if (loyaltyError) return send({ error: "Could not load this counter's loyalty settings." }, 503);
+    return send({ id: st.id, name: st.name, settings: stationSettings(st), services: services || [],
+      loyalty: { enabled: loyaltyRule?.enabled === true, free_after: Math.max(1, Math.min(100, Number(loyaltyRule?.config?.free_after) || 10)) } });
   }
   if (action === "track-status") {
     const token = String(input.tracking_token || "").trim();
@@ -143,12 +178,24 @@ Deno.serve(async (req) => {
   if (action === "create-upload") {
     const name = String(input.customer_name || "").trim();
     const phone = String(input.phone || "").trim().slice(0, 20);
+    const phoneDigits = phone.replace(/\D/g, "");
+    const redeemLoyalty = input.redeem_loyalty === true;
     const fileName = String(input.file_name || "").trim().slice(0, 200);
     const mime = String(input.mime_type || "");
     const size = Number(input.byte_size);
     const copies = Math.floor(Number(input.copies));
     const paper = String(input.paper || "A4");
     const note = String(input.note || "").trim().slice(0, 500);
+    const idempotencyKey = String(input.idempotency_key || crypto.randomUUID()).trim();
+    const trackingToken = String(input.tracking_token || (crypto.randomUUID() + crypto.randomUUID())).trim();
+    if (!UUID.test(idempotencyKey) || trackingToken.length < 40 || trackingToken.length > 160) return send({ error: "Invalid retry token." }, 400);
+    const trackingTokenHash = await sha256(trackingToken);
+    const loyaltyPhoneHashValue = await loyaltyPhoneHash(phone);
+    const rawServiceOptions = Array.isArray(input.service_options) ? input.service_options.slice(0, 3) : [];
+    const requestedServiceKeys = [...new Set(rawServiceOptions.map((v) => String(v || "").trim()))];
+    if (requestedServiceKeys.some((v) => !["LAMINATION", "SPIRAL_BINDING", "STAPLING"].includes(v))) {
+      return send({ error: "Invalid extra service selection." }, 400);
+    }
     const expRaw = input.expire_minutes;
     let expMin = expRaw === undefined || expRaw === null || expRaw === "" ? null : Math.floor(Number(expRaw));
     if (expMin !== null && ![0, 60, 360, 1440, 10080].includes(expMin)) return send({ error: "Invalid file expiry option" }, 400);
@@ -160,62 +207,165 @@ Deno.serve(async (req) => {
 
     const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
     const submitter = await sha256("qr-print|" + ip + "|" + (req.headers.get("user-agent") || ""));
+
+    const station = await resolveStation(input.station_id);
+    if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
+    if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
+    let loyaltyEnabled = false;
+    const { data: loyaltyRule, error: loyaltyRuleError } = await admin.from("qr_print_pricing_rules")
+      .select("enabled,config").eq("station_id", station.id).eq("rule_key", "LOYALTY").maybeSingle();
+    if (loyaltyRuleError) return send({ error: "Could not verify loyalty settings." }, 503);
+    loyaltyEnabled = loyaltyRule?.enabled === true;
+    if (redeemLoyalty && (!loyaltyEnabled || phoneDigits.length < 10 || phoneDigits.length > 15)) {
+      return send({ error: "Enter a valid phone number and ensure the counter's loyalty programme is enabled." }, 400);
+    }
+
+    // Stable client idempotency keys make retries safe after a dropped connection.
+    const existing = await admin.from("qr_print_jobs")
+      .select("id,file_path,status,tracking_token_hash,pricing_snapshot")
+      .eq("station_id", station.id).eq("idempotency_key", idempotencyKey).maybeSingle();
+    if (existing.error) return send({ error: "Could not check whether this request was already submitted." }, 503);
+    if (existing.data) {
+      if (existing.data.tracking_token_hash !== trackingTokenHash) return send({ error: "This retry key is already associated with another request." }, 409);
+      const savedPricing = existing.data.pricing_snapshot || {};
+      if (redeemLoyalty && savedPricing.free_print_reward !== true && ["UPLOADING", "PENDING"].includes(existing.data.status)) {
+        const reserved = await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: station.id, p_job_id: existing.data.id, p_phone_hash: loyaltyPhoneHashValue });
+        if (reserved.error) return send({ error: "Could not resume the loyalty reward reservation. Please retry." }, 503);
+        if (reserved.data?.reserved !== true) return send({ error: "No free print is available for this phone number." }, 409);
+        savedPricing.free_print_reward = true;
+        const rewardSnapshot = await admin.from("qr_print_jobs").update({ pricing_snapshot: savedPricing }).eq("id", existing.data.id);
+        if (rewardSnapshot.error) return send({ error: "Could not save the resumed loyalty reward. Please retry." }, 503);
+      }
+      if (existing.data.status !== "UPLOADING") {
+        return send({ success: true, already_submitted: true, job_id: existing.data.id, tracking_token: trackingToken, pricing: savedPricing });
+      }
+      const retryUpload = await admin.storage.from(BUCKET).createSignedUploadUrl(existing.data.file_path);
+      if (retryUpload.error || !retryUpload.data) return send({ error: "Could not resume this upload. Please retry shortly." }, 503);
+      return send({ success: true, job_id: existing.data.id, path: existing.data.file_path, token: retryUpload.data.token, tracking_token: trackingToken, pricing: savedPricing });
+    }
+
+    // Apply rate and queue limits only to new requests; retries with the same
+    // idempotency key must always be able to resume an already-created upload.
     const since = new Date(Date.now() - 3600_000).toISOString();
     const recent = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("submitter_hash", submitter).gte("created_at", since);
     if (recent.error) return send({ error: "Could not check upload limit" }, 500);
     if ((recent.count || 0) >= MAX_JOBS_PER_HOUR) return send({ error: "Too many uploads. Please try again later." }, 429);
     const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING");
-    if (!pending.error && (pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please visit the office." }, 429);
+    if (pending.error) return send({ error: "Could not verify print queue capacity. Please try again." }, 503);
+    if ((pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please visit the office." }, 429);
 
-    const station = await resolveStation(input.station_id);
-    if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
-    if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
+    // Rates come only from this counter's server-side configuration. PAGE pricing is
+    // rejected until page counts can be derived server-side from the uploaded document.
+    let selectedServices: any[] = [];
+    let servicesSubtotal = 0;
+    if (requestedServiceKeys.length) {
+      const { data: configured, error: configuredError } = await admin.from("qr_print_services")
+        .select("service_key,label,enabled,price_paise,price_unit")
+        .eq("station_id", station.id).in("service_key", requestedServiceKeys).eq("enabled", true);
+      if (configuredError) return send({ error: "Could not verify extra-service prices. Please try again." }, 503);
+      if ((configured || []).length !== requestedServiceKeys.length) return send({ error: "One selected extra service is no longer available. Refresh and try again." }, 409);
+      if ((configured || []).some((v: any) => !["ORDER", "COPY", "PAGE"].includes(v.price_unit) || !Number.isSafeInteger(Number(v.price_paise)) || Number(v.price_paise) < 0)) {
+        return send({ error: "The counter's saved service price is invalid. Please contact the counter operator." }, 503);
+      }
+      selectedServices = (configured || []).map((v: any) => {
+        const quantity = v.price_unit === "PAGE" ? 0 : v.price_unit === "COPY" ? copies : 1;
+        const amount = Number(v.price_paise) * quantity;
+        servicesSubtotal += amount;
+        return { service_key: v.service_key, label: v.label, price_paise: Number(v.price_paise), price_unit: v.price_unit, quantity, total_paise: amount };
+      });
+      if (!Number.isSafeInteger(servicesSubtotal) || servicesSubtotal < 0) return send({ error: "The configured service total is too large to calculate safely." }, 503);
+    }
+    const pageCountPending = selectedServices.some((service: any) => service.price_unit === "PAGE");
+    const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal, page_count: null, page_count_pending: pageCountPending, free_print_reward: false };
 
     const id = crypto.randomUUID();
-    const trackingToken = crypto.randomUUID() + crypto.randomUUID();
-    const trackingTokenHash = await sha256(trackingToken);
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
     const path = id + "/" + safe;
     const ins = await admin.from("qr_print_jobs").insert({
-      id, customer_name: name, phone: phone || null, file_name: fileName, file_path: path, mime_type: mime,
+      id, customer_name: name, phone: phone || null, loyalty_phone_hash: loyaltyPhoneHashValue, file_name: fileName, file_path: path, mime_type: mime,
       byte_size: Math.floor(size), copies, paper, is_color: input.is_color === true, is_duplex: input.is_duplex === true,
       note: note || null, status: "UPLOADING", submitter_hash: submitter, station_id: station.id, station_name: station.name,
+      service_options: selectedServices, subtotal_paise: servicesSubtotal, discount_paise: 0, total_paise: servicesSubtotal,
+      pricing_snapshot: pricingSnapshot, idempotency_key: idempotencyKey,
       expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null,
       tracking_token_hash: trackingTokenHash,
     });
-    if (ins.error) return send({ error: "Could not start upload" }, 500);
+    if (ins.error) {
+      if (ins.error.code === "23505") {
+        const duplicate = await admin.from("qr_print_jobs").select("id,file_path,status,tracking_token_hash,pricing_snapshot")
+          .eq("station_id", station.id).eq("idempotency_key", idempotencyKey).maybeSingle();
+        if (duplicate.data && duplicate.data.tracking_token_hash === trackingTokenHash) {
+          if (duplicate.data.status !== "UPLOADING") return send({ success: true, already_submitted: true, job_id: duplicate.data.id, tracking_token: trackingToken, pricing: duplicate.data.pricing_snapshot || {} });
+          const retry = await admin.storage.from(BUCKET).createSignedUploadUrl(duplicate.data.file_path);
+          if (!retry.error && retry.data) return send({ success: true, job_id: duplicate.data.id, path: duplicate.data.file_path, token: retry.data.token, tracking_token: trackingToken, pricing: duplicate.data.pricing_snapshot || {} });
+        }
+      }
+      return send({ error: "Could not start upload. Please retry shortly." }, 503);
+    }
+    if (redeemLoyalty) {
+      const phoneHash = loyaltyPhoneHashValue;
+      const reserved = await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: station.id, p_job_id: id, p_phone_hash: phoneHash });
+      if (reserved.error || reserved.data?.reserved !== true) {
+        await admin.from("qr_print_jobs").delete().eq("id", id);
+        return send({ error: reserved.error ? "Could not reserve the loyalty reward. Please retry." : "No free print is available for this phone number." }, reserved.error ? 503 : 409);
+      }
+      pricingSnapshot.free_print_reward = true;
+      const rewardSnapshot = await admin.from("qr_print_jobs").update({ pricing_snapshot: pricingSnapshot }).eq("id", id);
+      if (rewardSnapshot.error) {
+        await admin.rpc("printsetu_release_loyalty_reward", { p_station_id: station.id, p_job_id: id });
+        await admin.from("qr_print_jobs").delete().eq("id", id);
+        return send({ error: "Could not save the loyalty reward reservation. Please retry." }, 503);
+      }
+    }
     const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
     if (signed.error || !signed.data) {
+      if (redeemLoyalty) await admin.rpc("printsetu_release_loyalty_reward", { p_station_id: station.id, p_job_id: id });
       await admin.from("qr_print_jobs").delete().eq("id", id);
       return send({ error: "Could not start upload" }, 500);
     }
-    return send({ success: true, job_id: id, path, token: signed.data.token, tracking_token: trackingToken });
+    return send({ success: true, job_id: id, path, token: signed.data.token, tracking_token: trackingToken, pricing: pricingSnapshot });
   }
 
   if (action === "finalize") {
     const id = String(input.job_id || "");
     if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,mime_type,byte_size,status").eq("id", id).maybeSingle();
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,mime_type,byte_size,status,station_id,copies,service_options,pricing_snapshot").eq("id", id).maybeSingle();
+    if (job?.status === "PENDING") return send({ success: true, already_finalized: true, pricing: job.pricing_snapshot || {} });
     if (!job || job.status !== "UPLOADING") return send({ error: "Upload not found" }, 404);
     const fail = async (msg: string, code = 400) => {
+      if (job.station_id) await releaseLoyaltyReward(job.station_id, id);
       await admin.storage.from(BUCKET).remove([job.file_path]);
       await admin.from("qr_print_jobs").delete().eq("id", id);
       return send({ error: msg }, code);
     };
-    const signed = await admin.storage.from(BUCKET).createSignedUrl(job.file_path, 60);
-    if (signed.error || !signed.data) return fail("File was not uploaded. Please try again.");
-    let head: Uint8Array;
-    try {
-      const r = await fetch(signed.data.signedUrl, { headers: { Range: "bytes=0-15" } });
-      if (!r.ok) return fail("File was not uploaded. Please try again.");
-      head = new Uint8Array(await r.arrayBuffer());
-    } catch { return fail("Could not verify the file. Please try again.", 500); }
-    if (!head.length || !signatureOk(job.mime_type, head)) return fail("File content does not match its type.");
-    const upd = await admin.from("qr_print_jobs").update({ status: "PENDING" }).eq("id", id).eq("status", "UPLOADING");
+    const { data: uploadedFile, error: downloadError } = await admin.storage.from(BUCKET).download(job.file_path);
+    if (downloadError || !uploadedFile) return fail("File was not uploaded. Please try again.");
+    const bytes = new Uint8Array(await uploadedFile.arrayBuffer());
+    if (bytes.byteLength !== Number(job.byte_size)) return fail("Uploaded file size does not match the request.");
+    if (!bytes.length || !signatureOk(job.mime_type, bytes.subarray(0, 16))) return fail("File content does not match its type.");
+    const configuredServices = Array.isArray(job.service_options) ? job.service_options as ConfiguredExtraService[] : [];
+    const needsPageCount = configuredServices.some((service) => service.price_unit === "PAGE");
+    let pageCount = 1;
+    if (needsPageCount) {
+      try { pageCount = await countDocumentPages(job.mime_type, bytes); }
+      catch (error) { return fail(error instanceof Error ? error.message : "Could not calculate the document page count."); }
+    }
+    let calculated;
+    try { calculated = calculateExtraServicePricing(configuredServices, Number(job.copies) || 1, pageCount); }
+    catch (error) { return fail(error instanceof Error ? error.message : "Could not calculate the extra-service price.", 503); }
+    const pricingSnapshot = {
+      currency: "INR", services: calculated.services, services_subtotal_paise: calculated.subtotal_paise,
+      total_paise: calculated.subtotal_paise, page_count: needsPageCount ? pageCount : null,
+      page_count_pending: false, free_print_reward: job.pricing_snapshot?.free_print_reward === true,
+    };
+    const upd = await admin.from("qr_print_jobs").update({
+      status: "PENDING", service_options: calculated.services, subtotal_paise: calculated.subtotal_paise,
+      discount_paise: 0, total_paise: calculated.subtotal_paise, pricing_snapshot: pricingSnapshot,
+    }).eq("id", id).eq("status", "UPLOADING");
     if (upd.error) return send({ error: "Could not save your request" }, 500);
     const meta = await admin.from("qr_print_jobs").select("customer_name,file_name,station_name,station_id").eq("id", id).maybeSingle();
     await admin.from("qr_print_events").insert({ job_id: id, customer_name: meta.data?.customer_name, file_name: meta.data?.file_name, station_name: meta.data?.station_name, station_id: meta.data?.station_id || null, event: "UPLOADED" });
-    return send({ success: true });
+    return send({ success: true, pricing: pricingSnapshot });
   }
 
   /* ---------------- Print agent (school computer) ---------------- */
@@ -235,11 +385,30 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = { printers, agent_last_seen: new Date().toISOString() };
       await admin.from("qr_print_stations").update(patch).eq("id", st.id);
       st.printers = printers;
+      const telemetry = Array.isArray(input.printer_status) ? input.printer_status.slice(0, 50) : [];
+      const telemetryRows = telemetry.map((row: any) => ({
+        station_id: st.id, printer_name: String(row.printer_name || "").trim().slice(0, 120),
+        state: ["READY", "PRINTING", "PAUSED", "OFFLINE", "ERROR", "UNKNOWN"].includes(String(row.state)) ? String(row.state) : "UNKNOWN",
+        queue_length: Math.max(0, Math.min(10000, Math.floor(Number(row.queue_length) || 0))),
+        paper_level_percent: Number.isInteger(row.paper_level_percent) && row.paper_level_percent >= 0 && row.paper_level_percent <= 100 ? row.paper_level_percent : null,
+        toner_level_percent: Number.isInteger(row.toner_level_percent) && row.toner_level_percent >= 0 && row.toner_level_percent <= 100 ? row.toner_level_percent : null,
+        supplies: row.supplies && typeof row.supplies === "object" ? row.supplies : {},
+        status_detail: EVENT_TEXT(row.status_detail, 200), checked_at: new Date().toISOString(),
+      })).filter((row: any) => printers.includes(row.printer_name));
+      if (telemetryRows.length) {
+        const healthWrite = await admin.from("qr_print_printer_status").upsert(telemetryRows, { onConflict: "station_id,printer_name" });
+        if (healthWrite.error) console.warn("PrintSetu printer telemetry unavailable:", healthWrite.error.code);
+      }
       // Jobs stuck in PRINTING (agent crashed) are failed after 5 minutes.
-      const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name,station_id").eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
+      const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name,station_id").eq("station_id", st.id).eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
+      if (stuck.error) return sendP({ job: null, reason: "timeout-recovery-unavailable" });
       for (const j of stuck.data || []) {
-        await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Agent did not report back (timed out)" }).eq("id", j.id).eq("status", "PRINTING");
-        await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, station_id: j.station_id || null, detail: "Agent did not report back (timed out)" });
+        const recovered = await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Agent did not report back (timed out)", release: false }).eq("id", j.id).eq("station_id", st.id).eq("status", "PRINTING").select("id").maybeSingle();
+        if (recovered.error) return sendP({ job: null, reason: "timeout-recovery-unavailable" });
+        if (recovered.data) {
+          await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, station_id: st.id, detail: "Agent did not report back (timed out)" });
+          await releaseLoyaltyReward(st.id, j.id);
+        }
       }
       await sweepExpired();
       const keepDays = ({ DAYS_7: 7, DAYS_30: 30 } as Record<string, number>)[retention];
@@ -251,8 +420,22 @@ Deno.serve(async (req) => {
       const { data: pending } = await admin.from("qr_print_jobs").select("*").eq("status", "PENDING").eq("station_id", st.id).order("created_at", { ascending: true }).limit(10);
       const next = (pending || []).find((j: any) => st.auto_print || j.release);
       if (!next) return sendP({ job: null });
-      const selectedPrinter = next.is_color ? st.selected_color_printer : st.selected_bw_printer;
       const printerList = Array.isArray(printers) ? printers : [];
+      const configuredPool = next.is_color
+        ? (Array.isArray(st.selected_color_printers) && st.selected_color_printers.length ? st.selected_color_printers : [st.selected_color_printer])
+        : (Array.isArray(st.selected_bw_printers) && st.selected_bw_printers.length ? st.selected_bw_printers : [st.selected_bw_printer]);
+      let healthRows: any[] = [], healthAvailable = false;
+      if (st.auto_balance_enabled && configuredPool.length > 1) {
+        const health = await admin.from("qr_print_printer_status").select("printer_name,state,queue_length")
+          .eq("station_id", st.id).in("printer_name", configuredPool);
+        healthRows = health.data || [];
+        healthAvailable = !health.error && healthRows.length > 0;
+      }
+      const selectedPrinter = choosePrinterForJob({
+        pool: configuredPool, installed: printerList,
+        primary: next.is_color ? st.selected_color_printer : st.selected_bw_printer,
+        autoBalance: st.auto_balance_enabled === true, healthRows, healthAvailable,
+      });
       if (!selectedPrinter || !printerList.includes(selectedPrinter)) {
         return sendP({ job: null, reason: next.is_color ? "colour-printer-not-configured" : "bw-printer-not-configured" });
       }
@@ -265,23 +448,25 @@ Deno.serve(async (req) => {
         return sendP({ job: null });
       }
       await log({ job_id: next.id, customer_name: next.customer_name, file_name: next.file_name, event: "STARTED", printer_name: selectedPrinter });
-      return sendP({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: selectedPrinter } });
+      return sendP({ job: { id: next.id, file_name: next.file_name, mime_type: next.mime_type, url: signed.data.signedUrl, copies: next.copies, paper: next.paper, is_color: next.is_color, is_duplex: next.is_duplex, printer: selectedPrinter, page_scaling: (String(next.note || "").match(/page-scaling=(fit|actual|shrink)/) || [])[1] || "fit" } });
     }
 
     // agent-report
     const jobId = String(input.job_id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request" }, 400);
     const ok = input.ok === true, errText = EVENT_TEXT(input.error, 300);
-    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").eq("station_id", st.id).select("id,file_path,customer_name,file_name,printer_name,station_name,station_id,expire_minutes").maybeSingle();
+    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").eq("station_id", st.id).select("id,file_path,customer_name,file_name,phone,source_type,printer_name,station_name,station_id,expire_minutes").maybeSingle();
     if (!upd.data) return send({ error: "Job is not being printed" }, 409);
     await log({ job_id: jobId, customer_name: upd.data.customer_name, file_name: upd.data.file_name, event: ok ? "PRINTED" : "FAILED", printer_name: upd.data.printer_name, detail: ok ? null : errText });
+    if (ok) await settleLoyaltyAndEarn(upd.data);
+    else await releaseLoyaltyReward(st.id, jobId);
     if (ok && retention === "NOW") await purgeFiles([upd.data], "Deleted right after printing (setting)");
     else if (ok && upd.data.expire_minutes === 0) await purgeFiles([upd.data], "Deleted right after printing (customer choice)");
     return send({ success: true });
   }
 
   /* ---------------- QR Print counter user (strictly one assigned counter) ---------------- */
-  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-set-printers", "counter-update-profile", "counter-upload-shop-logo", "counter-remove-shop-logo", "counter-save-settings", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
+  if (["counter-session", "counter-queue", "counter-report", "counter-set-auto-print", "counter-set-printers", "counter-update-profile", "counter-upload-shop-logo", "counter-remove-shop-logo", "counter-save-settings", "counter-get-services", "counter-save-services", "counter-create-photocopy", "counter-signed-url", "counter-print-now", "counter-mark-printed", "counter-reprint"].includes(action)) {
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return send({ error: "Please sign in again." }, 401);
     const verifier = createClient(url, anon, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -289,8 +474,46 @@ Deno.serve(async (req) => {
     if (!authData.user) return send({ error: "Your session has expired. Please sign in again." }, 401);
     const { data: operator } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active").eq("auth_user_id", authData.user.id).eq("active", true).maybeSingle();
     if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
-    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address,shop_logo_path,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
+    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,selected_bw_printers,selected_color_printers,auto_balance_enabled,printers,agent_last_seen,auto_print,shop_name,shop_address,shop_logo_path,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
+    if (action === "counter-create-photocopy") {
+      const fileName = String(input.file_name || "photocopy.jpg").trim().slice(0, 160);
+      const mime = String(input.mime_type || "");
+      const size = Number(input.byte_size);
+      const copies = Math.floor(Number(input.copies ?? 1));
+      const paper = String(input.paper || "A4");
+      const pageScaling = String(input.page_scaling || "fit");
+      if (!["fit", "actual", "shrink"].includes(pageScaling)) return send({ error: "Invalid page scaling option." }, 400);
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return send({ error: "Please capture a JPG, PNG or WebP document image." }, 400);
+      if (!Number.isFinite(size) || size < 16 || size > MAX_BYTES) return send({ error: "Scanned page must be smaller than 15 MB." }, 400);
+      if (!Number.isFinite(copies) || copies < 1 || copies > 200) return send({ error: "Copies must be between 1 and 200." }, 400);
+      if (!PAPERS.has(paper)) return send({ error: "Invalid paper size." }, 400);
+      // Enforce the queue cap per assigned station. Fail closed if the count
+      // cannot be verified, rather than allowing unbounded job creation.
+      const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("station_id", station.id).eq("status", "PENDING");
+      if (pending.error) return send({ error: "Could not verify counter queue capacity. Please try again." }, 503);
+      if ((pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please try again later." }, 429);
+      const id = crypto.randomUUID();
+      const safe = fileName.replace(/[^\w.-]+/g, "_").slice(-80) || "photocopy.jpg";
+      const path = id + "/" + safe;
+      const expMin = station.default_expire_minutes;
+      const ins = await admin.from("qr_print_jobs").insert({
+        id, customer_name: "Counter Photocopy", phone: null, file_name: fileName, file_path: path,
+        mime_type: mime, byte_size: Math.floor(size), copies, paper,
+        is_color: input.is_color === true, is_duplex: input.is_duplex === true,
+        note: "Scanned by counter operator | page-scaling=" + pageScaling, status: "UPLOADING",
+        submitter_hash: await sha256("counter-photocopy|" + operator.id),
+        station_id: station.id, station_name: station.name, source_type: "COUNTER_PHOTOCOPY",
+        expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null
+      });
+      if (ins.error) return send({ error: "Could not create photocopy job." }, 500);
+      const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+      if (signed.error || !signed.data) {
+        await admin.from("qr_print_jobs").delete().eq("id", id);
+        return send({ error: "Could not prepare the scanned page upload." }, 500);
+      }
+      return send({ success: true, job_id: id, path, token: signed.data.token });
+    }
     if (action === "counter-session") {
       let shopLogoUrl: string | null = null;
       if (station.shop_logo_path) {
@@ -331,6 +554,29 @@ Deno.serve(async (req) => {
       if (cleared.error) return send({ error: "Could not clear the logo setting for this counter." }, 500);
       return send({ success: true });
     }
+    if (action === "counter-get-services") {
+      const [services,rules]=await Promise.all([
+        admin.from("qr_print_services").select("service_key,label,enabled,price_paise,price_unit,sort_order").eq("station_id",operator.station_id).order("sort_order"),
+        admin.from("qr_print_pricing_rules").select("rule_key,enabled,config").eq("station_id",operator.station_id)
+      ]);
+      if(services.error||rules.error)return send({error:"Could not load service pricing."},500);
+      return send({services:services.data||[],rules:rules.data||[]});
+    }
+    if (action === "counter-save-services") {
+      const services=Array.isArray(input.services)?input.services.slice(0,3):[];
+      const allowed=new Set(["LAMINATION","SPIRAL_BINDING","STAPLING"]);
+      for(const s of services)if(!allowed.has(String(s.service_key))||typeof s.enabled!=="boolean"||!Number.isSafeInteger(Number(s.price_paise))||Number(s.price_paise)<0||!["ORDER","COPY","PAGE"].includes(String(s.price_unit)))return send({error:"Invalid service or price."},400);
+      const labels:any={LAMINATION:"Lamination",SPIRAL_BINDING:"Spiral Binding",STAPLING:"Stapling"};
+      const rows=services.map((s:any,i:number)=>({station_id:operator.station_id,service_key:String(s.service_key),label:labels[String(s.service_key)],enabled:s.enabled,price_paise:Number(s.price_paise),price_unit:String(s.price_unit),sort_order:i,updated_at:new Date().toISOString()}));
+      if(rows.length){const saved=await admin.from("qr_print_services").upsert(rows,{onConflict:"station_id,service_key"});if(saved.error)return send({error:"Could not save extra service prices."},500);}
+      const rules=Array.isArray(input.rules)?input.rules.slice(0,2):[];
+      for(const r of rules){if(!["BULK_DISCOUNT","LOYALTY"].includes(String(r.rule_key))||typeof r.enabled!=="boolean"||!r.config||typeof r.config!=="object")return send({error:"Invalid discount rule."},400);
+        if(r.rule_key==="BULK_DISCOUNT"){const min=Number(r.config.minimum_copies),pct=Number(r.config.discount_percent);if(!Number.isInteger(min)||min<2||min>200||!Number.isFinite(pct)||pct<1||pct>50)return send({error:"Bulk discount must be 1–50% for 2–200 copies."},400);}
+        else if(Number(r.config.free_after)!==10)return send({error:"Loyalty reward is fixed at 10 eligible prints."},400);
+      }
+      if(rules.length){const saved=await admin.from("qr_print_pricing_rules").upsert(rules.map((r:any)=>({station_id:operator.station_id,rule_key:r.rule_key,enabled:r.enabled,config:r.config,updated_at:new Date().toISOString()})),{onConflict:"station_id,rule_key"});if(saved.error)return send({error:"Could not save discount rules."},500);}
+      return send({success:true});
+    }
     if (action === "counter-save-settings") {
       // Scoped to this operator's own counter only -- never shared with other counters.
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -352,8 +598,12 @@ Deno.serve(async (req) => {
       const available = Array.isArray(live?.printers) ? live.printers : [];
       if (!bw || !colour) return send({ error: "Select both the Black & White and Colour printers." }, 400);
       if (!available.includes(bw) || !available.includes(colour)) return send({ error: "Selected printer is not in the latest printer list. Refresh and select again." }, 400);
-      const updated = await admin.from("qr_print_stations").update({ selected_bw_printer: bw, selected_color_printer: colour }).eq("id", operator.station_id)
-        .select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address").maybeSingle();
+      const bwPool = Array.isArray(input.bw_printers) ? [...new Set(input.bw_printers.map((v: any) => String(v).trim()).filter(Boolean))].slice(0, 20) : [bw];
+      const colorPool = Array.isArray(input.color_printers) ? [...new Set(input.color_printers.map((v: any) => String(v).trim()).filter(Boolean))].slice(0, 20) : [colour];
+      const autoBalance = input.auto_balance_enabled === true;
+      if (!bwPool.length || !colorPool.length || [...bwPool, ...colorPool].some((name: string) => !available.includes(name))) return send({ error: "One or more selected printers are not currently installed. Refresh and select again." }, 400);
+      const updated = await admin.from("qr_print_stations").update({ selected_bw_printer: bw, selected_color_printer: colour, selected_bw_printers: bwPool, selected_color_printers: colorPool, auto_balance_enabled: autoBalance }).eq("id", operator.station_id)
+        .select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,selected_bw_printers,selected_color_printers,auto_balance_enabled,printers,agent_last_seen,auto_print,shop_name,shop_address").maybeSingle();
       if (updated.error || !updated.data) return send({ error: "Could not save printer settings." }, 500);
       return send({ success: true, station: updated.data });
     }
@@ -390,12 +640,13 @@ Deno.serve(async (req) => {
       await sweepExpired();
       const { data, error } = await admin.from("qr_print_jobs").select("id,customer_name,file_name,mime_type,byte_size,copies,paper,is_color,is_duplex,note,status,created_at,printed_at,printer_name,error_message,release,file_deleted_at,station_id,station_name").eq("station_id", operator.station_id).neq("status", "UPLOADING").order("created_at", { ascending: false }).limit(200);
       if (error) return send({ error: "Could not load this counter's queue." }, 500);
+      const health = await admin.from("qr_print_printer_status").select("printer_name,state,paper_level_percent,toner_level_percent,supplies,status_detail,queue_length,checked_at").eq("station_id", operator.station_id).order("printer_name");
       const jobs = data || [];
-      return send({ station, jobs, summary: { pending: jobs.filter((j: any) => j.status === "PENDING").length, printing: jobs.filter((j: any) => j.status === "PRINTING").length, printed: jobs.filter((j: any) => j.status === "PRINTED").length, failed: jobs.filter((j: any) => j.status === "FAILED").length } });
+      return send({ station, jobs, printer_status: health.error ? [] : (health.data || []), summary: { pending: jobs.filter((j: any) => j.status === "PENDING").length, printing: jobs.filter((j: any) => j.status === "PRINTING").length, printed: jobs.filter((j: any) => j.status === "PRINTED").length, failed: jobs.filter((j: any) => j.status === "FAILED").length } });
     }
     const jobId = String(input.id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request." }, 400);
-    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,pricing_snapshot,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
     if (!job) return send({ error: "This request does not belong to your counter." }, 404);
     const log = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, station_id: job.station_id || null, detail: detail || null });
     if (action === "counter-signed-url") {
@@ -411,16 +662,33 @@ Deno.serve(async (req) => {
     }
     if (action === "counter-mark-printed") {
       if (!["PENDING", "FAILED"].includes(job.status)) return send({ error: "Only pending or failed requests can be marked printed." }, 400);
+      if (job.pricing_snapshot?.free_print_reward === true) {
+        const phoneHash = await loyaltyPhoneHash(job.phone);
+        const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: operator.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+        if (reserved.error || reserved.data?.reserved !== true) return send({ error: "The free-print reward could not be confirmed. Check the customer's loyalty balance before marking printed." }, 409);
+      }
       const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", job.id).eq("station_id", operator.station_id);
-      if (!error) await log("MARKED_PRINTED", "Marked printed by counter user " + operator.display_name);
+      if (!error) {
+        await log("MARKED_PRINTED", "Marked printed by counter user " + operator.display_name);
+        await settleLoyaltyAndEarn(job);
+      }
       if (!error && job.expire_minutes === 0 && !job.file_deleted_at) await purgeFiles([job], "Deleted right after printing (customer choice)");
       return error ? send({ error: "Could not update request." }, 500) : send({ success: true });
     }
     if (action === "counter-reprint") {
       if (!["PRINTED", "FAILED"].includes(job.status) || job.file_deleted_at) return send({ error: "This request cannot be reprinted because it is not finished or its file was deleted." }, 400);
       const { error } = await admin.from("qr_print_jobs").update({ status: "PENDING", release: true, error_message: null, printed_at: null }).eq("id", job.id).eq("station_id", operator.station_id);
-      if (!error) await log("REPRINT", "Re-queued by counter user " + operator.display_name);
-      return error ? send({ error: "Could not re-queue request." }, 500) : send({ success: true });
+      if (error) return send({ error: "Could not re-queue request." }, 500);
+      if (job.pricing_snapshot?.free_print_reward === true && job.phone) {
+        const phoneHash = await loyaltyPhoneHash(job.phone);
+        const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: operator.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+        if (reserved.error || reserved.data?.reserved !== true) {
+          await admin.from("qr_print_jobs").update({ status: "FAILED", release: false, error_message: "Free-print reward could not be re-reserved. Please create a new request." }).eq("id", job.id).eq("station_id", operator.station_id);
+          return send({ error: "Free-print reward could not be re-reserved. Please create a new request." }, 409);
+        }
+      }
+      await log("REPRINT", "Re-queued by counter user " + operator.display_name);
+      return send({ success: true });
     }
   }
 
@@ -506,8 +774,9 @@ Deno.serve(async (req) => {
   if (action === "admin-list") {
     await sweepExpired();
     // Drop abandoned uploads (never finalized) older than 1 hour.
-    const stale = await admin.from("qr_print_jobs").select("id,file_path").eq("status", "UPLOADING").lt("created_at", new Date(Date.now() - 3600_000).toISOString()).limit(100);
+    const stale = await admin.from("qr_print_jobs").select("id,file_path,station_id").eq("status", "UPLOADING").lt("created_at", new Date(Date.now() - 3600_000).toISOString()).limit(100);
     if (stale.data?.length) {
+      for (const j of stale.data) if (j.station_id) await releaseLoyaltyReward(j.station_id, j.id);
       await admin.storage.from(BUCKET).remove(stale.data.map((j: any) => j.file_path));
       await admin.from("qr_print_jobs").delete().in("id", stale.data.map((j: any) => j.id));
     }
@@ -632,7 +901,7 @@ Deno.serve(async (req) => {
 
   const id = String(input.id || "");
   if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", id).maybeSingle();
+  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,pricing_snapshot,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", id).maybeSingle();
   if (!job) return send({ error: "Job not found" }, 404);
 
   if (action === "signed-url") {
@@ -643,9 +912,15 @@ Deno.serve(async (req) => {
   }
   const ev = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, station_id: job.station_id || null, detail: detail || null });
   if (action === "mark-printed") {
+    if (job.pricing_snapshot?.free_print_reward === true && job.status !== "PRINTED") {
+      const phoneHash = await loyaltyPhoneHash(job.phone);
+      const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: job.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+      if (reserved.error || reserved.data?.reserved !== true) return send({ error: "The free-print reward could not be confirmed. Check the customer's loyalty balance before marking printed." }, 409);
+    }
     const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", id);
     if (!error) {
       await ev("MARKED_PRINTED", "Marked printed manually by admin");
+      await settleLoyaltyAndEarn(job);
       const { data: st } = await admin.from("qr_print_settings").select("file_retention").eq("id", true).maybeSingle();
       if ((st?.file_retention === "NOW" || job.expire_minutes === 0) && !job.file_deleted_at) await purgeFiles([job], "Deleted right after printing (setting)");
     }
@@ -674,11 +949,21 @@ Deno.serve(async (req) => {
     if (job.file_deleted_at) return send({ error: "The file was deleted after printing, so it cannot be reprinted. Ask the customer to send it again." }, 410);
     if (!job.station_id) return send({ error: "This job has no counter. Move it to a counter first." }, 400);
     const { error } = await admin.from("qr_print_jobs").update({ status: "PENDING", release: true, error_message: null, printed_at: null }).eq("id", id);
-    if (!error) await ev("REPRINT", "Re-queued by admin");
-    return error ? send({ error: "Could not update job" }, 500) : send({ success: true });
+    if (error) return send({ error: "Could not update job" }, 500);
+    if (job.pricing_snapshot?.free_print_reward === true && job.phone) {
+      const phoneHash = await loyaltyPhoneHash(job.phone);
+      const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: job.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+      if (reserved.error || reserved.data?.reserved !== true) {
+        await admin.from("qr_print_jobs").update({ status: "FAILED", release: false, error_message: "Free-print reward could not be re-reserved. Please create a new request." }).eq("id", id);
+        return send({ error: "Free-print reward could not be re-reserved. Please create a new request." }, 409);
+      }
+    }
+    await ev("REPRINT", "Re-queued by admin");
+    return send({ success: true });
   }
   // delete-job
   await ev("DELETED");
+  if (job.station_id) await releaseLoyaltyReward(job.station_id, job.id);
   await admin.storage.from(BUCKET).remove([job.file_path]);
   const { error } = await admin.from("qr_print_jobs").delete().eq("id", id);
   return error ? send({ error: "Could not delete job" }, 500) : send({ success: true });
