@@ -20,13 +20,14 @@ CREATE TABLE public.qr_print_jobs (
 
 INSERT INTO public.qr_print_stations(id) VALUES ('00000000-0000-0000-0000-000000000001');
 INSERT INTO public.qr_print_loyalty_accounts(station_id, phone_hash, eligible_print_count, free_prints_earned, free_prints_redeemed)
-VALUES ('00000000-0000-0000-0000-000000000001', repeat('a',64), 10, 1, 0);
+VALUES ('00000000-0000-0000-0000-000000000001', repeat('a',64), 9, 1, 0);
 
 INSERT INTO public.qr_print_jobs(id, station_id, status, source_type, phone, loyalty_phone_hash)
 VALUES
  ('00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000001','UPLOADING','CUSTOMER_UPLOAD','9999999999',repeat('a',64)),
  ('00000000-0000-0000-0000-000000000012','00000000-0000-0000-0000-000000000001','PRINTED','CUSTOMER_UPLOAD','9999999999',repeat('a',64));
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.qr_print_jobs, public.qr_print_loyalty_accounts, public.qr_print_loyalty_redemptions, public.qr_print_loyalty_earnings TO service_role;
 SET ROLE service_role;
 DO $$
 DECLARE r jsonb; redeemed integer; earned integer; count_now integer;
@@ -47,7 +48,7 @@ BEGIN
   IF (r->>'reserved')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'reward re-reservation failed: %', r; END IF;
   UPDATE public.qr_print_jobs SET status='PRINTED' WHERE id='00000000-0000-0000-0000-000000000011';
   PERFORM public.printsetu_settle_loyalty_reward('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000011');
-  PERFORM public.printsetu_settle_loyalty_reward('00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000011');
+  PERFORM public.printsetu_settle_loyalty_reward('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000011');
   SELECT free_prints_redeemed INTO redeemed FROM public.qr_print_loyalty_accounts WHERE phone_hash=repeat('a',64);
   IF redeemed <> 1 THEN RAISE EXCEPTION 'settlement changed reward balance incorrectly: %', redeemed; END IF;
 
@@ -56,6 +57,6 @@ BEGIN
   r := public.printsetu_record_loyalty_earning('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000012',repeat('a',64),10);
   IF (r->>'recorded')::boolean IS DISTINCT FROM false THEN RAISE EXCEPTION 'loyalty earning retry was not idempotent: %', r; END IF;
   SELECT eligible_print_count, free_prints_earned INTO count_now, earned FROM public.qr_print_loyalty_accounts WHERE phone_hash=repeat('a',64);
-  IF count_now <> 11 OR earned <> 2 THEN RAISE EXCEPTION 'loyalty counters incorrect: count %, earned %', count_now, earned; END IF;
+  IF count_now <> 10 OR earned <> 2 THEN RAISE EXCEPTION 'loyalty counters incorrect: count %, earned %', count_now, earned; END IF;
 END $$;
 RESET ROLE;
