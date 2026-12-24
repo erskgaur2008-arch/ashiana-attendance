@@ -120,6 +120,7 @@ body.tool .btn2:hover:not(:disabled){background:#e8f4fa}
       <div><label for="cl">Rang</label><select id="cl"><option value="0">Black &amp; White</option><option value="1">Colour</option></select></div>
       <div><label for="dx">Side</label><select id="dx"><option value="0">Single side</option><option value="1">Dono side</option></select></div>
     </div>
+    <div id="serviceOptions" class="hide" aria-live="polite"></div>
     <div id="ntBox"><label for="nt">Note (optional)</label><textarea id="nt" rows="2" maxlength="400" placeholder="Jaise: sirf page 1 se 5"></textarea></div>
     <button id="send" type="button">Print ke liye bhejein</button>
     <div id="toolActs" class="hide"><button type="button" id="tPrint">🖨 Print karein</button><button type="button" class="btn2" id="tPdf">⬇ PDF download</button><button type="button" class="btn2" id="tClear">🧹 Clear / New</button></div>
@@ -868,6 +869,23 @@ const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice
 const trackingToken=(new URLSearchParams(location.search).get("track")||"").trim();
 const TOOL=new URLSearchParams(location.search).get("tool");
 let GS={default_expire_minutes:null,export_prefix:new URLSearchParams(location.search).get("pre")||"",export_suffix:new URLSearchParams(location.search).get("suf")||""};
+let stationServices=[];
+function renderServiceOptions(){
+ const host=$("serviceOptions");host.replaceChildren();
+ if(!stationServices.length){host.classList.add("hide");return;}
+ host.classList.remove("hide");
+ const title=document.createElement("label");title.textContent="Extra services (optional)";host.append(title);
+ for(const service of stationServices){
+  const row=document.createElement("label");row.className="chk";
+  const input=document.createElement("input");input.type="checkbox";input.value=service.service_key;input.dataset.serviceKey=service.service_key;
+  const price=(Number(service.price_paise||0)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
+  const unit=service.price_unit==="COPY"?"per copy":service.price_unit==="PAGE"?"per page":"per order";
+  const text=document.createElement("span");text.textContent=service.label+" — "+price+" "+unit;
+  row.append(input,text);host.append(row);
+ }
+ const note=document.createElement("p");note.className="mut";note.textContent="Final extra-service charges are calculated by the counter server from its saved prices.";host.append(note);
+}
+function selectedServiceKeys(){return Array.from(document.querySelectorAll("#serviceOptions input[data-service-key]:checked")).map(x=>x.value);}
 function exName(full){const m=/^(.*?)(\.[^.]+)?$/.exec(String(full||"file"));const cl=v=>String(v||"").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().slice(0,30);return cl(GS.export_prefix)+m[1]+cl(GS.export_suffix)+(m[2]||"");}
 async function toolPdf(){
  await needPdfLib();const PL=window.PDFLib,out=await PL.PDFDocument.create();
@@ -909,6 +927,7 @@ if(TOOL==="doc"||TOOL==="id"){
  try{
   const d=await call({action:"station-info",station_id:stationId||undefined});
   $("hsub").textContent="Ashiana Public School · "+d.name;
+  stationServices=Array.isArray(d.services)?d.services:[];renderServiceOptions();
   if(d.settings){GS=d.settings;const o=$("ex").options[0],L={0:"Print hote hi",60:"1 ghanta",360:"6 ghante",1440:"24 ghante",10080:"7 din"}[GS.default_expire_minutes];if(L)o.textContent="Default (shop: "+L+")";}
  }catch(e){say(e.message||"Yeh print counter abhi available nahi hai.","err");$("send").disabled=true;}
 })();
@@ -920,16 +939,17 @@ async function call(body){
 async function sendOne(item,common){
  if(item.blob.size>MAX)throw Error("\""+item.name+"\" 15 MB se badi ho gayi. Kam pages chunein ya choti file bhejein.");
  const note=[item.note,common.note].filter(Boolean).join(" | ").slice(0,500);
- const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,expire_minutes:common.expire===""?undefined:Number(common.expire),note});
+ const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,expire_minutes:common.expire===""?undefined:Number(common.expire),service_options:selectedServiceKeys(),note});
  const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,item.blob,{contentType:item.mime});
  if(up.error)throw Error("File upload nahi ho payi. Dobara koshish karein.");
  await call({action:"finalize",job_id:job.job_id});
- return {tracking_token:job.tracking_token,file_name:item.name};
+ return {tracking_token:job.tracking_token,file_name:item.name,pricing:job.pricing||null};
 }
 function showTrackingLinks(items){
  const out=$("out");out.replaceChildren();const box=document.createElement("div");box.className="msg ok";
  const title=document.createElement("b");title.textContent="✅ Print request submitted";box.append(title);
  const desc=document.createElement("p");desc.textContent="Open a link below to check the live print status.";box.append(desc);
+ const prices=items.map(x=>Number(x.pricing?.total_paise||0)).filter(x=>x>0);if(prices.length){const price=document.createElement("p");price.textContent="Server-confirmed extra-service charges: "+(prices.reduce((a,b)=>a+b,0)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});box.append(price);}
  for(const item of items){const a=document.createElement("a");const u=new URL(location.href);u.searchParams.set("track",item.tracking_token);a.href=u.toString();a.textContent="Track: "+item.file_name;a.style.cssText="display:block;margin:10px 0;font-weight:800;color:#075985;overflow-wrap:anywhere";a.target="_blank";a.rel="noopener";box.append(a);}out.append(box);
 }
 async function startCustomerTracking(){
