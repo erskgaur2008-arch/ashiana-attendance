@@ -25,6 +25,7 @@ test("customer upload retries are idempotent", () => {
   assert.match(edge, /tracking_token_hash/);
   assert.match(edge, /already_finalized/);
   assert.match(customer, /indexedDB\.open\(OFFLINE_DB,1\)/);
+  assert.match(customer, /let persisted=false/);
   assert.match(customer, /idempotency_key:crypto\.randomUUID\(\)/);
   assert.match(customer, /addEventListener\("online",drainOfflineQueue\)/);
   assert.match(customer, /window\.setTimeout\(async\(\)=>/);
