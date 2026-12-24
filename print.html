@@ -934,8 +934,8 @@ if(TOOL==="doc"||TOOL==="id"){
 })();
 async function call(body){
  const {data,error}=await client.functions.invoke("qr-print",{body});
- if(error){let m=error.message;try{const j=await error.context?.json?.();if(j?.error)m=j.error;}catch(_){}throw Error(m);}
- if(data?.error)throw Error(data.error);return data;
+ if(error){let m=error.message,status=Number(error.context?.status||error.status||0);try{const j=await error.context?.clone?.().json?.();if(j?.error)m=j.error;}catch(_){}const failure=Error(m);failure.status=status;throw failure;}
+ if(data?.error){const failure=Error(data.error);failure.status=Number(data.status||0);throw failure;}return data;
 }
 const OFFLINE_DB="printsetu-offline-queue-v1",OFFLINE_STORE="jobs";
 let offlineDbPromise=null,offlineSyncBusy=false;
@@ -951,7 +951,7 @@ function openOfflineDb(){
 async function offlinePut(record){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(OFFLINE_STORE,"readwrite");tx.objectStore(OFFLINE_STORE).put(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 async function offlineGetAll(){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(OFFLINE_STORE,"readonly"),req=tx.objectStore(OFFLINE_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}
 async function offlineDelete(id){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(OFFLINE_STORE,"readwrite");tx.objectStore(OFFLINE_STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
-function isNetworkFailure(error){return !navigator.onLine||/failed to fetch|networkerror|network request|load failed|connection|timed out/i.test(String(error?.message||error||""));}
+function isNetworkFailure(error){return !navigator.onLine||Number(error?.status||0)>=500||/failed to fetch|networkerror|network request|load failed|connection|timed out/i.test(String(error?.message||error||""));}
 async function submitOfflineRecord(record){
  const item=record.item,common=record.common;
  const note=[item.note,common.note].filter(Boolean).join(" | ").slice(0,500);
