@@ -226,6 +226,14 @@ Deno.serve(async (req) => {
     if (existing.data) {
       if (existing.data.tracking_token_hash !== trackingTokenHash) return send({ error: "This retry key is already associated with another request." }, 409);
       const savedPricing = existing.data.pricing_snapshot || {};
+      if (redeemLoyalty && savedPricing.free_print_reward !== true) {
+        const reserved = await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: station.id, p_job_id: existing.data.id, p_phone_hash: loyaltyPhoneHashValue });
+        if (reserved.error) return send({ error: "Could not resume the loyalty reward reservation. Please retry." }, 503);
+        if (reserved.data?.reserved !== true) return send({ error: "No free print is available for this phone number." }, 409);
+        savedPricing.free_print_reward = true;
+        const rewardSnapshot = await admin.from("qr_print_jobs").update({ pricing_snapshot: savedPricing }).eq("id", existing.data.id);
+        if (rewardSnapshot.error) return send({ error: "Could not save the resumed loyalty reward. Please retry." }, 503);
+      }
       if (existing.data.status !== "UPLOADING") {
         return send({ success: true, already_submitted: true, job_id: existing.data.id, tracking_token: trackingToken, pricing: savedPricing });
       }
