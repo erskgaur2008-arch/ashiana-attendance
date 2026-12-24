@@ -403,7 +403,7 @@ Deno.serve(async (req) => {
         }
       }
       if (!selectedPrinter && validPool.length && !st.auto_balance_enabled) selectedPrinter = validPool[0];
-      if (!selectedPrinter || !validPool.includes(selectedPrinter)) selectedPrinter = selectedPrinter ? null : (validPool.length ? null : null);
+      if (!selectedPrinter || !validPool.includes(selectedPrinter)) selectedPrinter = null;
       if (!selectedPrinter || !printerList.includes(selectedPrinter)) {
         return sendP({ job: null, reason: next.is_color ? "colour-printer-not-configured" : "bw-printer-not-configured" });
       }
