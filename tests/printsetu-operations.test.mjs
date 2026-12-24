@@ -48,3 +48,28 @@ test("queue-capacity and timeout recovery fail closed and remain station scoped"
   assert.match(edge, /Could not verify print queue capacity/);
   assert.match(edge, /eq\("station_id", st\.id\).*eq\("status", "PRINTING"\)/s);
 });
+
+test("loyalty rewards are hashed, reserved, settled, and released idempotently", () => {
+  const migration = readFileSync("supabase/migrations/20261224130000_printsetu_loyalty_idempotency.sql", "utf8");
+  assert.match(edge, /printsetu_reserve_loyalty_reward/);
+  assert.match(edge, /printsetu_settle_loyalty_reward/);
+  assert.match(edge, /printsetu_release_loyalty_reward/);
+  assert.match(edge, /printsetu_record_loyalty_earning/);
+  assert.match(edge, /printsetu-loyalty-v1/);
+  assert.match(migration, /primary key references public\.qr_print_jobs\(id\)/);
+  assert.match(migration, /on conflict \(job_id\) do nothing/);
+  assert.match(migration, /free_prints_redeemed = free_prints_redeemed \+ 1/);
+  assert.match(migration, /revoke all on function public\.printsetu_reserve_loyalty_reward/);
+  assert.match(customer, /redeem-loyalty/);
+});
+
+test("printer telemetry and load balancing exclude unhealthy printers", () => {
+  assert.match(agent, /Get-Printer/);
+  assert.match(agent, /Get-PrintJob/);
+  assert.match(edge, /qr_print_printer_status/);
+  assert.match(edge, /auto_balance_enabled/);
+  assert.match(edge, /\["READY", "PRINTING"\]/);
+  assert.match(edge, /queue_length/);
+  assert.match(counter, /auto-balance-enabled/);
+  assert.match(counter, /printer-health/);
+});
