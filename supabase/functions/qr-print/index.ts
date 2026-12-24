@@ -208,12 +208,11 @@ Deno.serve(async (req) => {
     const station = await resolveStation(input.station_id);
     if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
     if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
-    let loyaltyEnabled = false, loyaltyFreeAfter = 10;
+    let loyaltyEnabled = false;
     const { data: loyaltyRule, error: loyaltyRuleError } = await admin.from("qr_print_pricing_rules")
       .select("enabled,config").eq("station_id", station.id).eq("rule_key", "LOYALTY").maybeSingle();
     if (loyaltyRuleError) return send({ error: "Could not verify loyalty settings." }, 503);
     loyaltyEnabled = loyaltyRule?.enabled === true;
-    loyaltyFreeAfter = Math.max(1, Math.min(100, Number(loyaltyRule?.config?.free_after) || 10));
     if (redeemLoyalty && (!loyaltyEnabled || phoneDigits.length < 10 || phoneDigits.length > 15)) {
       return send({ error: "Enter a valid phone number and ensure the counter's loyalty programme is enabled." }, 400);
     }
@@ -266,6 +265,7 @@ Deno.serve(async (req) => {
         servicesSubtotal += amount;
         return { service_key: v.service_key, label: v.label, price_paise: Number(v.price_paise), price_unit: v.price_unit, quantity, total_paise: amount };
       });
+      if (!Number.isSafeInteger(servicesSubtotal) || servicesSubtotal < 0) return send({ error: "The configured service total is too large to calculate safely." }, 503);
     }
     const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal, free_print_reward: false };
 
@@ -301,7 +301,12 @@ Deno.serve(async (req) => {
         return send({ error: reserved.error ? "Could not reserve the loyalty reward. Please retry." : "No free print is available for this phone number." }, reserved.error ? 503 : 409);
       }
       pricingSnapshot.free_print_reward = true;
-      await admin.from("qr_print_jobs").update({ pricing_snapshot: pricingSnapshot }).eq("id", id);
+      const rewardSnapshot = await admin.from("qr_print_jobs").update({ pricing_snapshot: pricingSnapshot }).eq("id", id);
+      if (rewardSnapshot.error) {
+        await admin.rpc("printsetu_release_loyalty_reward", { p_station_id: station.id, p_job_id: id });
+        await admin.from("qr_print_jobs").delete().eq("id", id);
+        return send({ error: "Could not save the loyalty reward reservation. Please retry." }, 503);
+      }
     }
     const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
     if (signed.error || !signed.data) {
