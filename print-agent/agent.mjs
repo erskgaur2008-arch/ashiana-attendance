@@ -51,6 +51,35 @@ async function listPrinters() {
   return printerCache.list;
 }
 
+async function printerTelemetry(printers) {
+  if (DRY) return printers.map(name => ({ printer_name: name, state: "READY", queue_length: 0, paper_level_percent: null, toner_level_percent: null, supplies: {}, status_detail: "Dry-run telemetry" }));
+  const script = "$wmi = Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue; Get-Printer | ForEach-Object { $p = $_; $n = @(Get-PrintJob -PrinterName $p.Name -ErrorAction SilentlyContinue).Count; $w = $wmi | Where-Object { $_.Name -eq $p.Name } | Select-Object -First 1; $err = [int]($w.DetectedErrorState); $detail = @{ 3 = 'Low paper'; 4 = 'Out of paper'; 5 = 'Low toner'; 6 = 'Out of toner'; 8 = 'Paper jam'; 9 = 'Offline'; 10 = 'Service requested'; 11 = 'Output bin full' }[$err]; [pscustomobject]@{ name = $p.Name; printer_status = [string]$p.PrinterStatus; work_offline = [bool]$p.WorkOffline; detected_error = [string]$detail; queue_length = [int]$n } } | ConvertTo-Json -Compress";
+  try {
+    const out = await run("powershell.exe", ["-NoProfile", "-Command", script], 20000);
+    const parsed = out.trim() ? JSON.parse(out) : [];
+    const rows = Array.isArray(parsed) ? parsed : [parsed];
+    return rows.filter(row => printers.includes(String(row.name))).map(row => {
+      const status = String(row.printer_status || "").toLowerCase();
+      const detail = String(row.detected_error || "").toLowerCase();
+      const offline = row.work_offline === true || status.includes("offline") || detail.includes("offline");
+      const failed = /error|paused|stopped|out of paper|out of toner|paper jam|service requested|output bin full/.test(status + " " + detail);
+      const queue = Math.max(0, Number(row.queue_length) || 0);
+      return {
+        printer_name: String(row.name).slice(0, 120),
+        state: offline ? "OFFLINE" : failed ? "ERROR" : queue > 0 || status.includes("print") ? "PRINTING" : "READY",
+        queue_length: queue,
+        paper_level_percent: null,
+        toner_level_percent: null,
+        supplies: {},
+        status_detail: [status, detail].filter(Boolean).join(" · ") || (offline ? "Offline" : "Status not exposed by driver"),
+      };
+    });
+  } catch (error) {
+    log("Could not read printer health:", error.message);
+    return printers.map(name => ({ printer_name: name, state: "UNKNOWN", queue_length: 0, paper_level_percent: null, toner_level_percent: null, supplies: {}, status_detail: "Printer driver did not report status" }));
+  }
+}
+
 const PS_WORD = `param($Path,$Printer,$Copies)
 $w=New-Object -ComObject Word.Application; $w.Visible=$false; $w.DisplayAlerts=0
 try{ $d=$w.Documents.Open($Path,$false,$true); $w.ActivePrinter=$Printer; $d.PrintOut(); $d.Close($false) } finally { $w.Quit() }`;
@@ -67,7 +96,8 @@ async function printFile(job, file) {
   if (ext === ".pdf" || ext === ".jpg" || ext === ".png" || ext === ".webp") {
     if (!existsSync(SUMATRA)) throw new Error("SumatraPDF not found at " + SUMATRA);
     const paper = { A4: "paper=A4", A3: "paper=A3", Legal: "paper=legal" }[job.paper];
-    const settings = [job.copies + "x", job.is_duplex ? "duplexlong" : "simplex", job.is_color ? "color" : "monochrome", paper, "fit"].filter(Boolean).join(",");
+    const scale = ({ fit: "fit", actual: "noscale", shrink: "shrink" })[job.page_scaling] || "fit";
+    const settings = [job.copies + "x", job.is_duplex ? "duplexlong" : "simplex", job.is_color ? "color" : "monochrome", paper, scale].filter(Boolean).join(",");
     await run(SUMATRA, ["-print-to", printer, "-print-settings", settings, "-silent", file]);
   } else if (ext === ".txt") {
     for (let i = 0; i < job.copies; i++) await run("notepad.exe", ["/pt", file, printer]);
@@ -112,7 +142,8 @@ log("PrintSetu agent started" + (DRY ? " (dry-run)" : ""));
 let lastPollError = "";
 for (;;) {
   try {
-    const reply = await call("agent-poll", { printers: await listPrinters() });
+    const printers = await listPrinters();
+    const reply = await call("agent-poll", { printers, printer_status: await printerTelemetry(printers) });
     const { job } = reply;
     await rememberStation(reply.station);
     if (lastPollError) { log("Connection restored"); lastPollError = ""; }
