@@ -15,6 +15,8 @@ on:
       - 'supabase/functions/qr-print/index.ts'
       - 'print-agent/agent.mjs'
       - 'tests/printsetu-operations.test.mjs'
+      - 'tests/printsetu-loyalty-migration.sql'
+      - 'supabase/migrations/**'
 
 permissions:
   contents: read
@@ -22,6 +24,18 @@ permissions:
 jobs:
   validate-counter-bundle:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -37,6 +51,11 @@ jobs:
           deno-version: v2.x
       - name: Type-check PrintSetu Edge Function
         run: deno check --no-lock supabase/functions/qr-print/index.ts
+      - name: Validate loyalty migration and idempotent transactions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/printsetu-loyalty-migration.sql
       - name: Validate dedicated app identity and bundle inputs
         shell: bash
         run: |
