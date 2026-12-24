@@ -52,6 +52,8 @@ test("queue-capacity and timeout recovery fail closed and remain station scoped"
 
 test("loyalty rewards are hashed, reserved, settled, and released idempotently", () => {
   const migration = readFileSync("supabase/migrations/20261224130000_printsetu_loyalty_idempotency.sql", "utf8");
+  const sqlTest = readFileSync("tests/printsetu-loyalty-migration.sql", "utf8");
+  assert.match(sqlTest, /CREATE TABLE public\.qr_print_loyalty_accounts/);
   assert.match(edge, /printsetu_reserve_loyalty_reward/);
   assert.match(edge, /printsetu_settle_loyalty_reward/);
   assert.match(edge, /printsetu_release_loyalty_reward/);
