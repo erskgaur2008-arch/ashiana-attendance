@@ -68,6 +68,14 @@ test("loyalty rewards are hashed, reserved, settled, and released idempotently",
   assert.match(customer, /redeem-loyalty/);
 });
 
+test("printer telemetry declares normalized error detail before offline detection", () => {
+  const statusLine = agent.indexOf('const status = String(row.printer_status || "").toLowerCase();');
+  const detailLine = agent.indexOf('const detail = String(row.detected_error || "").toLowerCase();');
+  const offlineLine = agent.indexOf('const offline = row.work_offline === true || status.includes("offline") || detail.includes("offline");');
+  assert.ok(statusLine >= 0 && detailLine > statusLine && offlineLine > detailLine,
+    "detail must be initialized before offline detection to avoid a temporal-dead-zone ReferenceError");
+});
+
 test("printer telemetry and load balancing exclude unhealthy printers", () => {
   assert.match(agent, /Get-Printer/);
   assert.match(agent, /Get-PrintJob/);
