@@ -25,6 +25,7 @@ test("customer upload retries are idempotent", () => {
   assert.match(customer, /indexedDB\.open\(OFFLINE_DB,1\)/);
   assert.match(customer, /idempotency_key:crypto\.randomUUID\(\)/);
   assert.match(customer, /addEventListener\("online",drainOfflineQueue\)/);
+  assert.match(customer, /window\.setTimeout\(async\(\)=>/);
 });
 
 test("page scaling options are passed to SumatraPDF", () => {
@@ -56,6 +57,8 @@ test("loyalty rewards are hashed, reserved, settled, and released idempotently",
   assert.match(edge, /printsetu_release_loyalty_reward/);
   assert.match(edge, /printsetu_record_loyalty_earning/);
   assert.match(edge, /printsetu-loyalty-v1/);
+  assert.match(edge, /loyalty_phone_hash:\s*loyaltyPhoneHashValue/);
+  assert.match(migration, /loyalty_phone_hash is distinct from p_phone_hash/);
   assert.match(migration, /primary key references public\.qr_print_jobs\(id\)/);
   assert.match(migration, /on conflict \(job_id\) do nothing/);
   assert.match(migration, /free_prints_redeemed = free_prints_redeemed \+ 1/);
