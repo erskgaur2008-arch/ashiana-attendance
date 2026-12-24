@@ -971,10 +971,11 @@ async function submitOfflineRecord(record){
 async function sendOne(item,common){
  if(item.blob.size>MAX)throw Error("\""+item.name+"\" 15 MB se badi ho gayi. Kam pages chunein ya choti file bhejein.");
  const record={id:crypto.randomUUID(),idempotency_key:crypto.randomUUID(),tracking_token:crypto.randomUUID()+crypto.randomUUID(),item:{name:item.name,mime:item.mime,note:item.note||"",paper:item.paper||"" ,blob:item.blob},common:{...common},service_options:selectedServiceKeys(),created_at:new Date().toISOString()};
- await offlinePut(record);
- if(!navigator.onLine)return {queued:true,file_name:item.name};
- try{const result=await submitOfflineRecord(record);await offlineDelete(record.id);return result;}
- catch(error){if(isNetworkFailure(error)){if(navigator.onLine)window.setTimeout(drainOfflineQueue,30000);return {queued:true,file_name:item.name};}await offlineDelete(record.id);throw error;}
+ let persisted=false;
+ try{await offlinePut(record);persisted=true;}catch(storageError){if(!navigator.onLine)throw new Error("This device could not save the offline queue. Connect to the internet and retry.");}
+ if(!navigator.onLine){if(persisted)return {queued:true,file_name:item.name};throw new Error("Offline storage is unavailable. Connect to the internet and retry.");}
+ try{const result=await submitOfflineRecord(record);if(persisted)await offlineDelete(record.id).catch(()=>{});return result;}
+ catch(error){if(isNetworkFailure(error)){if(persisted){if(navigator.onLine)window.setTimeout(drainOfflineQueue,30000);return {queued:true,file_name:item.name};}throw new Error("The connection failed and offline storage is unavailable. Please retry when internet is stable.");}if(persisted)await offlineDelete(record.id).catch(()=>{});throw error;}
 }
 async function drainOfflineQueue(){
  if(offlineSyncBusy||!navigator.onLine||!resolvedStationId||TOOL||trackingToken)return;
