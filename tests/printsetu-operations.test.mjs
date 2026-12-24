@@ -90,6 +90,7 @@ test("per-page extra-service pricing uses the uploaded document's server-derived
   assert.match(edge, /calculateExtraServicePricing/);
   assert.match(pricing, /PDFDocument\.load/);
   assert.match(pricing, /pageCount \* copies/);
+  assert.match(pricing, /unit === "ORDER" \? 1 : unit === "COPY" \? copies : pageCount \* copies/);
   assert.doesNotMatch(edge, /input\.page_count/);
 });
 
