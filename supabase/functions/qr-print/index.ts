@@ -72,6 +72,29 @@ Deno.serve(async (req) => {
   // (names of exported files + default file expiry) -- never shared across counters.
   const cleanFix = (v: unknown) => String(v ?? "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 30);
   const stationSettings = (st: any) => ({ default_expire_minutes: st?.default_expire_minutes ?? null, export_prefix: st?.export_prefix || "", export_suffix: st?.export_suffix || "" });
+  const loyaltyPhoneHash = async (phone: unknown) => {
+    const digits = String(phone || "").replace(/\\D/g, "");
+    return digits.length >= 10 && digits.length <= 15 ? await sha256("printsetu-loyalty-v1|" + digits) : null;
+  };
+  const releaseLoyaltyReward = async (stationId: string, jobId: string) => {
+    const { error } = await admin.rpc("printsetu_release_loyalty_reward", { p_station_id: stationId, p_job_id: jobId });
+    if (error) console.warn("PrintSetu loyalty reward release failed:", error.code);
+  };
+  const settleLoyaltyAndEarn = async (job: any) => {
+    const settled = await admin.rpc("printsetu_settle_loyalty_reward", { p_station_id: job.station_id, p_job_id: job.id });
+    if (settled.error) console.warn("PrintSetu loyalty reward settlement failed:", settled.error.code);
+    if (job.source_type !== "CUSTOMER_UPLOAD" || !job.phone) return;
+    const phoneHash = await loyaltyPhoneHash(job.phone);
+    if (!phoneHash) return;
+    const { data: rule, error } = await admin.from("qr_print_pricing_rules").select("enabled,config")
+      .eq("station_id", job.station_id).eq("rule_key", "LOYALTY").maybeSingle();
+    if (error || rule?.enabled !== true) return;
+    const freeAfter = Math.max(1, Math.min(100, Number(rule.config?.free_after) || 10));
+    const earned = await admin.rpc("printsetu_record_loyalty_earning", {
+      p_station_id: job.station_id, p_job_id: job.id, p_phone_hash: phoneHash, p_free_after: freeAfter,
+    });
+    if (earned.error) console.warn("PrintSetu loyalty earning failed:", earned.error.code);
+  };
 
   // Customer-chosen file expiry: delete files whose expires_at has passed (not while printing).
   const sweepExpired = async () => {
@@ -287,10 +310,11 @@ Deno.serve(async (req) => {
   if (action === "finalize") {
     const id = String(input.job_id || "");
     if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,mime_type,byte_size,status").eq("id", id).maybeSingle();
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,mime_type,byte_size,status,station_id").eq("id", id).maybeSingle();
     if (job?.status === "PENDING") return send({ success: true, already_finalized: true });
     if (!job || job.status !== "UPLOADING") return send({ error: "Upload not found" }, 404);
     const fail = async (msg: string, code = 400) => {
+      if (job.station_id) await releaseLoyaltyReward(job.station_id, id);
       await admin.storage.from(BUCKET).remove([job.file_path]);
       await admin.from("qr_print_jobs").delete().eq("id", id);
       return send({ error: msg }, code);
@@ -395,9 +419,11 @@ Deno.serve(async (req) => {
     const jobId = String(input.job_id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request" }, 400);
     const ok = input.ok === true, errText = EVENT_TEXT(input.error, 300);
-    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").eq("station_id", st.id).select("id,file_path,customer_name,file_name,printer_name,station_name,station_id,expire_minutes").maybeSingle();
+    const upd = await admin.from("qr_print_jobs").update(ok ? { status: "PRINTED", printed_at: new Date().toISOString(), error_message: null, release: false } : { status: "FAILED", error_message: errText || "Print failed", release: false }).eq("id", jobId).eq("status", "PRINTING").eq("station_id", st.id).select("id,file_path,customer_name,file_name,phone,source_type,printer_name,station_name,station_id,expire_minutes").maybeSingle();
     if (!upd.data) return send({ error: "Job is not being printed" }, 409);
     await log({ job_id: jobId, customer_name: upd.data.customer_name, file_name: upd.data.file_name, event: ok ? "PRINTED" : "FAILED", printer_name: upd.data.printer_name, detail: ok ? null : errText });
+    if (ok) await settleLoyaltyAndEarn(upd.data);
+    else await releaseLoyaltyReward(st.id, jobId);
     if (ok && retention === "NOW") await purgeFiles([upd.data], "Deleted right after printing (setting)");
     else if (ok && upd.data.expire_minutes === 0) await purgeFiles([upd.data], "Deleted right after printing (customer choice)");
     return send({ success: true });
@@ -584,7 +610,7 @@ Deno.serve(async (req) => {
     }
     const jobId = String(input.id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request." }, 400);
-    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
+    const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", jobId).eq("station_id", operator.station_id).maybeSingle();
     if (!job) return send({ error: "This request does not belong to your counter." }, 404);
     const log = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, station_id: job.station_id || null, detail: detail || null });
     if (action === "counter-signed-url") {
@@ -601,7 +627,10 @@ Deno.serve(async (req) => {
     if (action === "counter-mark-printed") {
       if (!["PENDING", "FAILED"].includes(job.status)) return send({ error: "Only pending or failed requests can be marked printed." }, 400);
       const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", job.id).eq("station_id", operator.station_id);
-      if (!error) await log("MARKED_PRINTED", "Marked printed by counter user " + operator.display_name);
+      if (!error) {
+        await log("MARKED_PRINTED", "Marked printed by counter user " + operator.display_name);
+        await settleLoyaltyAndEarn(job);
+      }
       if (!error && job.expire_minutes === 0 && !job.file_deleted_at) await purgeFiles([job], "Deleted right after printing (customer choice)");
       return error ? send({ error: "Could not update request." }, 500) : send({ success: true });
     }
