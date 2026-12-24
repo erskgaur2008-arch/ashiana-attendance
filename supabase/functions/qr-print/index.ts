@@ -875,7 +875,7 @@ Deno.serve(async (req) => {
 
   const id = String(input.id || "");
   if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
-  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", id).maybeSingle();
+  const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,file_name,mime_type,customer_name,phone,source_type,pricing_snapshot,status,printer_name,file_deleted_at,station_id,station_name,expire_minutes").eq("id", id).maybeSingle();
   if (!job) return send({ error: "Job not found" }, 404);
 
   if (action === "signed-url") {
