@@ -102,7 +102,9 @@ Deno.serve(async (req) => {
     const due = await admin.from("qr_print_jobs").select("id,file_path,customer_name,file_name,printer_name,station_name,station_id,status").is("file_deleted_at", null).not("expires_at", "is", null).lte("expires_at", nowIso).in("status", ["PENDING", "FAILED", "PRINTED"]).limit(50);
     const rows = due.data || [];
     if (!rows.length) return;
-    const open = rows.filter((r: any) => r.status !== "PRINTED").map((r: any) => r.id);
+    const openRows = rows.filter((r: any) => r.status !== "PRINTED");
+    const open = openRows.map((r: any) => r.id);
+    for (const row of openRows) if (row.station_id) await releaseLoyaltyReward(row.station_id, row.id);
     if (open.length) await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Customer ne file expiry set ki thi; file hat gayi", release: false }).in("id", open);
     await purgeFiles(rows, "Auto-deleted: customer ki chuni hui expiry poori ho gayi");
   };
