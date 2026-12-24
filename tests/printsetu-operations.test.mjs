@@ -64,6 +64,9 @@ test("loyalty rewards are hashed, reserved, settled, and released idempotently",
   assert.match(migration, /free_prints_redeemed = free_prints_redeemed \+ 1/);
   assert.match(migration, /revoke all on function public\.printsetu_reserve_loyalty_reward/);
   assert.match(customer, /redeem-loyalty/);
+  assert.match(customer, /phone:common\.phone/);
+  assert.match(edge, /pricingSnapshot\.free_print_reward = true/);
+  assert.match(edge, /pricing_snapshot,status,printer_name,file_deleted_at/);
 });
 
 test("printer telemetry and load balancing exclude unhealthy printers", () => {
@@ -75,4 +78,6 @@ test("printer telemetry and load balancing exclude unhealthy printers", () => {
   assert.match(edge, /queue_length/);
   assert.match(counter, /auto-balance-enabled/);
   assert.match(counter, /printer-health/);
+  assert.match(counter, /Paper is low or empty/);
+  assert.match(counter, /Toner\/ink is low or empty/);
 });
