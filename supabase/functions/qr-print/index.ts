@@ -165,7 +165,8 @@ Deno.serve(async (req) => {
     if (recent.error) return send({ error: "Could not check upload limit" }, 500);
     if ((recent.count || 0) >= MAX_JOBS_PER_HOUR) return send({ error: "Too many uploads. Please try again later." }, 429);
     const pending = await admin.from("qr_print_jobs").select("id", { count: "exact", head: true }).eq("status", "PENDING");
-    if (!pending.error && (pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please visit the office." }, 429);
+    if (pending.error) return send({ error: "Could not verify print queue capacity. Please try again." }, 503);
+    if ((pending.count || 0) >= MAX_PENDING_TOTAL) return send({ error: "Print queue is full. Please visit the office." }, 429);
 
     const station = await resolveStation(input.station_id);
     if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
@@ -236,10 +237,12 @@ Deno.serve(async (req) => {
       await admin.from("qr_print_stations").update(patch).eq("id", st.id);
       st.printers = printers;
       // Jobs stuck in PRINTING (agent crashed) are failed after 5 minutes.
-      const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name,station_id").eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
+      const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name,station_id").eq("station_id", st.id).eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
+      if (stuck.error) return sendP({ job: null, reason: "timeout-recovery-unavailable" });
       for (const j of stuck.data || []) {
-        await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Agent did not report back (timed out)" }).eq("id", j.id).eq("status", "PRINTING");
-        await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, station_id: j.station_id || null, detail: "Agent did not report back (timed out)" });
+        const recovered = await admin.from("qr_print_jobs").update({ status: "FAILED", error_message: "Agent did not report back (timed out)", release: false }).eq("id", j.id).eq("station_id", st.id).eq("status", "PRINTING").select("id").maybeSingle();
+        if (recovered.error) return sendP({ job: null, reason: "timeout-recovery-unavailable" });
+        if (recovered.data) await log({ job_id: j.id, customer_name: j.customer_name, file_name: j.file_name, event: "FAILED", printer_name: j.printer_name, station_name: j.station_name, station_id: st.id, detail: "Agent did not report back (timed out)" });
       }
       await sweepExpired();
       const keepDays = ({ DAYS_7: 7, DAYS_30: 30 } as Record<string, number>)[retention];
