@@ -953,7 +953,7 @@ function openOfflineDb(){
 async function offlinePut(record){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(OFFLINE_STORE,"readwrite");tx.objectStore(OFFLINE_STORE).put(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
 async function offlineGetAll(){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(OFFLINE_STORE,"readonly"),req=tx.objectStore(OFFLINE_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});}
 async function offlineDelete(id){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(OFFLINE_STORE,"readwrite");tx.objectStore(OFFLINE_STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}
-function isNetworkFailure(error){return !navigator.onLine||Number(error?.status||0)>=500||/failed to fetch|networkerror|network request|load failed|connection|timed out/i.test(String(error?.message||error||""));}
+function isNetworkFailure(error){const status=Number(error?.status||0),message=String(error?.message||error||"");return !navigator.onLine||status>=500||status===429||/failed to fetch|networkerror|network request|load failed|connection|timed out|file was not uploaded|could not verify the file/i.test(message);}
 async function submitOfflineRecord(record){
  const item=record.item,common=record.common;
  const note=[item.note,common.note].filter(Boolean).join(" | ").slice(0,500);
