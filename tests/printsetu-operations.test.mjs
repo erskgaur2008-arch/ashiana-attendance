@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const edge = readFileSync("supabase/functions/qr-print/index.ts", "utf8");
+const customer = readFileSync("print.html", "utf8");
+const agent = readFileSync("print-agent/agent.mjs", "utf8");
+const counter = readFileSync("qr-print-counter.html", "utf8");
+const pricing = readFileSync("supabase/functions/qr-print/pricing.ts", "utf8");
+
+test("customer service rates are loaded from the selected counter", () => {
+  assert.match(edge, /from\("qr_print_services"\)/);
+  assert.match(edge, /price_paise/);
+  assert.match(edge, /pricing_snapshot:\s*pricingSnapshot/);
+  assert.match(edge, /service_options:\s*selectedServices/);
+  assert.doesNotMatch(edge, /input\.price_paise/);
+  assert.match(customer, /selectedServiceKeys\(\)/);
+  assert.match(customer, /service_options:selectedServiceKeys\(\)/);
+});
+
+test("customer upload retries are idempotent", () => {
+  assert.match(edge, /idempotency_key:\s*idempotencyKey/);
+  assert.match(edge, /eq\("idempotency_key", idempotencyKey\)/);
+  assert.match(edge, /tracking_token_hash/);
+  assert.match(edge, /already_finalized/);
+  assert.match(customer, /indexedDB\.open\(OFFLINE_DB,1\)/);
+  assert.match(customer, /idempotency_key:crypto\.randomUUID\(\)/);
+  assert.match(customer, /addEventListener\("online",drainOfflineQueue\)/);
+  assert.match(customer, /window\.setTimeout\(async\(\)=>/);
+});
+
+test("page scaling options are passed to SumatraPDF", () => {
+  assert.match(edge, /page_scaling:/);
+  assert.match(agent, /fit:\s*"fit"/);
+  assert.match(agent, /actual:\s*"noscale"/);
+  assert.match(agent, /shrink:\s*"shrink"/);
+  assert.match(counter, /value="actual"/);
+  assert.match(counter, /value="shrink"/);
+});
+
+test("photocopy creation is counter-authenticated and station scoped", () => {
+  assert.match(edge, /"counter-create-photocopy"/);
+  assert.match(edge, /station_id:\s*station\.id/);
+  assert.match(edge, /source_type:\s*"COUNTER_PHOTOCOPY"/);
+  assert.match(counter, /id="photocopy-camera"/);
+  assert.match(counter, /id="photocopy-submit"/);
+});
+
+test("queue-capacity and timeout recovery fail closed and remain station scoped", () => {
+  assert.match(edge, /Could not verify print queue capacity/);
+  assert.match(edge, /eq\("station_id", st\.id\).*eq\("status", "PRINTING"\)/s);
+});
+
+test("loyalty rewards are hashed, reserved, settled, and released idempotently", () => {
+  const migration = readFileSync("supabase/migrations/20261224130000_printsetu_loyalty_idempotency.sql", "utf8");
+  assert.match(edge, /printsetu_reserve_loyalty_reward/);
+  assert.match(edge, /printsetu_settle_loyalty_reward/);
+  assert.match(edge, /printsetu_release_loyalty_reward/);
+  assert.match(edge, /printsetu_record_loyalty_earning/);
+  assert.match(edge, /printsetu-loyalty-v1/);
+  assert.match(edge, /loyalty_phone_hash:\s*loyaltyPhoneHashValue/);
+  assert.match(migration, /loyalty_phone_hash is distinct from p_phone_hash/);
+  assert.match(migration, /primary key references public\.qr_print_jobs\(id\)/);
+  assert.match(migration, /on conflict \(job_id\) do nothing/);
+  assert.match(migration, /free_prints_redeemed = free_prints_redeemed \+ 1/);
+  assert.match(migration, /revoke all on function public\.printsetu_reserve_loyalty_reward/);
+  assert.match(customer, /redeem-loyalty/);
+});
+
+test("printer telemetry and load balancing exclude unhealthy printers", () => {
+  assert.match(agent, /Get-Printer/);
+  assert.match(agent, /Get-PrintJob/);
+  assert.match(edge, /qr_print_printer_status/);
+  assert.match(edge, /auto_balance_enabled/);
+  assert.match(edge, /\["READY", "PRINTING"\]/);
+  assert.match(edge, /queue_length/);
+  assert.match(counter, /auto-balance-enabled/);
+  assert.match(counter, /printer-health/);
+});
+
+test("customer live tracking polls with a hashed server token", () => {
+  assert.match(edge, /track-status/);
+  assert.match(edge, /tracking_token_hash/);
+  assert.match(customer, /setInterval\(refresh,7000\)/);
+});
+
+test("per-page extra-service pricing uses the uploaded document's server-derived page count", () => {
+  assert.match(edge, /countDocumentPages/);
+  assert.match(edge, /calculateExtraServicePricing/);
+  assert.match(pricing, /PDFDocument\.load/);
+  assert.match(pricing, /pageCount \* copies/);
+  assert.doesNotMatch(edge, /input\.page_count/);
+});

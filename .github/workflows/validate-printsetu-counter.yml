@@ -12,6 +12,13 @@ on:
       - 'passport-photo.js'
       - 'assets/vendor/**'
       - 'favicon.svg'
+      - 'supabase/functions/qr-print/index.ts'
+      - 'supabase/functions/qr-print/pricing.ts'
+      - 'supabase/functions/qr-print/pricing.test.ts'
+      - 'print-agent/agent.mjs'
+      - 'tests/printsetu-operations.test.mjs'
+      - 'tests/printsetu-loyalty-migration.sql'
+      - 'supabase/migrations/**'
 
 permissions:
   contents: read
@@ -19,9 +26,40 @@ permissions:
 jobs:
   validate-counter-bundle:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run PrintSetu operations regression tests
+        run: node --test tests/printsetu-operations.test.mjs
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check PrintSetu Edge Function
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/qr-print/index.ts
+      - name: Test server-side page counting and extra-service pricing
+        run: deno test --no-lock --node-modules-dir=auto supabase/functions/qr-print/pricing.test.ts
+      - name: Validate loyalty migration and idempotent transactions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/printsetu-loyalty-migration.sql
       - name: Validate dedicated app identity and bundle inputs
         shell: bash
         run: |
