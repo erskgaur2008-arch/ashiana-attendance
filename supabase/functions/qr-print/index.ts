@@ -238,7 +238,18 @@ Deno.serve(async (req) => {
       expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null,
       tracking_token_hash: trackingTokenHash,
     });
-    if (ins.error) return send({ error: "Could not start upload" }, 500);
+    if (ins.error) {
+      if (ins.error.code === "23505") {
+        const duplicate = await admin.from("qr_print_jobs").select("id,file_path,status,tracking_token_hash,pricing_snapshot")
+          .eq("station_id", station.id).eq("idempotency_key", idempotencyKey).maybeSingle();
+        if (duplicate.data && duplicate.data.tracking_token_hash === trackingTokenHash) {
+          if (duplicate.data.status !== "UPLOADING") return send({ success: true, already_submitted: true, job_id: duplicate.data.id, tracking_token: trackingToken, pricing: duplicate.data.pricing_snapshot || {} });
+          const retry = await admin.storage.from(BUCKET).createSignedUploadUrl(duplicate.data.file_path);
+          if (!retry.error && retry.data) return send({ success: true, job_id: duplicate.data.id, path: duplicate.data.file_path, token: retry.data.token, tracking_token: trackingToken, pricing: duplicate.data.pricing_snapshot || {} });
+        }
+      }
+      return send({ error: "Could not start upload. Please retry shortly." }, 503);
+    }
     const signed = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
     if (signed.error || !signed.data) {
       await admin.from("qr_print_jobs").delete().eq("id", id);
