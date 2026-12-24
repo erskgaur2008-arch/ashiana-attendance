@@ -878,10 +878,10 @@ function renderServiceOptions(){
  const title=document.createElement("label");title.textContent="Extra services (optional)";host.append(title);
  for(const service of stationServices){
   const row=document.createElement("label");row.className="chk";
-  const input=document.createElement("input");input.type="checkbox";input.value=service.service_key;input.dataset.serviceKey=service.service_key;input.disabled=service.price_unit==="PAGE";
+  const input=document.createElement("input");input.type="checkbox";input.value=service.service_key;input.dataset.serviceKey=service.service_key;
   const price=(Number(service.price_paise||0)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
   const unit=service.price_unit==="COPY"?"per copy":service.price_unit==="PAGE"?"per page":"per order";
-  const text=document.createElement("span");text.textContent=service.label+" — "+price+" "+unit+(service.price_unit==="PAGE"?" (confirm page count at counter)":"");
+  const text=document.createElement("span");text.textContent=service.label+" — "+price+" "+unit;
   row.append(input,text);host.append(row);
  }
  const note=document.createElement("p");note.className="mut";note.textContent="Final extra-service charges are calculated by the counter server from its saved prices.";host.append(note);
@@ -958,12 +958,15 @@ async function submitOfflineRecord(record){
  const item=record.item,common=record.common;
  const note=[item.note,common.note].filter(Boolean).join(" | ").slice(0,500);
  const job=await call({action:"create-upload",station_id:resolvedStationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,expire_minutes:common.expire===""?undefined:Number(common.expire),service_options:record.service_options,phone:common.phone,redeem_loyalty:common.redeem_loyalty,idempotency_key:record.idempotency_key,tracking_token:record.tracking_token,note});
+ let finalPricing=job.pricing||null;
  if(!job.already_submitted){
   const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,item.blob,{contentType:item.mime});
-  if(up.error){const finalized=await call({action:"finalize",job_id:job.job_id});if(!finalized.success)throw new Error("File upload nahi ho payi. Queue mein retry hoga.");}
-  else await call({action:"finalize",job_id:job.job_id});
+  let finalized;
+  if(up.error){finalized=await call({action:"finalize",job_id:job.job_id});if(!finalized.success)throw new Error("File upload nahi ho payi. Queue mein retry hoga.");}
+  else finalized=await call({action:"finalize",job_id:job.job_id});
+  finalPricing=finalized.pricing||finalPricing;
  }
- return {tracking_token:job.tracking_token||record.tracking_token,file_name:item.name,pricing:job.pricing||null};
+ return {tracking_token:job.tracking_token||record.tracking_token,file_name:item.name,pricing:finalPricing};
 }
 async function sendOne(item,common){
  if(item.blob.size>MAX)throw Error("\""+item.name+"\" 15 MB se badi ho gayi. Kam pages chunein ya choti file bhejein.");
