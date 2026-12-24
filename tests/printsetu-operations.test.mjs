@@ -97,6 +97,7 @@ test("agent dispatch uses the tested safe printer-selection function", () => {
   assert.match(edge, /choosePrinterForJob/);
   assert.match(balancing, /\["READY", "PRINTING"\]/);
   assert.match(balancing, /queue_length/);
+  assert.match(balancing, /healthy\[0\]\?\.printer_name/);
   assert.match(balancing, /localeCompare/);
 });
 
