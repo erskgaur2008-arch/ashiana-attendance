@@ -21,6 +21,7 @@ test("customer upload retries are idempotent", () => {
   assert.match(edge, /idempotency_key:\s*idempotencyKey/);
   assert.match(edge, /eq\("idempotency_key", idempotencyKey\)/);
   assert.match(edge, /savedPricing\.free_print_reward !== true/);
+  assert.match(edge, /\["UPLOADING", "PENDING"\]\.includes\(existing\.data\.status\)/);
   assert.match(edge, /tracking_token_hash/);
   assert.match(edge, /already_finalized/);
   assert.match(customer, /indexedDB\.open\(OFFLINE_DB,1\)/);
