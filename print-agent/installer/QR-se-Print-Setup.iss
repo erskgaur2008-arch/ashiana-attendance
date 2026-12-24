@@ -114,15 +114,19 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
+  AppDirEsc: String;
 begin
-  { Stop an agent that is already running so its files can be replaced. }
+  { Stop PrintSetu.exe and this install directory's agent process tree cleanly (no orphaned cmd.exe lock on agent.log). }
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "PrintSetu.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(2000);
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "PrintSetu.exe"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Sleep(1000);
+  AppDirEsc := ExpandConstant('{app}');
+  StringChangeEx(AppDirEsc, '''', '''''', True);
   Exec('powershell.exe',
-    '-NoProfile -ExecutionPolicy Bypass -Command "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and ($_.CommandLine -match ''agent\.mjs'' -or $_.CommandLine -match ''start-agent\.bat'') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"',
+    '-NoProfile -ExecutionPolicy Bypass -Command "$d=''' + AppDirEsc + '''; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($d.ToLower()) -and ($_.CommandLine -match ''agent\.mjs|start-agent\.bat'') } | ForEach-Object { taskkill /F /T /PID $_.ProcessId 2>$null | Out-Null }"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(500);
   Result := '';
 end;
 
