@@ -158,7 +158,9 @@ jobs:
           fi
           test -s mobile/www/event-photo-gallery.js
           test -s mobile/www/qr-print.js
-          grep -q 'qr-print.js?v=' mobile/www/index.html
+          if [ "$APP_ROLE" != "counter" ]; then
+            grep -q 'qr-print.js?v=' mobile/www/index.html
+          fi
           test -s mobile/www/school-settings.js
           test -s mobile/www/exam-admit-cards.js
           test -s mobile/www/classes-subjects.js
