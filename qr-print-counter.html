@@ -976,6 +976,26 @@ main:has(> #login:not(.hidden)) {
  #dashboard .sidebar .menu-close{top:8px!important;right:4px!important}
 }
 
+
+/* Mobile-safe document print iframe and surrounding panel */
+#view-docprint,.view,#frame-docprint{min-width:0;max-width:100%;width:100%}
+#view-docprint{overflow:hidden}
+#view-docprint>.panel{min-width:0;max-width:100%;overflow:hidden}
+#frame-docprint{display:block;border:0;overflow:hidden}
+@media(max-width:720px){
+  main{width:100%;max-width:100%;padding:0 8px}
+  #dashboard .layout{grid-template-columns:minmax(0,1fr)!important;min-width:0}
+  #dashboard .view{width:100%;min-width:0;max-width:100%;overflow:hidden}
+  #view-docprint>.panel{padding:12px 10px;border-radius:14px}
+  #view-docprint h2{font-size:20px;margin:4px 0 8px}
+  #view-docprint>.panel>p{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+  #frame-docprint{width:100%;min-width:0;max-width:100%;min-height:900px}
+}
+@media(max-width:380px){
+  #view-docprint>.panel{padding:10px 8px}
+  #frame-docprint{min-height:980px}
+}
+
 </style></head><body>
 <header><div><h1>🖨️ PrintSetu</h1><small id="subtitle">Counter operator portal</small></div><button id="logout" class="secondary hidden">Sign out</button></header>
 <main>
