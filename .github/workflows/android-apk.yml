@@ -10,6 +10,9 @@ on:
       - 'app-updater.js'
       - 'mobile/native-bridge.js'
       - 'qr-print-counter.html'
+      - 'print-agent/**'
+      - 'supabase/functions/qr-print/**'
+      - 'tests/printsetu-operations.test.mjs'
   pull_request:
     branches: [main]
     paths:
@@ -17,6 +20,9 @@ on:
       - 'app-updater.js'
       - 'mobile/native-bridge.js'
       - 'qr-print-counter.html'
+      - 'print-agent/**'
+      - 'supabase/functions/qr-print/**'
+      - 'tests/printsetu-operations.test.mjs'
 
 permissions:
   contents: read
