@@ -869,7 +869,7 @@ const stationId=(new URLSearchParams(location.search).get("c")||"").trim().slice
 const trackingToken=(new URLSearchParams(location.search).get("track")||"").trim();
 const TOOL=new URLSearchParams(location.search).get("tool");
 let GS={default_expire_minutes:null,export_prefix:new URLSearchParams(location.search).get("pre")||"",export_suffix:new URLSearchParams(location.search).get("suf")||""};
-let stationServices=[];
+let stationServices=[],resolvedStationId=stationId;
 function renderServiceOptions(){
  const host=$("serviceOptions");host.replaceChildren();
  if(!stationServices.length){host.classList.add("hide");return;}
@@ -927,7 +927,7 @@ if(TOOL==="doc"||TOOL==="id"){
  try{
   const d=await call({action:"station-info",station_id:stationId||undefined});
   $("hsub").textContent="Ashiana Public School · "+d.name;
-  stationServices=Array.isArray(d.services)?d.services:[];renderServiceOptions();
+  resolvedStationId=String(d.id||stationId||"");stationServices=Array.isArray(d.services)?d.services:[];renderServiceOptions();
   drainOfflineQueue();
   if(d.settings){GS=d.settings;const o=$("ex").options[0],L={0:"Print hote hi",60:"1 ghanta",360:"6 ghante",1440:"24 ghante",10080:"7 din"}[GS.default_expire_minutes];if(L)o.textContent="Default (shop: "+L+")";}
  }catch(e){say(e.message||"Yeh print counter abhi available nahi hai.","err");$("send").disabled=true;}
@@ -955,7 +955,7 @@ function isNetworkFailure(error){return !navigator.onLine||Number(error?.status|
 async function submitOfflineRecord(record){
  const item=record.item,common=record.common;
  const note=[item.note,common.note].filter(Boolean).join(" | ").slice(0,500);
- const job=await call({action:"create-upload",station_id:stationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,expire_minutes:common.expire===""?undefined:Number(common.expire),service_options:record.service_options,idempotency_key:record.idempotency_key,tracking_token:record.tracking_token,note});
+ const job=await call({action:"create-upload",station_id:resolvedStationId||undefined,customer_name:common.name,file_name:item.name,mime_type:item.mime,byte_size:item.blob.size,copies:common.copies,paper:item.paper||common.paper,is_color:common.color,is_duplex:common.duplex,expire_minutes:common.expire===""?undefined:Number(common.expire),service_options:record.service_options,idempotency_key:record.idempotency_key,tracking_token:record.tracking_token,note});
  if(!job.already_submitted){
   const up=await client.storage.from(BUCKET).uploadToSignedUrl(job.path,job.token,item.blob,{contentType:item.mime});
   if(up.error){const finalized=await call({action:"finalize",job_id:job.job_id});if(!finalized.success)throw new Error("File upload nahi ho payi. Queue mein retry hoga.");}
@@ -972,7 +972,7 @@ async function sendOne(item,common){
  catch(error){if(isNetworkFailure(error))return {queued:true,file_name:item.name};await offlineDelete(record.id);throw error;}
 }
 async function drainOfflineQueue(){
- if(offlineSyncBusy||!navigator.onLine||!stationId||TOOL||trackingToken)return;
+ if(offlineSyncBusy||!navigator.onLine||!resolvedStationId||TOOL||trackingToken)return;
  offlineSyncBusy=true;
  try{
   const jobs=await offlineGetAll();let sent=0;
