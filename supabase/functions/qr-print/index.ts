@@ -153,6 +153,10 @@ Deno.serve(async (req) => {
     const copies = Math.floor(Number(input.copies));
     const paper = String(input.paper || "A4");
     const note = String(input.note || "").trim().slice(0, 500);
+    const idempotencyKey = String(input.idempotency_key || crypto.randomUUID()).trim();
+    const trackingToken = String(input.tracking_token || (crypto.randomUUID() + crypto.randomUUID())).trim();
+    if (!UUID.test(idempotencyKey) || trackingToken.length < 40 || trackingToken.length > 160) return send({ error: "Invalid retry token." }, 400);
+    const trackingTokenHash = await sha256(trackingToken);
     const rawServiceOptions = Array.isArray(input.service_options) ? input.service_options.slice(0, 3) : [];
     const requestedServiceKeys = [...new Set(rawServiceOptions.map((v) => String(v || "").trim()))];
     if (requestedServiceKeys.some((v) => !["LAMINATION", "SPIRAL_BINDING", "STAPLING"].includes(v))) {
@@ -181,6 +185,22 @@ Deno.serve(async (req) => {
     if (!station || !station.enabled) return send({ error: "This print counter is not available right now." }, 400);
     if (expMin === null) expMin = station.default_expire_minutes; // this counter's own default when the customer did not choose
 
+    // Stable client idempotency keys make retries safe after a dropped connection.
+    const existing = await admin.from("qr_print_jobs")
+      .select("id,file_path,status,tracking_token_hash,pricing_snapshot")
+      .eq("station_id", station.id).eq("idempotency_key", idempotencyKey).maybeSingle();
+    if (existing.error) return send({ error: "Could not check whether this request was already submitted." }, 503);
+    if (existing.data) {
+      if (existing.data.tracking_token_hash !== trackingTokenHash) return send({ error: "This retry key is already associated with another request." }, 409);
+      const savedPricing = existing.data.pricing_snapshot || {};
+      if (existing.data.status !== "UPLOADING") {
+        return send({ success: true, already_submitted: true, job_id: existing.data.id, tracking_token: trackingToken, pricing: savedPricing });
+      }
+      const retryUpload = await admin.storage.from(BUCKET).createSignedUploadUrl(existing.data.file_path);
+      if (retryUpload.error || !retryUpload.data) return send({ error: "Could not resume this upload. Please retry shortly." }, 503);
+      return send({ success: true, job_id: existing.data.id, path: existing.data.file_path, token: retryUpload.data.token, tracking_token: trackingToken, pricing: savedPricing });
+    }
+
     // Rates come only from this counter's server-side configuration. PAGE pricing is
     // rejected until page counts can be derived server-side from the uploaded document.
     let selectedServices: any[] = [];
@@ -194,10 +214,12 @@ Deno.serve(async (req) => {
       if ((configured || []).some((v: any) => v.price_unit === "PAGE")) {
         return send({ error: "This counter has a per-page service. Please ask the counter operator to confirm the page count and price." }, 409);
       }
+      if ((configured || []).some((v: any) => !["ORDER", "COPY"].includes(v.price_unit) || !Number.isSafeInteger(Number(v.price_paise)) || Number(v.price_paise) < 0)) {
+        return send({ error: "The counter's saved service price is invalid. Please contact the counter operator." }, 503);
+      }
       selectedServices = (configured || []).map((v: any) => {
         const quantity = v.price_unit === "COPY" ? copies : 1;
         const amount = Number(v.price_paise) * quantity;
-        if (!Number.isSafeInteger(amount) || amount < 0) throw new Error("Invalid configured service price");
         servicesSubtotal += amount;
         return { service_key: v.service_key, label: v.label, price_paise: Number(v.price_paise), price_unit: v.price_unit, quantity, total_paise: amount };
       });
@@ -205,8 +227,6 @@ Deno.serve(async (req) => {
     const pricingSnapshot = { currency: "INR", services: selectedServices, services_subtotal_paise: servicesSubtotal, total_paise: servicesSubtotal };
 
     const id = crypto.randomUUID();
-    const trackingToken = crypto.randomUUID() + crypto.randomUUID();
-    const trackingTokenHash = await sha256(trackingToken);
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
     const path = id + "/" + safe;
     const ins = await admin.from("qr_print_jobs").insert({
@@ -214,7 +234,7 @@ Deno.serve(async (req) => {
       byte_size: Math.floor(size), copies, paper, is_color: input.is_color === true, is_duplex: input.is_duplex === true,
       note: note || null, status: "UPLOADING", submitter_hash: submitter, station_id: station.id, station_name: station.name,
       service_options: selectedServices, subtotal_paise: servicesSubtotal, discount_paise: 0, total_paise: servicesSubtotal,
-      pricing_snapshot: pricingSnapshot,
+      pricing_snapshot: pricingSnapshot, idempotency_key: idempotencyKey,
       expire_minutes: expMin, expires_at: expMin && expMin > 0 ? new Date(Date.now() + expMin * 60_000).toISOString() : null,
       tracking_token_hash: trackingTokenHash,
     });
@@ -231,6 +251,7 @@ Deno.serve(async (req) => {
     const id = String(input.job_id || "");
     if (!UUID.test(id)) return send({ error: "Invalid request" }, 400);
     const { data: job } = await admin.from("qr_print_jobs").select("id,file_path,mime_type,byte_size,status").eq("id", id).maybeSingle();
+    if (job?.status === "PENDING") return send({ success: true, already_finalized: true });
     if (!job || job.status !== "UPLOADING") return send({ error: "Upload not found" }, 404);
     const fail = async (msg: string, code = 400) => {
       await admin.storage.from(BUCKET).remove([job.file_path]);
