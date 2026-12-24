@@ -76,6 +76,13 @@ test("printer telemetry declares normalized error detail before offline detectio
     "detail must be initialized before offline detection to avoid a temporal-dead-zone ReferenceError");
 });
 
+test("printer low-paper and low-toner conditions produce warning state", () => {
+  assert.match(agent, /const warning = \/low paper\|low toner\|toner low\|paper low\//);
+  assert.match(agent, /failed \? "ERROR" : warning \? "WARNING"/);
+  assert.match(edge, /"WARNING"/);
+  assert.match(balancing, /\["READY", "PRINTING"\]/);
+});
+
 test("printer telemetry and load balancing exclude unhealthy printers", () => {
   assert.match(agent, /Get-Printer/);
   assert.match(agent, /Get-PrintJob/);
