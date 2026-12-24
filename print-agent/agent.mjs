@@ -60,7 +60,7 @@ async function printerTelemetry(printers) {
     const rows = Array.isArray(parsed) ? parsed : [parsed];
     return rows.filter(row => printers.includes(String(row.name))).map(row => {
       const status = String(row.printer_status || "").toLowerCase();
-      const offline = row.work_offline === true || status.includes("offline");
+      const offline = row.work_offline === true || status.includes("offline") || detail.includes("offline");
       const detail = String(row.detected_error || "").toLowerCase();
       const failed = /error|paused|stopped|out of paper|out of toner|paper jam|service requested|output bin full/.test(status + " " + detail);
       const queue = Math.max(0, Number(row.queue_length) || 0);
