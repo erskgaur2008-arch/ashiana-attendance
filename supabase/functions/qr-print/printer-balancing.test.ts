@@ -32,16 +32,24 @@ Deno.test("unknown telemetry is not considered healthy", () => {
   if (chosen !== null) throw new Error("Unknown printer status must not be treated as healthy.");
 });
 
+Deno.test("missing telemetry fails closed instead of dispatching to an unverified printer", () => {
+  const chosen = choosePrinterForJob({
+    pool: ["BW-A", "BW-B"], installed, primary: "BW-A", autoBalance: true, healthAvailable: false,
+  });
+  if (chosen !== null) throw new Error("Should retain the job when printer health cannot be verified.");
+});
+
+Deno.test("empty telemetry fails closed instead of dispatching to an unverified printer", () => {
+  const chosen = choosePrinterForJob({
+    pool: ["BW-A", "BW-B"], installed, primary: "BW-A", autoBalance: true, healthAvailable: true,
+    healthRows: [],
+  });
+  if (chosen !== null) throw new Error("An empty health snapshot must not select a printer.");
+});
+
 Deno.test("single-printer mode preserves the explicitly selected primary", () => {
   const chosen = choosePrinterForJob({
     pool: ["BW-A", "BW-B"], installed, primary: "BW-B", autoBalance: false, healthAvailable: false,
   });
   if (chosen !== "BW-B") throw new Error("Expected the selected primary printer.");
-});
-
-Deno.test("missing telemetry safely falls back to the primary printer", () => {
-  const chosen = choosePrinterForJob({
-    pool: ["BW-A", "BW-B"], installed, primary: "BW-A", autoBalance: true, healthAvailable: false,
-  });
-  if (chosen !== "BW-A") throw new Error("Expected compatibility fallback to the configured primary.");
 });
