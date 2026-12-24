@@ -54,6 +54,7 @@ BEGIN
   SELECT free_prints_redeemed INTO redeemed FROM public.qr_print_loyalty_accounts WHERE phone_hash=repeat('a',64);
   IF redeemed <> 0 THEN RAISE EXCEPTION 'release was not idempotent: %', redeemed; END IF;
 
+  UPDATE public.qr_print_jobs SET status='PRINTING' WHERE id='00000000-0000-0000-0000-000000000011';
   r := public.printsetu_reserve_loyalty_reward('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000011',repeat('a',64));
   IF (r->>'reserved')::boolean IS DISTINCT FROM true THEN RAISE EXCEPTION 'reward re-reservation failed: %', r; END IF;
   UPDATE public.qr_print_jobs SET status='PRINTED' WHERE id='00000000-0000-0000-0000-000000000011';
