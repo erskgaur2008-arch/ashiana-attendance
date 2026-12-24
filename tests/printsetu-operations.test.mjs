@@ -73,7 +73,7 @@ test("printer telemetry and load balancing exclude unhealthy printers", () => {
   assert.match(agent, /Get-PrintJob/);
   assert.match(edge, /qr_print_printer_status/);
   assert.match(edge, /auto_balance_enabled/);
-  assert.match(edge, /\["READY", "PRINTING"\]/);
+  assert.match(balancing, /\["READY", "PRINTING"\]/);
   assert.match(edge, /queue_length/);
   assert.match(counter, /auto-balance-enabled/);
   assert.match(counter, /printer-health/);
