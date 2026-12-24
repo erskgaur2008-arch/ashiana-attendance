@@ -976,6 +976,14 @@ main:has(> #login:not(.hidden)) {
  #dashboard .sidebar .menu-close{top:8px!important;right:4px!important}
 }
 
+
+/* Accessible password visibility control on the counter sign-in form. */
+.qrp-password-wrap{position:relative;width:100%;}
+.qrp-password-wrap input{padding-right:52px!important;}
+.qrp-password-toggle{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:38px;height:38px;padding:8px!important;margin:0!important;display:grid;place-items:center;background:transparent!important;color:#52677f!important;border:0!important;box-shadow:none!important;border-radius:9px!important;}
+.qrp-password-toggle:hover{background:#edf4f8!important;transform:translateY(-50%)!important;}
+.qrp-password-toggle:focus-visible{outline:3px solid #14a39b;outline-offset:2px;}
+.qrp-password-toggle svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 </style><style id="printsetu-document-print-responsive">
 /* PrintSetu Counter Portal: prevent the embedded document tool from clipping on phones */
 #view-docprint{min-width:0;width:100%;max-width:100%;overflow:hidden}
@@ -1014,14 +1022,14 @@ main:has(> #login:not(.hidden)) {
     </div>
   </div>
   <div class="qrp-login-form">
-    <span class="qrp-login-badge">Counter Operator Portal</span>
-    <h2>Counter User Login</h2>
+    <span class="qrp-login-badge">Operator Portal</span>
+    <h2>Sign in to Counter Operator Portal</h2>
     <p class="muted">Sign in using the account provided by the school office.</p>
     <form id="loginform">
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="username" placeholder="operator@example.com" required>
       <label for="password">Password</label>
-      <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+      <div class="qrp-password-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button type="button" id="password-visibility-toggle" class="qrp-password-toggle" aria-label="Show password" aria-pressed="false" title="Show password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       <button type="submit" class="qrp-login-submit">Sign in</button>
     </form>
     <p id="loginmsg" class="error" role="status"></p>
@@ -1271,6 +1279,7 @@ async function loadQueue(){
 const gs=()=>profile?.settings||{export_prefix:"",export_suffix:""};
 function exName(full){const m=/^(.*?)(\.[^.]+)?$/.exec(String(full||"file"));const cl=v=>String(v||"").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().slice(0,30);return cl(gs().export_prefix)+m[1]+cl(gs().export_suffix)+(m[2]||"");}
 async function enter(){try{const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;if(!session)return showLogin();const counterSession=await api("counter-session");profile=counterSession;$( "profile-name").textContent=profile.user?.name||"—";$("profile-email").textContent=profile.user?.email||"";$("profile-counter").textContent=profile.station?.name||"—";$("profile-printer").textContent=profile.station?.selected_printer||"Not selected";$("shop-name").value=profile.station?.shop_name||"";$("shop-address").value=profile.station?.shop_address||"";renderShopLogo(profile.station?.shop_logo_url||null);showDashboard();showView("printer");await loadQueue();if(timer)clearInterval(timer);timer=setInterval(()=>{if(!document.hidden&&navigator.onLine)loadQueue();},12000);}catch(e){if(Number(e.status||e.context?.status||0)===401){await db.auth.signOut({scope:"local"});showLogin("Your counter session expired. Please sign in again.");}else{showLogin((e.message||"Could not verify counter session.")+" Your saved login has been kept; please retry.");}}}
+const passwordInput=$("password"),passwordToggle=$("password-visibility-toggle");if(passwordInput&&passwordToggle){passwordToggle.addEventListener("click",()=>{const reveal=passwordInput.type==="password";passwordInput.type=reveal?"text":"password";passwordToggle.setAttribute("aria-label",reveal?"Hide password":"Show password");passwordToggle.setAttribute("aria-pressed",String(reveal));passwordToggle.title=reveal?"Hide password":"Show password";passwordToggle.innerHTML=reveal?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0112 5c6.4 0 10 7 10 7a17 17 0 01-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1 0 1.9-.2 2.8-.5"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';});}
 $("loginform").onsubmit=async e=>{e.preventDefault();$("loginmsg").textContent="Signing in…";const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error){$("loginmsg").textContent=error.message;return;}await enter();};
 $("logout").onclick=async()=>{if(timer){clearInterval(timer);timer=null;}await db.auth.signOut();showLogin();};
 $("queue-refresh").onclick=loadQueue;const menuEl=document.querySelector("#dashboard .sidebar"),menuBtn=$("mobile-menu-toggle"),menuBackdrop=$("menu-backdrop");const setMenu=open=>{menuEl.classList.toggle("mobile-open",open);menuBackdrop.hidden=!open;document.body.classList.toggle("menu-locked",open);menuBtn.setAttribute("aria-expanded",String(open));menuBtn.setAttribute("aria-label",open?"Close counter menu":"Open counter menu");menuBtn.textContent="☰";if(open)menuEl.querySelector(".sidebtn.active,.sidebtn")?.focus();else if(document.activeElement&&menuEl.contains(document.activeElement))menuBtn.focus();};menuBtn.onclick=()=>setMenu(!menuEl.classList.contains("mobile-open"));$("mobile-bar-menu").onclick=()=>setMenu(true);$("menu-close").onclick=()=>setMenu(false);menuBackdrop.onclick=()=>setMenu(false);document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menuEl.classList.contains("mobile-open"))setMenu(false);});window.addEventListener("resize",()=>{if(innerWidth>760&&menuEl.classList.contains("mobile-open"))setMenu(false);});document.querySelectorAll("#dashboard .sidebtn").forEach(button=>button.addEventListener("click",()=>setMenu(false)));$("save-printers").onclick=savePrinters;$("autoprint-toggle").onclick=toggleAutoPrint;$("copy-counter-link").onclick=async()=>{try{await navigator.clipboard.writeText($("counter-link").textContent);$("autoprint-msg").textContent="Customer link copied.";}catch(_){$("autoprint-msg").textContent="Could not copy link; select and copy it above.";}};$("print-counter-qr").onclick=async()=>{const qr=$("counter-qr").querySelector("canvas, img");if(!qr)return;const src=qr.tagName==="CANVAS"?qr.toDataURL("image/png"):qr.src;const html="<!doctype html><html><head><meta charset=\"utf-8\"><title>Counter QR Code</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:260px;height:260px}p{overflow-wrap:anywhere}</style></head><body><h2>"+esc(profile.station.name)+"</h2><img src=\""+src+"\"><p>"+esc($("counter-link").textContent)+"</p><p>Scan to upload print requests</p></body></html>";try{if(window.AshianaNative?.isAndroid?.())await window.AshianaNative.printHtml(html,"PrintSetu Counter QR");else{const w=window.open("","_blank","width=420,height=560");if(!w)throw new Error("Allow pop-ups to print the QR code.");w.document.write(html);w.document.close();w.focus();w.print();}}catch(e){alert(e.message||"QR print nahi ho paya.");}};

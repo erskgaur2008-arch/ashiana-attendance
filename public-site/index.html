@@ -83,8 +83,10 @@
       transition:transform .18s ease,background .18s ease,box-shadow .18s ease,border-color .18s ease;
     }
     .btn{padding:11px 20px}
-    .navcta,.btn.primary{background:linear-gradient(105deg,#065a8c,#087ab7);color:#fff;box-shadow:0 6px 16px rgba(8,122,183,.22)}
-    .navcta:hover,.btn.primary:hover{background:linear-gradient(105deg,#053e63,#065a8c);transform:translateY(-1px);box-shadow:0 10px 22px rgba(8,122,183,.28)}
+    .navcta{background:transparent;color:var(--primary-dark);border:1px solid #9bbbd0;box-shadow:none}
+    .navcta:hover{background:var(--mint);color:#053e63;border-color:#6f9fbe;transform:translateY(-1px);box-shadow:none}
+    .btn.primary{background:linear-gradient(105deg,#065a8c,#087ab7);color:#fff;box-shadow:0 6px 16px rgba(8,122,183,.22)}
+    .btn.primary:hover{background:linear-gradient(105deg,#053e63,#065a8c);transform:translateY(-1px);box-shadow:0 10px 22px rgba(8,122,183,.28)}
     .btn.secondary{border:1px solid #cbdceb;background:#fff;color:var(--primary-dark)}
     .btn.secondary:hover{background:var(--mint);border-color:#93c5e6}
     .menu{display:none;border:1px solid var(--line);background:#fff;border-radius:11px;padding:8px 13px;font-weight:750;font-size:13px;color:var(--primary-dark);cursor:pointer;flex-shrink:0}
@@ -119,6 +121,23 @@
     .hero-card p{font-size:13.5px;line-height:1.55;margin:0;color:#e0f2fe}
     .hero-card .rule{height:2px;width:44px;border-radius:999px;background:var(--gold);margin:16px 0 13px}
     .hero-card strong{font-size:11.5px;color:#e0f2fe;letter-spacing:.025em;display:block}
+    .portal-preview{padding:18px;background:#f8fbff;color:var(--ink);border:1px solid rgba(255,255,255,.7);backdrop-filter:none}
+    .preview-topbar{display:flex;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid #e1eaf2}
+    .preview-mark{width:38px;height:38px;border-radius:11px;background:#075985;color:#fff;display:grid;place-items:center;font-weight:900;font-size:20px}
+    .preview-topbar strong{font-size:13px;color:#0f3554;letter-spacing:0;line-height:1.2}
+    .preview-topbar small{display:block;color:#64748b;font-size:10px;margin-top:2px}
+    .preview-status{margin-left:auto;font-size:9px;color:#047857;font-weight:800;white-space:nowrap}
+    .preview-welcome{display:grid;gap:4px;padding:17px 2px 14px}
+    .preview-welcome small{font-size:9px;letter-spacing:.14em;color:#087ab7;font-weight:900}
+    .preview-welcome strong{font-size:20px;letter-spacing:-.03em;color:#102b46}
+    .preview-welcome span{font-size:11px;color:#64748b}
+    .preview-tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+    .preview-tiles>div{background:#fff;border:1px solid #e2eaf2;border-radius:12px;padding:11px;display:grid;gap:3px;box-shadow:0 2px 7px rgba(15,23,42,.035)}
+    .preview-tiles>div>span{font-size:16px;color:#087ab7;font-weight:900}
+    .preview-tiles strong{font-size:11px;color:#17324d;letter-spacing:0}
+    .preview-tiles small{font-size:9px;color:#64748b}
+    .preview-footer{display:flex;justify-content:space-between;gap:8px;margin-top:13px;padding-top:10px;border-top:1px solid #e2eaf2;color:#64748b;font-size:9px;font-weight:700}
+    .preview-footer span:last-child{color:#047857}
 
     /* Alternating section bands with refined spacing & typography */
     section{padding:64px 0;scroll-margin-top:84px;background:#fff}
@@ -129,7 +148,7 @@
     #downloads{background:#fff}
     #about{background:var(--canvas);border-top:1px solid #e2eaf2}
     .section-head{max-width:660px;margin-bottom:30px}
-    .kicker{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;font-weight:850;color:var(--primary);letter-spacing:.15em;text-transform:uppercase}
+    .kicker{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;font-weight:850;color:#076b9f;letter-spacing:.15em;text-transform:uppercase}
     .kicker:before{content:"";width:18px;height:2.5px;border-radius:999px;background:var(--gold)}
     .section-head h2{font-size:clamp(26px,3.1vw,36px);line-height:1.16;letter-spacing:-.03em;margin:9px 0 10px;color:var(--ink);font-weight:850}
     .section-head p{margin:0;color:var(--body);font-size:15px;line-height:1.6}
@@ -153,11 +172,14 @@
     .portal-card:nth-child(2){border-top-color:#059669}.portal-card:nth-child(3){border-top-color:#6366f1}.portal-card:nth-child(4){border-top-color:#f59e0b}
     .portal-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-md)}
     .portal-card .tag{font-size:10px;text-transform:uppercase;letter-spacing:.12em;font-weight:850;color:var(--primary)}
-    .portal-card:nth-child(2) .tag{color:#059669}.portal-card:nth-child(3) .tag{color:#4f46e5}.portal-card:nth-child(4) .tag{color:#b45309}
+    .portal-card:nth-child(2) .tag{color:#047857}.portal-card:nth-child(3) .tag{color:#4f46e5}.portal-card:nth-child(4) .tag{color:#b45309}
     .portal-card h3{margin:9px 0 6px;font-size:18px;color:var(--ink);font-weight:800;letter-spacing:-.02em}
     .portal-card p{font-size:13px;line-height:1.55;color:var(--body);margin:0 0 18px;flex:1}
-    .portal-card a{font-size:12.5px;font-weight:800;color:var(--primary);text-decoration:none;display:inline-flex;align-items:center;gap:4px}
-    .portal-card a:hover{color:var(--primary-dark);text-decoration:underline}
+    .portal-card .portal-login-cta{width:100%;justify-content:center;gap:8px;margin-top:auto;padding:10px 12px;border-radius:999px;background:var(--primary);color:#fff;font-size:12px;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;transition:filter .16s ease,transform .16s ease,box-shadow .16s ease;box-shadow:0 5px 12px rgba(8,122,183,.16)}
+    .portal-card:nth-child(2) .portal-login-cta{background:#047857;box-shadow:0 5px 12px rgba(4,120,87,.14)}
+    .portal-card:nth-child(3) .portal-login-cta{background:#4f46e5;box-shadow:0 5px 12px rgba(79,70,229,.14)}
+    .portal-card:nth-child(4) .portal-login-cta{background:#b45309;box-shadow:0 5px 12px rgba(180,83,9,.14)}
+    .portal-card .portal-login-cta:hover{color:#fff;filter:brightness(.9);transform:translateY(-1px);text-decoration:none}
 
     .notice-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
     .notice{padding:24px;border-radius:18px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow-sm)}
@@ -178,7 +200,7 @@
 
     /* About */
     .about-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:start}
-    .about-panel{background:#fff;border:1px solid #d5e4f1;border-left:4px solid var(--primary);padding:28px 30px;border-radius:18px;box-shadow:var(--shadow-sm)}
+    .about-panel{background:#fff;border:1px solid #d5e4f1;border-left:4px solid var(--primary);padding:20px 24px;border-radius:18px;box-shadow:var(--shadow-sm)}
     .about-panel h3{margin:0 0 6px;color:var(--ink);font-size:19px;font-weight:800;letter-spacing:-.02em}
     .about-panel p{font-size:14px;line-height:1.65;color:var(--body);margin:0}
     .about-copy h2{font-size:clamp(26px,3.1vw,36px)!important;line-height:1.16!important;letter-spacing:-.03em!important;margin:9px 0 12px!important;font-weight:850}
@@ -220,7 +242,10 @@
 .public-grid:has(> .public-card:only-child){grid-template-columns:minmax(0,580px)}
 .public-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow-sm);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 .public-card:hover{transform:translateY(-2px);border-color:#bbdceb;box-shadow:var(--shadow-md)}
-.public-card.is-empty{border-style:dashed;background:#f8fbfe;box-shadow:none;color:var(--muted)}
+.public-card.is-empty{border:1px solid #d7e6f1;background:#f1f7fb;box-shadow:none;color:var(--body);padding:26px 22px;text-align:center;display:grid;justify-items:center;gap:9px}
+.public-card.is-empty .empty-icon{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#e0eff8;color:#076b9f;font-size:21px;font-weight:800}
+.public-card.is-empty p{margin:0;color:#334155;font-weight:700}
+.public-card.is-empty small{display:block;max-width:42ch;color:#64748b;font-size:12px;line-height:1.5}
 .public-card h3{margin:0 0 7px;font-size:16px;color:var(--ink);font-weight:800}
 .public-card p{margin:0;color:var(--body);font-size:13.5px;white-space:pre-wrap}
 .public-card time{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--mint);color:var(--primary-dark);font-size:10.5px;font-weight:800;margin-bottom:10px}
@@ -246,6 +271,7 @@
   cursor:zoom-in;transition:transform .22s ease,box-shadow .22s ease;
 }
 .gallery-photos img:first-child{grid-column:1/-1;aspect-ratio:16/9}
+.gallery-photos img:nth-child(2):last-child{grid-column:1/-1;aspect-ratio:16/9}
 .gallery-photos img:only-child{aspect-ratio:16/10}
 .gallery-photos img:hover{transform:scale(1.018);box-shadow:0 10px 24px rgba(15,23,42,.15)}
 .gallery-grid:has(> .gallery-event:only-child){grid-template-columns:1fr}
@@ -270,8 +296,8 @@
 .apk-card:hover{transform:translateY(-3px);border-color:#bbdceb;box-shadow:var(--shadow-md)}
 .apk-card h3{margin:0 0 6px;font-size:16px;color:var(--ink);font-weight:800}
 .apk-card p{margin:0 0 16px;color:var(--body);font-size:13px;flex:1}
-.apk-card a{display:inline-flex;align-items:center;justify-content:center;padding:9px 14px;border-radius:999px;background:var(--mint);color:var(--primary-dark);font-size:12px;font-weight:800;text-decoration:none;border:1px solid #cce3f2;transition:background .16s ease,color .16s ease,border-color .16s ease}
-.apk-card a:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+.apk-card a{display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border-radius:999px;background:#0B57D0;color:#fff;font-size:12px;font-weight:800;text-decoration:none;border:1px solid #0B57D0;transition:background .16s ease,color .16s ease,border-color .16s ease,transform .16s ease;box-shadow:0 5px 12px rgba(11,87,208,.18)}
+.apk-card a:hover{background:#0846a8;color:#fff;border-color:#0846a8;transform:translateY(-1px)}
 .public-status{font-size:12px;margin-top:10px;color:var(--primary)}
 .honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 @media(max-width:860px){.public-grid{grid-template-columns:1fr 1fr}.gallery-grid:has(> .gallery-event:only-child) .gallery-event{grid-template-columns:1fr;padding:20px;gap:18px}.apk-grid{grid-template-columns:1fr 1fr}.enquiry-wrap{grid-template-columns:1fr}}
@@ -289,7 +315,7 @@
       <nav class="navlinks" id="navlinks" aria-label="Main navigation">
         <a href="#features">Features</a><a href="#portals">Login portals</a><a href="#notices">Circulars</a><a href="#gallery">Gallery</a><div class="admission-menu"><button class="admission-toggle" id="admission-toggle" type="button" aria-expanded="false" aria-controls="admission-submenu">Admissions <span aria-hidden="true">⌄</span></button><div class="admission-submenu" id="admission-submenu" aria-label="Admission pages"><a href="../admission/admission-procedure.html">Admission Procedure</a><a href="../admission/age-criteria.html">Age Criteria</a><a href="../admission/fee-structure.html">Fee Structure</a><a href="../admission/admission-notice.html">Admission Notice</a><a href="../admission/admission-form.html">Admission Form</a><a href="../admission/admission-enquiry.html">Admission Enquiry</a></div></div><a href="#downloads">Downloads</a><a href="#about">About</a>
       </nav>
-      <a class="navcta" href="../">Open application</a>
+      <a class="navcta" href="../">Log in to portal</a>
       <button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="navlinks">Menu</button>
     </div>
   </header>
@@ -299,19 +325,14 @@
         <div>
           <div class="eyebrow"><span class="dot"></span> Ashiana Public School · Chandigarh</div>
           <h1>One connected place for <em>school life.</em></h1>
-          <p>Ashiana Attendance brings essential school services together in a convenient digital experience for students, parents, teachers, staff and administrators.</p>
+          <p>Ashiana Portal brings essential school services together in a convenient digital experience for students, parents, teachers, staff, and administrators.</p>
           <div class="actions"><a class="btn primary" href="#portals">Access your portal →</a><a class="btn secondary" href="#features">Explore features</a></div>
         </div>
-        <aside class="hero-card" aria-label="About Ashiana Attendance">
-          <div class="hero-card-head">
-            <img class="hero-logo" src="../assets/report-card-school-logo.png" alt="Ashiana Public School emblem">
-            <div>
-              <h2>Ashiana Attendance</h2>
-              <p class="hero-sub">Official School Portal</p>
-            </div>
-          </div>
-          <p>A digital platform supporting everyday school communication, attendance and student services.</p>
-          <div class="rule"></div><strong>Simple access · Connected services · Secure sign-in</strong>
+        <aside class="hero-card portal-preview" aria-label="Illustrative preview of the Ashiana school portal">
+          <div class="preview-topbar"><span class="preview-mark">A</span><div><strong>Ashiana Portal</strong><small>School digital services</small></div><span class="preview-status">● Online</span></div>
+          <div class="preview-welcome"><small>WELCOME BACK</small><strong>Your school, connected.</strong><span>Access everyday school services in one place.</span></div>
+          <div class="preview-tiles" aria-hidden="true"><div><span>✓</span><strong>Attendance</strong><small>Daily records</small></div><div><span>▤</span><strong>Notices</strong><small>School updates</small></div><div><span>▣</span><strong>Report cards</strong><small>Academic progress</small></div><div><span>₹</span><strong>Fee details</strong><small>Payment information</small></div></div>
+          <div class="preview-footer"><span>Secure role-based access</span><span>● Protected</span></div>
         </aside>
       </div>
     </section>
@@ -319,23 +340,23 @@
       <div class="wrap">
         <div class="section-head"><div class="kicker">Platform features</div><h2>School services, brought together.</h2><p>Explore the key capabilities available through the Ashiana Attendance application. Availability may depend on your role and the services enabled by the school.</p></div>
         <div class="feature-grid">
-          <article class="feature"><div class="ico" aria-hidden="true">✓</div><h3>Attendance</h3><p>Digital student and staff attendance workflows, with supported QR-based marking.</p></article>
+          <article class="feature"><div class="ico" aria-hidden="true">✓</div><h3>Attendance</h3><p>Track daily attendance easily for students and staff with quick QR check-ins.</p></article>
           <article class="feature"><div class="ico" aria-hidden="true">▦</div><h3>Homework & timetable</h3><p>Access assigned homework and timetable information through the relevant portal.</p></article>
           <article class="feature"><div class="ico" aria-hidden="true">◉</div><h3>Notices & updates</h3><p>Stay informed about school communications and supported application notifications.</p></article>
           <article class="feature"><div class="ico" aria-hidden="true">▤</div><h3>Leave management</h3><p>Submit student leave requests and check their status where enabled.</p></article>
           <article class="feature"><div class="ico" aria-hidden="true">▣</div><h3>Report cards</h3><p>View academic results and report-card information when published by the school.</p></article>
-          <article class="feature"><div class="ico" aria-hidden="true">₹</div><h3>Fees information</h3><p>Review available fee details and payment instructions in the authenticated portal.</p></article>
+          <article class="feature"><div class="ico" aria-hidden="true">₹</div><h3>Fees information</h3><p>Review fee details and pay securely after signing in.</p></article>
         </div>
       </div>
     </section>
     <section class="portal" id="portals">
       <div class="wrap">
-        <div class="section-head"><div class="kicker">Secure access</div><h2>Choose your sign-in portal.</h2><p>Use the portal assigned to your school role. Your account credentials are required to access private information.</p></div>
+        <div class="section-head"><div class="kicker">Secure access</div><h2>Choose your login portal.</h2><p>Use the portal assigned to your school role. Your account credentials are required to access private information.</p></div>
         <div class="portal-grid">
-          <article class="portal-card"><span class="tag">School management</span><h3>Administrator</h3><p>School administration, records and configured management tools.</p><a href="../?login=admin">Administrator login →</a></article>
-          <article class="portal-card"><span class="tag">Teaching team</span><h3>Teacher</h3><p>Attendance and teaching services available to authorized teachers.</p><a href="../?login=teacher">Teacher login →</a></article>
-          <article class="portal-card"><span class="tag">School team</span><h3>Staff</h3><p>Staff attendance and other role-specific services.</p><a href="../?login=staff">Staff login →</a></article>
-          <article class="portal-card"><span class="tag">Student services</span><h3>Student</h3><p>Student attendance, notices and available learning services.</p><a href="../?login=student">Student login →</a></article>
+          <article class="portal-card"><span class="tag">School management</span><h3>Administrator</h3><p>School records, system settings, and administrative tools.</p><a class="portal-login-cta" href="../?login=admin">Administrator login <span aria-hidden="true">→</span></a></article>
+          <article class="portal-card"><span class="tag">Teaching team</span><h3>Teacher</h3><p>Attendance and teaching services available to authorized teachers.</p><a class="portal-login-cta" href="../?login=teacher">Teacher login <span aria-hidden="true">→</span></a></article>
+          <article class="portal-card"><span class="tag">School team</span><h3>Staff</h3><p>Staff attendance, leave requests, and school operations.</p><a class="portal-login-cta" href="../?login=staff">Staff login <span aria-hidden="true">→</span></a></article>
+          <article class="portal-card"><span class="tag">Student services</span><h3>Student</h3><p>Student attendance, notices and available learning services.</p><a class="portal-login-cta" href="../?login=student">Student login <span aria-hidden="true">→</span></a></article>
         </div>
       </div>
     </section>
@@ -354,20 +375,20 @@
     
     <section id="downloads">
       <div class="wrap">
-        <div class="section-head"><div class="kicker">Android applications</div><h2>Download Ashiana Attendance APK.</h2><p>Choose the APK for your role. These downloads point to the latest published GitHub Release; Android may ask you to approve installation from your browser.</p></div>
+        <div class="section-head"><div class="kicker">Android applications</div><h2>Download Ashiana Attendance APK.</h2><p>Choose the app for your role. You will always download the latest version. Your browser may ask for permission to install the file.</p></div>
         <div class="apk-grid">
           <article class="apk-card"><h3>Admin App</h3><p>School administration and management.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/download/apk-latest/Ashiana-Admin.apk">Download Admin APK ↓</a></article>
           <article class="apk-card"><h3>Staff App</h3><p>Staff attendance and services.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/download/apk-latest/Ashiana-Staff.apk">Download Staff APK ↓</a></article>
           <article class="apk-card"><h3>Student App</h3><p>Student portal and school services.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/download/apk-latest/Ashiana-Student.apk">Download Student APK ↓</a></article>
           <article class="apk-card"><h3>Transport App</h3><p>Transport and route workflows.</p><a href="https://github.com/erskgaur2008-arch/ashiana-attendance/releases/download/apk-latest/Ashiana-Transport.apk">Download Transport APK ↓</a></article>
         </div>
-        <div class="download" style="margin-top:24px"><div><h2>Use the web application.</h2><p>Open Ashiana Attendance in your browser or install the PWA when supported.</p></div><a class="btn" href="../">Open web application</a></div>
+        <div class="download" style="margin-top:24px"><div><h2>Use the web application.</h2><p>Open Ashiana Attendance in your browser, or install it to your home screen when prompted.</p></div><a class="btn" href="../">Open web application</a></div>
       </div>
     </section>
     <section id="about">
       <div class="wrap about-grid">
         <div class="about-copy"><div class="kicker">About the portal</div><h2 style="font-size:clamp(28px,3.5vw,42px);line-height:1.15;letter-spacing:-.04em;margin:10px 0">Supporting a more connected school experience.</h2><p>Ashiana Attendance is the digital attendance and school-services application for Ashiana Public School. This public website provides an overview of the platform and a clear route to the appropriate sign-in portal.</p><p>Private student, parent and staff records are not displayed on this public website.</p></div>
-        <div class="about-panel"><h3>Ashiana Public School</h3><p>Sector 46-A, Chandigarh, 160047</p><p style="margin-top:14px">For account access, school notices or assistance, please contact the school office through its established communication channels.</p></div>
+        <div class="about-panel"><h3>Ashiana Public School</h3><p>Sector 46-A, Chandigarh, 160047</p><p style="margin-top:14px">For account access, school notices or assistance, please contact the school office directly.</p></div>
       </div>
     </section>
     <section id="printsetu-downloads">
@@ -376,7 +397,7 @@
         <div class="apk-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
           <article class="apk-card">
             <h3>PrintSetu Counter &ndash; Android APK</h3>
-            <p>For the counter phone/tablet that scans customer QR codes and prints their uploaded files.</p>
+            <p>For the counter phone or tablet that scans student and parent QR codes and prints their uploaded files.</p>
             <ol style="margin:0 0 16px;padding-left:18px;color:var(--body);font-size:13px;display:flex;flex-direction:column;gap:6px">
               <li>Download the APK below on the counter's Android phone or tablet.</li>
               <li>Open the downloaded file and tap <strong>Install</strong> (allow "install from this source" if asked).</li>
@@ -411,8 +432,8 @@
  const started=Date.now();
  async function call(fn,payload){const r=await fetch(SB+fn,{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+KEY},body:JSON.stringify(payload)});let d={};try{d=await r.json()}catch(_){}if(!r.ok||d.error)throw new Error(d.error||"Request failed. Please try again.");return d;}
  function node(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;}
- async function loadCirculars(){const host=document.getElementById("public-circulars");try{const d=await call("public-website",{action:"list-public"});host.replaceChildren();if(!d.circulars?.length){host.append(node("article","public-card is-empty","No public circulars are available at the moment."));return;}d.circulars.forEach(x=>{const card=node("article","public-card"),time=node("time","",new Date(x.published_at).toLocaleDateString());card.append(time,node("h3","",x.title));if(x.summary)card.append(node("p","",x.summary));card.append(node("p","",x.body));host.append(card);});}catch(e){host.replaceChildren(node("article","public-card is-empty",e.message||"Circulars could not be loaded."));}}
- async function loadGallery(){const host=document.getElementById("public-gallery");try{const d=await call("event-photo-gallery",{action:"public-list"});host.replaceChildren();if(!d.events?.length){host.append(node("article","gallery-event","No public gallery photos are available yet."));return;}d.events.forEach(event=>{const card=node("article","gallery-event");const info=node("div","gallery-info");const dateText=event.event_date?new Date(event.event_date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";if(dateText)info.append(node("span","gallery-date",dateText));info.append(node("h3","",event.title));if(event.description)info.append(node("p","",event.description));const photos=node("div","gallery-photos");event.photos.forEach(photo=>{const img=document.createElement("img");img.src=photo.url;img.alt=photo.caption||event.title;img.loading="lazy";img.addEventListener("click",()=>{const lightbox=node("div","pub-lightbox");const full=document.createElement("img");full.src=photo.url;full.alt=img.alt;lightbox.append(full);const close=()=>{document.removeEventListener("keydown",onKey);lightbox.remove();};const onKey=ev=>{if(ev.key==="Escape")close();};document.addEventListener("keydown",onKey);lightbox.addEventListener("click",close);document.body.append(lightbox);});photos.append(img);});card.append(info,photos);host.append(card);});}catch(e){host.replaceChildren(node("article","gallery-event",e.message||"Gallery could not be loaded."));}}
+ async function loadCirculars(){const host=document.getElementById("public-circulars");try{const d=await call("public-website",{action:"list-public"});host.replaceChildren();if(!d.circulars?.length){const empty=node("article","public-card is-empty");empty.append(node("span","empty-icon","ℹ"),node("p","","No public circulars are available at the moment."),node("small","","New circulars will appear here when the school publishes an update."));host.append(empty);return;}d.circulars.forEach(x=>{const card=node("article","public-card"),time=node("time","",new Date(x.published_at).toLocaleDateString());card.append(time,node("h3","",x.title));if(x.summary)card.append(node("p","",x.summary));card.append(node("p","",x.body));host.append(card);});}catch(e){const error=node("article","public-card is-empty");error.append(node("span","empty-icon","ℹ"),node("p","",e.message||"Circulars could not be loaded."),node("small","","Please check again later."));host.replaceChildren(error);}}
+ async function loadGallery(){const host=document.getElementById("public-gallery");try{const d=await call("event-photo-gallery",{action:"public-list"});host.replaceChildren();if(!d.events?.length){host.append(node("article","gallery-event","No public gallery photos are available yet."));return;}d.events.forEach(event=>{const card=node("article","gallery-event");const info=node("div","gallery-info");const dateText=event.event_date?new Date(event.event_date+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";if(dateText)info.append(node("span","gallery-date",dateText));info.append(node("h3","",event.title));if(event.description){const isCareerWorkshop=/workshop on career counseling/i.test(event.title||"")&&/^Career Counseling Workshop Ashiana Public School organized a Career Counseling Workshop/i.test(event.description);const description=isCareerWorkshop?"Ashiana Public School organized a Career Counseling Workshop to guide students in exploring various career opportunities and making informed decisions about their future. The session provided valuable insights into different career paths, higher education options, and the skills required for professional success. The workshop motivated students to identify their interests, recognize their strengths, and plan their careers with confidence.":event.description;info.append(node("p","",description));}const photos=node("div","gallery-photos");const uniquePhotos=(event.photos||[]).filter((photo,index,all)=>photo?.url&&all.findIndex(item=>item?.url===photo.url)===index);uniquePhotos.forEach(photo=>{const img=document.createElement("img");img.src=photo.url;img.alt=photo.caption||event.title;img.loading="lazy";img.addEventListener("click",()=>{const lightbox=node("div","pub-lightbox");const full=document.createElement("img");full.src=photo.url;full.alt=img.alt;lightbox.append(full);const close=()=>{document.removeEventListener("keydown",onKey);lightbox.remove();};const onKey=ev=>{if(ev.key==="Escape")close();};document.addEventListener("keydown",onKey);lightbox.addEventListener("click",close);document.body.append(lightbox);});photos.append(img);});card.append(info,photos);host.append(card);});}catch(e){host.replaceChildren(node("article","gallery-event",e.message||"Gallery could not be loaded."));}}
  const form=document.getElementById("public-admission-form");
  if(form)form.addEventListener("submit",async e=>{e.preventDefault();const status=document.getElementById("public-admission-status"),button=document.getElementById("public-admission-submit"),data=new FormData(form);const payload={action:"submit-enquiry",guardian_name:data.get("guardian_name"),phone:data.get("phone"),email:data.get("email"),child_name:data.get("child_name"),requested_class:data.get("requested_class"),guardian_address:data.get("guardian_address"),inquiry_notes:data.get("inquiry_notes"),website:data.get("website"),form_started_at:started};button.disabled=true;status.textContent="Submitting your enquiry…";try{await call("public-website",payload);form.reset();status.textContent="Thank you. Your enquiry has been received by the Ashiana admissions team.";status.style.color="#087ab7";}catch(err){status.textContent=err.message||"Could not submit enquiry. Please contact the school office.";status.style.color="#b42318";}finally{button.disabled=false;}});
  async function refreshPublicContent(){await Promise.allSettled([loadCirculars(),loadGallery(),loadAdmissionLinks()]);}
