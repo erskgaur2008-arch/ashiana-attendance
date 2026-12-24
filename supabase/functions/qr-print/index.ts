@@ -392,7 +392,7 @@ Deno.serve(async (req) => {
       const telemetry = Array.isArray(input.printer_status) ? input.printer_status.slice(0, 50) : [];
       const telemetryRows = telemetry.map((row: any) => ({
         station_id: st.id, printer_name: String(row.printer_name || "").trim().slice(0, 120),
-        state: ["READY", "PRINTING", "PAUSED", "OFFLINE", "ERROR", "UNKNOWN"].includes(String(row.state)) ? String(row.state) : "UNKNOWN",
+        state: ["READY", "PRINTING", "WARNING", "PAUSED", "OFFLINE", "ERROR", "UNKNOWN"].includes(String(row.state)) ? String(row.state) : "UNKNOWN",
         queue_length: Math.max(0, Math.min(10000, Math.floor(Number(row.queue_length) || 0))),
         paper_level_percent: Number.isInteger(row.paper_level_percent) && row.paper_level_percent >= 0 && row.paper_level_percent <= 100 ? row.paper_level_percent : null,
         toner_level_percent: Number.isInteger(row.toner_level_percent) && row.toner_level_percent >= 0 && row.toner_level_percent <= 100 ? row.toner_level_percent : null,
