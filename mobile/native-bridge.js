@@ -114,14 +114,14 @@ async function downloadAndInstallApk(url, fileName, validation = {}) {
   } finally {
     try { await progressListener?.remove(); } catch (_) {}
   }
-  const stat = await Filesystem.stat({ path: safeName, directory: Directory.Cache });
+  // Do not trust Filesystem.stat() as proof of download integrity: Android
+  // providers can report a zero/partial size for a completed cache download.
+  // The native installer reads the actual cache file and verifies its ZIP
+  // structure, SHA-256, package ID, version and signing certificate.
   const expectedSize = Number(validation.expectedSize || 0);
-  // Capacitor's Filesystem.stat size can differ from GitHub's release-asset
-  // metadata on some Android providers. Treat size as a truncation guard only;
-  // the native installer performs the authoritative SHA-256 and APK checks.
-  if (!Number.isFinite(Number(stat?.size)) || Number(stat.size) < 1024 * 1024 || !Number.isSafeInteger(expectedSize) || expectedSize < 1024 * 1024) {
+  if (!Number.isSafeInteger(expectedSize) || expectedSize < 1024 * 1024) {
     try { await Filesystem.deleteFile({ path: safeName, directory: Directory.Cache }); } catch (_) {}
-    throw new Error("Downloaded APK is incomplete or too small. The file was deleted; please retry.");
+    throw new Error("The official release metadata contains an invalid APK size. Installation was stopped.");
   }
   return await installDownloadedApk(safeName, validation);
 }
