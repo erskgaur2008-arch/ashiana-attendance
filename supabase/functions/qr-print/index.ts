@@ -302,6 +302,20 @@ Deno.serve(async (req) => {
       const patch: Record<string, unknown> = { printers, agent_last_seen: new Date().toISOString() };
       await admin.from("qr_print_stations").update(patch).eq("id", st.id);
       st.printers = printers;
+      const telemetry = Array.isArray(input.printer_status) ? input.printer_status.slice(0, 50) : [];
+      const telemetryRows = telemetry.map((row: any) => ({
+        station_id: st.id, printer_name: String(row.printer_name || "").trim().slice(0, 120),
+        state: ["READY", "PRINTING", "PAUSED", "OFFLINE", "ERROR", "UNKNOWN"].includes(String(row.state)) ? String(row.state) : "UNKNOWN",
+        queue_length: Math.max(0, Math.min(10000, Math.floor(Number(row.queue_length) || 0))),
+        paper_level_percent: Number.isInteger(row.paper_level_percent) && row.paper_level_percent >= 0 && row.paper_level_percent <= 100 ? row.paper_level_percent : null,
+        toner_level_percent: Number.isInteger(row.toner_level_percent) && row.toner_level_percent >= 0 && row.toner_level_percent <= 100 ? row.toner_level_percent : null,
+        supplies: row.supplies && typeof row.supplies === "object" ? row.supplies : {},
+        status_detail: EVENT_TEXT(row.status_detail, 200), checked_at: new Date().toISOString(),
+      })).filter((row: any) => printers.includes(row.printer_name));
+      if (telemetryRows.length) {
+        const healthWrite = await admin.from("qr_print_printer_status").upsert(telemetryRows, { onConflict: "station_id,printer_name" });
+        if (healthWrite.error) console.warn("PrintSetu printer telemetry unavailable:", healthWrite.error.code);
+      }
       // Jobs stuck in PRINTING (agent crashed) are failed after 5 minutes.
       const stuck = await admin.from("qr_print_jobs").select("id,customer_name,file_name,printer_name,station_name,station_id").eq("station_id", st.id).eq("status", "PRINTING").lt("started_at", new Date(Date.now() - 300_000).toISOString()).limit(20);
       if (stuck.error) return sendP({ job: null, reason: "timeout-recovery-unavailable" });
@@ -320,8 +334,22 @@ Deno.serve(async (req) => {
       const { data: pending } = await admin.from("qr_print_jobs").select("*").eq("status", "PENDING").eq("station_id", st.id).order("created_at", { ascending: true }).limit(10);
       const next = (pending || []).find((j: any) => st.auto_print || j.release);
       if (!next) return sendP({ job: null });
-      const selectedPrinter = next.is_color ? st.selected_color_printer : st.selected_bw_printer;
       const printerList = Array.isArray(printers) ? printers : [];
+      const configuredPool = next.is_color
+        ? (Array.isArray(st.selected_color_printers) && st.selected_color_printers.length ? st.selected_color_printers : [st.selected_color_printer])
+        : (Array.isArray(st.selected_bw_printers) && st.selected_bw_printers.length ? st.selected_bw_printers : [st.selected_bw_printer]);
+      const validPool = configuredPool.filter((name: any) => typeof name === "string" && printerList.includes(name));
+      let selectedPrinter = next.is_color ? st.selected_color_printer : st.selected_bw_printer;
+      if (st.auto_balance_enabled && validPool.length > 1) {
+        const health = await admin.from("qr_print_printer_status").select("printer_name,state,queue_length")
+          .eq("station_id", st.id).in("printer_name", validPool);
+        if (!health.error && health.data?.length) {
+          const healthy = health.data.filter((row: any) => ["READY", "PRINTING"].includes(row.state));
+          healthy.sort((x: any, y: any) => Number(x.queue_length || 0) - Number(y.queue_length || 0));
+          if (healthy.length) selectedPrinter = healthy[0].printer_name;
+        }
+      }
+      if (!selectedPrinter || !validPool.includes(selectedPrinter)) selectedPrinter = validPool[0] || null;
       if (!selectedPrinter || !printerList.includes(selectedPrinter)) {
         return sendP({ job: null, reason: next.is_color ? "colour-printer-not-configured" : "bw-printer-not-configured" });
       }
@@ -358,7 +386,7 @@ Deno.serve(async (req) => {
     if (!authData.user) return send({ error: "Your session has expired. Please sign in again." }, 401);
     const { data: operator } = await admin.from("qr_print_users").select("id,auth_user_id,display_name,email,station_id,active").eq("auth_user_id", authData.user.id).eq("active", true).maybeSingle();
     if (!operator) return send({ error: "This login is not enabled for QR se Print." }, 403);
-    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address,shop_logo_path,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
+    const { data: station } = await admin.from("qr_print_stations").select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,selected_bw_printers,selected_color_printers,auto_balance_enabled,printers,agent_last_seen,auto_print,shop_name,shop_address,shop_logo_path,default_expire_minutes,export_prefix,export_suffix").eq("id", operator.station_id).maybeSingle();
     if (!station || !station.enabled) return send({ error: "Your assigned counter is currently inactive. Contact the administrator." }, 403);
     if (action === "counter-create-photocopy") {
       const fileName = String(input.file_name || "photocopy.jpg").trim().slice(0, 160);
@@ -482,8 +510,12 @@ Deno.serve(async (req) => {
       const available = Array.isArray(live?.printers) ? live.printers : [];
       if (!bw || !colour) return send({ error: "Select both the Black & White and Colour printers." }, 400);
       if (!available.includes(bw) || !available.includes(colour)) return send({ error: "Selected printer is not in the latest printer list. Refresh and select again." }, 400);
-      const updated = await admin.from("qr_print_stations").update({ selected_bw_printer: bw, selected_color_printer: colour }).eq("id", operator.station_id)
-        .select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,printers,agent_last_seen,auto_print,shop_name,shop_address").maybeSingle();
+      const bwPool = Array.isArray(input.bw_printers) ? [...new Set(input.bw_printers.map((v: any) => String(v).trim()).filter(Boolean))].slice(0, 20) : [bw];
+      const colorPool = Array.isArray(input.color_printers) ? [...new Set(input.color_printers.map((v: any) => String(v).trim()).filter(Boolean))].slice(0, 20) : [colour];
+      const autoBalance = input.auto_balance_enabled === true;
+      if (!bwPool.length || !colorPool.length || [...bwPool, ...colorPool].some((name: string) => !available.includes(name))) return send({ error: "One or more selected printers are not currently installed. Refresh and select again." }, 400);
+      const updated = await admin.from("qr_print_stations").update({ selected_bw_printer: bw, selected_color_printer: colour, selected_bw_printers: bwPool, selected_color_printers: colorPool, auto_balance_enabled: autoBalance }).eq("id", operator.station_id)
+        .select("id,name,enabled,selected_printer,selected_bw_printer,selected_color_printer,selected_bw_printers,selected_color_printers,auto_balance_enabled,printers,agent_last_seen,auto_print,shop_name,shop_address").maybeSingle();
       if (updated.error || !updated.data) return send({ error: "Could not save printer settings." }, 500);
       return send({ success: true, station: updated.data });
     }
@@ -520,8 +552,9 @@ Deno.serve(async (req) => {
       await sweepExpired();
       const { data, error } = await admin.from("qr_print_jobs").select("id,customer_name,file_name,mime_type,byte_size,copies,paper,is_color,is_duplex,note,status,created_at,printed_at,printer_name,error_message,release,file_deleted_at,station_id,station_name").eq("station_id", operator.station_id).neq("status", "UPLOADING").order("created_at", { ascending: false }).limit(200);
       if (error) return send({ error: "Could not load this counter's queue." }, 500);
+      const health = await admin.from("qr_print_printer_status").select("printer_name,state,paper_level_percent,toner_level_percent,supplies,status_detail,queue_length,checked_at").eq("station_id", operator.station_id).order("printer_name");
       const jobs = data || [];
-      return send({ station, jobs, summary: { pending: jobs.filter((j: any) => j.status === "PENDING").length, printing: jobs.filter((j: any) => j.status === "PRINTING").length, printed: jobs.filter((j: any) => j.status === "PRINTED").length, failed: jobs.filter((j: any) => j.status === "FAILED").length } });
+      return send({ station, jobs, printer_status: health.error ? [] : (health.data || []), summary: { pending: jobs.filter((j: any) => j.status === "PENDING").length, printing: jobs.filter((j: any) => j.status === "PRINTING").length, printed: jobs.filter((j: any) => j.status === "PRINTED").length, failed: jobs.filter((j: any) => j.status === "FAILED").length } });
     }
     const jobId = String(input.id || "");
     if (!UUID.test(jobId)) return send({ error: "Invalid request." }, 400);
