@@ -188,6 +188,7 @@ Deno.serve(async (req) => {
     const trackingToken = String(input.tracking_token || (crypto.randomUUID() + crypto.randomUUID())).trim();
     if (!UUID.test(idempotencyKey) || trackingToken.length < 40 || trackingToken.length > 160) return send({ error: "Invalid retry token." }, 400);
     const trackingTokenHash = await sha256(trackingToken);
+    const loyaltyPhoneHashValue = await loyaltyPhoneHash(phone);
     const rawServiceOptions = Array.isArray(input.service_options) ? input.service_options.slice(0, 3) : [];
     const requestedServiceKeys = [...new Set(rawServiceOptions.map((v) => String(v || "").trim()))];
     if (requestedServiceKeys.some((v) => !["LAMINATION", "SPIRAL_BINDING", "STAPLING"].includes(v))) {
@@ -273,7 +274,7 @@ Deno.serve(async (req) => {
     const safe = fileName.replace(/[^\w.\-]+/g, "_").slice(-80) || "file";
     const path = id + "/" + safe;
     const ins = await admin.from("qr_print_jobs").insert({
-      id, customer_name: name, phone: phone || null, file_name: fileName, file_path: path, mime_type: mime,
+      id, customer_name: name, phone: phone || null, loyalty_phone_hash: loyaltyPhoneHashValue, file_name: fileName, file_path: path, mime_type: mime,
       byte_size: Math.floor(size), copies, paper, is_color: input.is_color === true, is_duplex: input.is_duplex === true,
       note: note || null, status: "UPLOADING", submitter_hash: submitter, station_id: station.id, station_name: station.name,
       service_options: selectedServices, subtotal_paise: servicesSubtotal, discount_paise: 0, total_paise: servicesSubtotal,
@@ -294,7 +295,7 @@ Deno.serve(async (req) => {
       return send({ error: "Could not start upload. Please retry shortly." }, 503);
     }
     if (redeemLoyalty) {
-      const phoneHash = await sha256("printsetu-loyalty-v1|" + phoneDigits);
+      const phoneHash = loyaltyPhoneHashValue;
       const reserved = await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: station.id, p_job_id: id, p_phone_hash: phoneHash });
       if (reserved.error || reserved.data?.reserved !== true) {
         await admin.from("qr_print_jobs").delete().eq("id", id);
