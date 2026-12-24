@@ -95,6 +95,7 @@ test("per-page extra-service pricing uses the uploaded document's server-derived
 
 test("agent dispatch uses the tested safe printer-selection function", () => {
   assert.match(edge, /choosePrinterForJob/);
+  assert.match(balancing, /args\.autoBalance && validPool\.length > 1 && args\.healthAvailable/);
   assert.match(balancing, /\["READY", "PRINTING"\]/);
   assert.match(balancing, /queue_length/);
   assert.match(balancing, /localeCompare/);
