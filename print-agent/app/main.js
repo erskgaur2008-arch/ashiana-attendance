@@ -150,7 +150,7 @@ const agentDir = path.resolve(path.dirname(process.execPath), "..");
 const iconPath = path.join(agentDir, "printer.ico");
 
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
-app.setAppUserModelId("com.ashiana.qrseprint");
+app.setAppUserModelId("com.printsetu.counter");
 
 let win = null, tray = null, quitting = false, retryTimer = null;
 
