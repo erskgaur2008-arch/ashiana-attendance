@@ -971,7 +971,7 @@ async function sendOne(item,common){
  await offlinePut(record);
  if(!navigator.onLine)return {queued:true,file_name:item.name};
  try{const result=await submitOfflineRecord(record);await offlineDelete(record.id);return result;}
- catch(error){if(isNetworkFailure(error))return {queued:true,file_name:item.name};await offlineDelete(record.id);throw error;}
+ catch(error){if(isNetworkFailure(error)){if(navigator.onLine)window.setTimeout(drainOfflineQueue,30000);return {queued:true,file_name:item.name};}await offlineDelete(record.id);throw error;}
 }
 async function drainOfflineQueue(){
  if(offlineSyncBusy||!navigator.onLine||!resolvedStationId||TOOL||trackingToken)return;
