@@ -16,6 +16,16 @@ CREATE TABLE public.qr_print_jobs (
   phone text,
   loyalty_phone_hash text
 );
+CREATE TABLE public.qr_print_loyalty_accounts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  station_id uuid NOT NULL REFERENCES public.qr_print_stations(id) ON DELETE CASCADE,
+  phone_hash text NOT NULL,
+  eligible_print_count integer NOT NULL DEFAULT 0 CHECK (eligible_print_count >= 0),
+  free_prints_earned integer NOT NULL DEFAULT 0 CHECK (free_prints_earned >= 0),
+  free_prints_redeemed integer NOT NULL DEFAULT 0 CHECK (free_prints_redeemed >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(station_id, phone_hash)
+);
 \i supabase/migrations/20261224130000_printsetu_loyalty_idempotency.sql
 
 INSERT INTO public.qr_print_stations(id) VALUES ('00000000-0000-0000-0000-000000000001');
