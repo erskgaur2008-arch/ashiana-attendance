@@ -662,6 +662,11 @@ Deno.serve(async (req) => {
     }
     if (action === "counter-mark-printed") {
       if (!["PENDING", "FAILED"].includes(job.status)) return send({ error: "Only pending or failed requests can be marked printed." }, 400);
+      if (job.pricing_snapshot?.free_print_reward === true) {
+        const phoneHash = await loyaltyPhoneHash(job.phone);
+        const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: operator.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+        if (reserved.error || reserved.data?.reserved !== true) return send({ error: "The free-print reward could not be confirmed. Check the customer's loyalty balance before marking printed." }, 409);
+      }
       const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", job.id).eq("station_id", operator.station_id);
       if (!error) {
         await log("MARKED_PRINTED", "Marked printed by counter user " + operator.display_name);
@@ -907,6 +912,11 @@ Deno.serve(async (req) => {
   }
   const ev = (event: string, detail?: string) => admin.from("qr_print_events").insert({ job_id: job.id, customer_name: job.customer_name, file_name: job.file_name, event, printer_name: job.printer_name, station_name: job.station_name, station_id: job.station_id || null, detail: detail || null });
   if (action === "mark-printed") {
+    if (job.pricing_snapshot?.free_print_reward === true && job.status !== "PRINTED") {
+      const phoneHash = await loyaltyPhoneHash(job.phone);
+      const reserved = phoneHash ? await admin.rpc("printsetu_reserve_loyalty_reward", { p_station_id: job.station_id, p_job_id: job.id, p_phone_hash: phoneHash }) : { error: true, data: null };
+      if (reserved.error || reserved.data?.reserved !== true) return send({ error: "The free-print reward could not be confirmed. Check the customer's loyalty balance before marking printed." }, 409);
+    }
     const { error } = await admin.from("qr_print_jobs").update({ status: "PRINTED", printed_at: new Date().toISOString(), release: false }).eq("id", id);
     if (!error) {
       await ev("MARKED_PRINTED", "Marked printed manually by admin");
