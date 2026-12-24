@@ -34,6 +34,7 @@ declare
   v_job public.qr_print_jobs%rowtype;
   v_account public.qr_print_loyalty_accounts%rowtype;
   v_redemption public.qr_print_loyalty_redemptions%rowtype;
+  v_has_redemption boolean := false;
 begin
   select * into v_job from public.qr_print_jobs
     where id = p_job_id and station_id = p_station_id for update;
@@ -46,7 +47,8 @@ begin
 
   select * into v_redemption from public.qr_print_loyalty_redemptions
     where job_id = p_job_id for update;
-  if found and v_redemption.status in ('RESERVED','REDEEMED') then
+  v_has_redemption := found;
+  if v_has_redemption and v_redemption.status in ('RESERVED','REDEEMED') then
     return jsonb_build_object('reserved', true, 'status', v_redemption.status);
   end if;
 
@@ -59,7 +61,7 @@ begin
     return jsonb_build_object('reserved', false, 'reason', 'no_free_print_available');
   end if;
 
-  if found then
+  if v_has_redemption then
     update public.qr_print_loyalty_redemptions set status = 'RESERVED', updated_at = now()
       where job_id = p_job_id and status = 'RELEASED';
   else
