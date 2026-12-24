@@ -27,7 +27,9 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    html:not([data-printsetu-counter-app="true"]) #ashiana-app-update-launcher{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:9990;border:0;border-radius:999px;padding:10px 14px;background:#064e3b;color:#fff;font:700 13px system-ui,-apple-system,sans-serif;box-shadow:0 5px 18px #0003;min-height:42px}\n    html[data-printsetu-counter-app="true"] #ashiana-app-update-launcher{display:block;position:static;inset:auto;z-index:auto;width:100%;max-width:100%;margin:18px 0 0;padding:13px 16px;border:0;border-radius:12px;background:#0789b9;color:#fff;font:700 15px system-ui,-apple-system,sans-serif;box-shadow:none;min-height:48px;white-space:normal}
+    html:not([data-printsetu-counter-app="true"]):not([data-ashiana-native-role="admin"]) #ashiana-app-update-launcher{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);z-index:9990;border:0;border-radius:999px;padding:10px 14px;background:#064e3b;color:#fff;font:700 13px system-ui,-apple-system,sans-serif;box-shadow:0 5px 18px #0003;min-height:42px}\n    html[data-ashiana-native-role="admin"] #admin-side-menu .admin-side-menu-footer #ashiana-app-update-launcher{display:flex;position:static;inset:auto;z-index:auto;width:100%;max-width:100%;margin:0 0 8px;padding:12px 16px;border:1px solid #a7f3d0;border-radius:14px;background:#ecfdf5;color:#047857;font:750 15px system-ui,-apple-system,sans-serif;box-shadow:none;min-height:54px;white-space:normal;justify-content:flex-start}
+    html[data-ashiana-native-role="admin"] #admin-side-menu .admin-side-menu-footer #ashiana-app-update-launcher:hover{background:#d1fae5}
+    html[data-printsetu-counter-app="true"] #ashiana-app-update-launcher{display:block;position:static;inset:auto;z-index:auto;width:100%;max-width:100%;margin:18px 0 0;padding:13px 16px;border:0;border-radius:12px;background:#0789b9;color:#fff;font:700 15px system-ui,-apple-system,sans-serif;box-shadow:none;min-height:48px;white-space:normal}
     #ashiana-app-update-modal{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:18px;background:#0f172acc;font-family:system-ui,-apple-system,sans-serif}
     #ashiana-app-update-modal.open{display:flex}
     #ashiana-app-update-card{width:min(100%,420px);max-height:85vh;overflow:auto;background:#fff;color:#0f172a;border-radius:20px;padding:20px;box-shadow:0 20px 60px #0005}
@@ -56,7 +58,13 @@
   launcher.id = "ashiana-app-update-launcher";
   launcher.textContent = "↻ Check for Updates";
   launcher.setAttribute("aria-label", "Check for application updates");
-  if (role !== "counter") document.body.appendChild(launcher);
+  if (role === "admin") {
+    const adminMenuFooter = document.querySelector("#admin-side-menu .admin-side-menu-footer");
+    if (adminMenuFooter) adminMenuFooter.insertBefore(launcher, adminMenuFooter.firstChild);
+    else document.body.appendChild(launcher);
+  } else if (role !== "counter") {
+    document.body.appendChild(launcher);
+  }
 
   modal = document.createElement("div");
   modal.id = "ashiana-app-update-modal";
