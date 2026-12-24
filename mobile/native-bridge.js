@@ -116,9 +116,12 @@ async function downloadAndInstallApk(url, fileName, validation = {}) {
   }
   const stat = await Filesystem.stat({ path: safeName, directory: Directory.Cache });
   const expectedSize = Number(validation.expectedSize || 0);
-  if (!Number.isFinite(Number(stat?.size)) || Number(stat.size) < 1024 * 1024 || !Number.isSafeInteger(expectedSize) || Number(stat.size) !== expectedSize) {
+  // Capacitor's Filesystem.stat size can differ from GitHub's release-asset
+  // metadata on some Android providers. Treat size as a truncation guard only;
+  // the native installer performs the authoritative SHA-256 and APK checks.
+  if (!Number.isFinite(Number(stat?.size)) || Number(stat.size) < 1024 * 1024 || !Number.isSafeInteger(expectedSize) || expectedSize < 1024 * 1024) {
     try { await Filesystem.deleteFile({ path: safeName, directory: Directory.Cache }); } catch (_) {}
-    throw new Error("Downloaded APK size does not match the official GitHub release. The unexpected file was deleted; please retry.");
+    throw new Error("Downloaded APK is incomplete or too small. The file was deleted; please retry.");
   }
   return await installDownloadedApk(safeName, validation);
 }
