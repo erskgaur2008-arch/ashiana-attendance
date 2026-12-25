@@ -21,6 +21,27 @@ on:
       - 'tests/printsetu-operations.test.mjs'
       - 'tests/printsetu-loyalty-migration.sql'
       - 'supabase/migrations/**'
+  push:
+    branches: [main]
+    paths:
+      - 'capacitor.config.ts'
+      - '.github/workflows/android-apk.yml'
+      - '.github/workflows/validate-printsetu-counter.yml'
+      - 'qr-print-counter.html'
+      - 'print.html'
+      - 'passport-photo.js'
+      - 'assets/vendor/**'
+      - 'favicon.svg'
+      - 'supabase/functions/qr-print/index.ts'
+      - 'supabase/functions/qr-print/pricing.ts'
+      - 'supabase/functions/qr-print/pricing.test.ts'
+      - 'supabase/functions/qr-print/printer-balancing.ts'
+      - 'supabase/functions/qr-print/printer-balancing.test.ts'
+      - 'print-agent/agent.mjs'
+      - 'tests/printsetu-operations.test.mjs'
+      - 'tests/printsetu-loyalty-migration.sql'
+      - 'supabase/migrations/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
