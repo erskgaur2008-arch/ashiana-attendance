@@ -178,3 +178,14 @@ test("closed-counter upload enforcement remains server-side for online and offli
   assert.match(edge, /action\s*===\s*"create-upload"/);
   assert.match(customer, /drainOfflineQueue\(\)/);
 });
+
+
+const printerWarningMigration = readFileSync("supabase/migrations/20261227050000_printsetu_printer_warning_state.sql", "utf8");
+
+test("driver-reported WARNING telemetry is accepted by schema but excluded from load balancing", () => {
+  assert.match(agent, /warning \? "WARNING"/);
+  assert.match(edge, /"WARNING"/);
+  assert.match(printerWarningMigration, /state in \('READY','PRINTING','WARNING','PAUSED','OFFLINE','ERROR','UNKNOWN'\)/);
+  assert.match(balancing, /\["READY", "PRINTING"\]/);
+  assert.doesNotMatch(balancing, /\["READY", "PRINTING", "WARNING"\]/);
+});
