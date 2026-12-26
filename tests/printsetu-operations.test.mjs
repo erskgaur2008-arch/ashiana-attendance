@@ -149,3 +149,21 @@ test("counter customer-history search strips LIKE wildcards and bounds phone dig
   assert.match(edge, /ilike\("phone", "%" \+ phone \+ "%"/);
   assert.doesNotMatch(edge, /ilike\("phone", "%" \+ rawPhone/);
 });
+
+
+test("counter printer-pool save handler is unique and persists pools plus balancing flag", () => {
+  const handlers = counter.match(/async function savePrinters\(\)/g) || [];
+  assert.equal(handlers.length, 1, "only one effective savePrinters handler may exist");
+  const start = counter.indexOf("async function savePrinters()");
+  const end = counter.indexOf("function updateAutoPrintUI()", start);
+  const handler = counter.slice(start, end);
+  assert.match(handler, /bw_printers:bwPool/);
+  assert.match(handler, /color_printers:colorPool/);
+  assert.match(handler, /auto_balance_enabled:\$\("auto-balance-enabled"\)\.checked/);
+});
+
+test("closed-counter upload enforcement remains server-side for online and offline queue replay", () => {
+  assert.match(edge, /station\.is_open\s*===\s*false/);
+  assert.match(edge, /action\s*===\s*"create-upload"/);
+  assert.match(customer, /drainOfflineQueue\(\)/);
+});
