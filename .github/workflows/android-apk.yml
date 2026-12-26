@@ -337,7 +337,7 @@ jobs:
                       install.setData(contentUri);
                       install.setClipData(android.content.ClipData.newRawUri("APK update", contentUri));
                       install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                      if (install.resolveActivity(manager) == null) {
+                      if (install.resolveActivity(getContext().getPackageManager()) == null) {
                           // Compatibility fallback for OEM package installers that expose
                           // only the generic APK viewer action.
                           install = new Intent(Intent.ACTION_VIEW);
@@ -345,7 +345,7 @@ jobs:
                           install.setClipData(android.content.ClipData.newRawUri("APK update", contentUri));
                           install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                       }
-                      if (install.resolveActivity(manager) == null) {
+                      if (install.resolveActivity(getContext().getPackageManager()) == null) {
                           throw new Exception("No Android package installer is available to open this APK.");
                       }
                       getContext().startActivity(install);
