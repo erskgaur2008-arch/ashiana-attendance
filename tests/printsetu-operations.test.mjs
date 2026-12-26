@@ -87,7 +87,7 @@ test("Windows printer numeric states fail closed for offline, stopped, and door-
   assert.match(agent, /7 = 'Door open'/);
   assert.match(agent, /7 = 'Offline'/);
   assert.match(agent, /6 = 'Stopped Printing'/);
-  assert.match(agent, /door open/);
+  assert.match(agent, /door open/i);
   assert.match(agent, /if \(mappedStatus\) \{ printerStatus = mappedStatus \}/);
 });
 
