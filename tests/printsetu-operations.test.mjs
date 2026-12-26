@@ -83,6 +83,17 @@ test("printer low-paper and low-toner conditions produce warning state", () => {
   assert.match(balancing, /\["READY", "PRINTING"\]/);
 });
 
+test("Windows printer numeric states fail closed for offline, stopped, and door-open conditions", () => {
+  assert.match(agent, /7 = 'Door open'/);
+  assert.match(agent, /7 = 'Offline'/);
+  assert.match(agent, /6 = 'Stopped Printing'/);
+  assert.match(agent, /door open/i);
+  assert.match(agent, /if\s*\(-not\s+\$mappedStatus\)\s*\{\s*\$mappedStatus\s*=\s*[\'"]Unknown[\'"]\s*\}\s*;\s*\$printerStatus\s*=\s*\$mappedStatus/);
+  assert.match(agent, /if\s*\(-not\s+\$mappedStatus\)\s*\{\s*\$mappedStatus\s*=\s*[\'"]Unknown[\'"]\s*\}/i);
+  assert.match(agent, /else\s*\{\s*\$printerStatus\s*=\s*[\'"]Unknown[\'"]\s*\}/i);
+  assert.ok(agent.includes("else { $printerStatus = 'Unknown' }; [pscustomobject]@{"), "printer telemetry output must remain inside the Get-Printer loop");
+});
+
 test("printer telemetry and load balancing exclude unhealthy printers", () => {
   assert.match(agent, /Get-Printer/);
   assert.match(agent, /Get-PrintJob/);
