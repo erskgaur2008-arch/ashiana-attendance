@@ -218,7 +218,8 @@
       }
     } catch (error) {
       console.error("[AppUpdater] APK installation failed:", error);
-      setStatus("Couldn't open the installer. Please try again.");
+      const reason = String(error?.message || error || "Unknown Android installer error").trim();
+      setStatus("Couldn't open the installer: " + reason.slice(0, 220));
       actionButton.textContent = "Retry Installation";
       actionButton.onclick = continueInstall;
     } finally {
