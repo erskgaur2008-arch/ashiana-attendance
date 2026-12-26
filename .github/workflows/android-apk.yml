@@ -330,9 +330,24 @@ jobs:
                       validateApk(apk, expectedSize, expectedSha256);
                       Uri contentUri = FileProvider.getUriForFile(getContext(),
                               getContext().getPackageName() + ".apk-updater.fileprovider", apk);
-                      Intent install = new Intent(Intent.ACTION_VIEW);
-                      install.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                      // Use Android's dedicated package-install action first. Some
+                      // Android/OEM installers do not resolve ACTION_VIEW for APK URIs.
+                      // ClipData makes the content URI grant explicit on newer Android releases.
+                      Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE);
+                      install.setData(contentUri);
+                      install.setClipData(android.content.ClipData.newRawUri("APK update", contentUri));
                       install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                      if (install.resolveActivity(getContext().getPackageManager()) == null) {
+                          // Compatibility fallback for OEM package installers that expose
+                          // only the generic APK viewer action.
+                          install = new Intent(Intent.ACTION_VIEW);
+                          install.setDataAndType(contentUri, "application/vnd.android.package-archive");
+                          install.setClipData(android.content.ClipData.newRawUri("APK update", contentUri));
+                          install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                      }
+                      if (install.resolveActivity(getContext().getPackageManager()) == null) {
+                          throw new Exception("No Android package installer is available to open this APK.");
+                      }
                       getContext().startActivity(install);
                       JSObject result = new JSObject();
                       result.put("launched", true);
