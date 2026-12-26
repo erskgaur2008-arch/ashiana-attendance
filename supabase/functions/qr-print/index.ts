@@ -657,7 +657,10 @@ Deno.serve(async (req) => {
       return send({ success: true, is_open: updated.data.is_open });
     }
     if (action === "counter-customer-history") {
-      const phone = String(input.phone || "").trim();
+      // Never pass user-controlled SQL-LIKE metacharacters to ilike. Search only
+      // a bounded digit sequence so '%' and '_' cannot broaden customer results.
+      const rawPhone = String(input.phone || "");
+      const phone = rawPhone.replace(/\\D/g, "").slice(0, 15);
       if (phone.length < 5) return send({ error: "Enter at least 5 digits of the phone number." }, 400);
       const { data, error } = await admin.from("qr_print_jobs")
         .select("id,customer_name,file_name,copies,paper,is_color,is_duplex,status,created_at,printed_at,token_no,phone")
