@@ -966,6 +966,7 @@ if(TOOL==="doc"||TOOL==="id"){
   const d=await call({action:"station-info",station_id:stationId||undefined});
   $("hsub").textContent="Ashiana Public School · "+d.name;
   resolvedStationId=String(d.id||stationId||"");stationServices=Array.isArray(d.services)?d.services:[];loyaltySettings=d.loyalty||{enabled:false,free_after:10};renderServiceOptions();renderLoyaltyOptions();
+  if(d.is_open===false){say("🔒 Yeh counter abhi band hai. Kripya thodi der baad try karein.","err");$("send").disabled=true;}
   drainOfflineQueue();
   if(d.settings){GS=d.settings;const o=$("ex").options[0],L={0:"Print hote hi",60:"1 ghanta",360:"6 ghante",1440:"24 ghante",10080:"7 din"}[GS.default_expire_minutes];if(L)o.textContent="Default (shop: "+L+")";}
  }catch(e){say(e.message||"Yeh print counter abhi available nahi hai.","err");$("send").disabled=true;}
@@ -1002,7 +1003,7 @@ async function submitOfflineRecord(record){
   else finalized=await call({action:"finalize",job_id:job.job_id});
   finalPricing=finalized.pricing||finalPricing;
  }
- return {tracking_token:job.tracking_token||record.tracking_token,file_name:item.name,pricing:finalPricing};
+ return {tracking_token:job.tracking_token||record.tracking_token,file_name:item.name,pricing:finalPricing,token_no:job.token_no||null};
 }
 async function sendOne(item,common){
  if(item.blob.size>MAX)throw Error("\""+item.name+"\" 15 MB se badi ho gayi. Kam pages chunein ya choti file bhejein.");
@@ -1034,13 +1035,26 @@ function showTrackingLinks(items,synced=false){
  if(queued.length){const q=document.createElement("p");q.textContent=queued.length+" request(s) are waiting for internet access.";box.append(q);}
  if(items.some(x=>x.pricing?.free_print_reward)){const reward=document.createElement("p");reward.textContent="A free basic print reward has been reserved for this request. Optional extra services remain chargeable.";box.append(reward);}
  const prices=items.map(x=>Number(x.pricing?.total_paise||0)).filter(x=>x>0);if(prices.length){const price=document.createElement("p");price.textContent="Server-confirmed extra-service charges: "+(prices.reduce((a,b)=>a+b,0)/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});box.append(price);}
- for(const item of items.filter(x=>!x.queued)){const a=document.createElement("a");const u=new URL(location.href);u.searchParams.set("track",item.tracking_token);a.href=u.toString();a.textContent="Track: "+item.file_name;a.style.cssText="display:block;margin:10px 0;font-weight:800;color:#075985;overflow-wrap:anywhere";a.target="_blank";a.rel="noopener";box.append(a);}out.append(box);
+ for(const item of items.filter(x=>!x.queued)){const a=document.createElement("a");const u=new URL(location.href);u.searchParams.set("track",item.tracking_token);a.href=u.toString();a.textContent=(item.token_no?"#"+item.token_no+" · ":"")+"Track: "+item.file_name;a.style.cssText="display:block;margin:10px 0;font-weight:800;color:#075985;overflow-wrap:anywhere";a.target="_blank";a.rel="noopener";box.append(a);}out.append(box);
+}
+function starsHtml(){
+ return '<div class="mut" style="margin-bottom:6px">Print kaisa raha? Rating dein:</div><div id="rateStars" style="font-size:26px;letter-spacing:4px;cursor:pointer">'+[1,2,3,4,5].map(n=>'<span data-n="'+n+'" style="opacity:.35">★</span>').join("")+'</div><div id="rateNote" class="mut" style="margin-top:6px"></div>';
+}
+function wireStars(panel){
+ const stars=panel.querySelectorAll("#rateStars span");
+ stars.forEach(s=>s.onclick=async()=>{
+  const n=Number(s.dataset.n);
+  stars.forEach(x=>x.style.opacity=Number(x.dataset.n)<=n?"1":".35");
+  try{await call({action:"submit-rating",tracking_token:trackingToken,rating:n});
+   const note=panel.querySelector("#rateNote");if(note)note.textContent="Dhanyavaad! Aapki rating save ho gayi.";
+  }catch(e){const note=panel.querySelector("#rateNote");if(note)note.textContent=e.message||"Rating save nahi ho payi.";}
+ });
 }
 async function startCustomerTracking(){
  document.querySelectorAll("main>.card,.tabs").forEach(el=>el.hidden=true);
- const card=document.createElement("section");card.className="card";card.innerHTML="<h2>Print Status</h2><p id=\"trackMessage\">Checking your print request…</p><div id=\"trackSteps\"></div><small id=\"trackCounter\" class=\"mut\"></small>";document.querySelector("main").prepend(card);
+ const card=document.createElement("section");card.className="card";card.innerHTML="<h2>Print Status</h2><p id=\"trackToken\" class=\"mut\" hidden></p><p id=\"trackMessage\">Checking your print request…</p><div id=\"trackSteps\"></div><small id=\"trackCounter\" class=\"mut\"></small><div id=\"trackRating\" style=\"margin-top:10px\"></div>";document.querySelector("main").prepend(card);
  const labels={UPLOADING:"Request being received",PENDING:"Waiting for printing",PRINTING:"Printing in progress",PRINTED:"Ready for collection",FAILED:"Needs counter assistance"};
- let timer=null,finished=false;const refresh=async()=>{try{const d=await call({action:"track-status",tracking_token:trackingToken});$("trackMessage").textContent=d.message;$("trackCounter").textContent="Collection counter: "+d.station_name;const steps=$("trackSteps");steps.replaceChildren();const order=["UPLOADING","PENDING","PRINTING","PRINTED"];for(const key of order){const row=document.createElement("div");row.style.cssText="padding:12px;margin:7px 0;border-radius:10px;background:"+(order.indexOf(d.status)>=order.indexOf(key)?"#e0f2fe":"#f1f5f9");row.textContent=(order.indexOf(d.status)>=order.indexOf(key)?"✓ ":"○ ")+labels[key];steps.append(row);}if(d.status==="FAILED"){const fail=document.createElement("p");fail.textContent="Please contact the counter for help.";steps.append(fail);}if(d.status==="PRINTED"){finished=true;if(timer)clearInterval(timer);}}catch(e){$("trackMessage").textContent=e.message||"Could not load print status.";}};
+ let timer=null,finished=false,ratingShown=false;const refresh=async()=>{try{const d=await call({action:"track-status",tracking_token:trackingToken});$("trackMessage").textContent=d.message;$("trackCounter").textContent="Collection counter: "+d.station_name;if(d.token_no){$("trackToken").hidden=false;$("trackToken").textContent="🎫 Aapka token number: "+d.token_no;}const steps=$("trackSteps");steps.replaceChildren();const order=["UPLOADING","PENDING","PRINTING","PRINTED"];for(const key of order){const row=document.createElement("div");row.style.cssText="padding:12px;margin:7px 0;border-radius:10px;background:"+(order.indexOf(d.status)>=order.indexOf(key)?"#e0f2fe":"#f1f5f9");row.textContent=(order.indexOf(d.status)>=order.indexOf(key)?"✓ ":"○ ")+labels[key];steps.append(row);}if(d.status==="FAILED"){const fail=document.createElement("p");fail.textContent="Please contact the counter for help.";steps.append(fail);}if(d.status==="PRINTED"){finished=true;if(timer)clearInterval(timer);if(d.rating==null&&!ratingShown){ratingShown=true;const box=$("trackRating");box.innerHTML=starsHtml();wireStars(box);}}}catch(e){$("trackMessage").textContent=e.message||"Could not load print status.";}};
  await refresh();if(!finished)timer=setInterval(refresh,7000);
 }
 $("send").onclick=async()=>{
