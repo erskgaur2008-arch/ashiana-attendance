@@ -62,7 +62,7 @@ async function printerTelemetry(printers) {
       const status = String(row.printer_status || "").toLowerCase();
       const detail = String(row.detected_error || "").toLowerCase();
       const offline = row.work_offline === true || status.includes("offline") || detail.includes("offline");
-      const failed = /error|paused|stopped|out of paper|out of toner|paper jam|service requested|output bin full/.test(status + " " + detail);
+      const failed = /error|paused|stopped|out of paper|out of toner|paper jam|door open|service requested|output bin full/.test(status + " " + detail);
       const warning = /low paper|low toner|toner low|paper low/.test(status + " " + detail);
       const queue = Math.max(0, Number(row.queue_length) || 0);
       return {
