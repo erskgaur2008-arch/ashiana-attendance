@@ -236,7 +236,31 @@
     }
     @media print{header{position:static;box-shadow:none}.feature,.portal-card,.public-card,.gallery-event,.apk-card,.download,.about-panel{break-inside:avoid}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
-  </style>
+  
+    /* Ashiana 3D enhancement */
+    :root{--depth-shadow:0 22px 48px rgba(3,35,62,.18)}
+    body{perspective:1400px}
+    .hero{isolation:isolate}
+    .hero:before{transform:rotate(-12deg) translateZ(-30px);box-shadow:0 0 0 22px rgba(255,255,255,.025),0 0 0 52px rgba(255,255,255,.018)}
+    .hero:after{transform:rotate(18deg) translateZ(-15px)}
+    .hero-grid{perspective:1200px}
+    .hero-card.portal-preview{transform:rotateY(-7deg) rotateX(3deg) translateZ(18px);transform-style:preserve-3d;box-shadow:0 30px 70px rgba(2,25,48,.34),inset 0 1px 0 rgba(255,255,255,.9);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease}
+    .hero-card.portal-preview:hover{transform:rotateY(-2deg) rotateX(1deg) translateY(-7px) translateZ(28px);box-shadow:0 38px 82px rgba(2,25,48,.4),inset 0 1px 0 rgba(255,255,255,.9)}
+    .feature,.portal-card,.public-card,.gallery-event,.apk-card,.admission-card,.about-panel{transform-style:preserve-3d;backface-visibility:hidden;box-shadow:0 8px 0 rgba(8,58,91,.035),0 14px 28px rgba(15,45,70,.07);transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,border-color .22s ease}
+    .feature:hover,.portal-card:hover,.public-card:hover,.gallery-event:hover,.apk-card:hover,.admission-card:hover{transform:perspective(900px) translateY(-7px) rotateX(2deg) rotateY(-1deg);box-shadow:0 12px 0 rgba(8,58,91,.035),0 24px 42px rgba(8,74,116,.14)}
+    .feature .ico,.preview-tiles>div,.portal-card .tag{transform:translateZ(12px)}
+    .portal-card{border-radius:20px}
+    .download{position:relative;overflow:hidden;transform:translateZ(0);box-shadow:0 18px 0 rgba(5,62,99,.08),0 28px 54px rgba(5,62,99,.2)}
+    .download:after{content:"";position:absolute;width:240px;height:240px;border:1px solid rgba(255,255,255,.2);border-radius:50%;right:-70px;top:-130px;box-shadow:0 0 0 22px rgba(255,255,255,.035),0 0 0 48px rgba(255,255,255,.025);pointer-events:none}
+    .navcta,.btn,.portal-login-cta,.apk-card a{box-shadow:0 5px 0 rgba(3,47,76,.12),0 10px 18px rgba(3,47,76,.12)}
+    .navcta:active,.btn:active,.portal-login-cta:active,.apk-card a:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(3,47,76,.12)}
+    .topline{background:linear-gradient(100deg,#042e4c,#07517b 55%,#053e63)}
+    header{background:rgba(250,253,255,.91);box-shadow:0 8px 28px rgba(5,62,99,.09)}
+    .brand img{box-shadow:0 5px 0 rgba(8,58,91,.07),0 10px 20px rgba(5,62,99,.12)}
+    @media(max-width:860px){.hero-card.portal-preview{transform:none}.hero-card.portal-preview:hover{transform:translateY(-3px)}}
+    @media(max-width:600px){body{perspective:none}.feature,.portal-card,.public-card,.gallery-event,.apk-card,.admission-card{box-shadow:0 5px 0 rgba(8,58,91,.035),0 10px 20px rgba(15,45,70,.06)}}
+    @media(hover:none),(prefers-reduced-motion:reduce){.hero-card.portal-preview{transform:none}.feature:hover,.portal-card:hover,.public-card:hover,.gallery-event:hover,.apk-card:hover,.admission-card:hover{transform:none}}
+</style>
 <style>
 .public-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .public-grid:has(> .public-card:only-child){grid-template-columns:minmax(0,580px)}
@@ -463,5 +487,26 @@
     (function(){var button=document.getElementById('menu');var nav=document.getElementById('navlinks');var admissionButton=document.getElementById('admission-toggle');var admissionMenu=admissionButton.closest('.admission-menu');button.addEventListener('click',function(){var open=nav.classList.toggle('open');button.setAttribute('aria-expanded',String(open));});admissionButton.addEventListener('click',function(){var open=admissionMenu.classList.toggle('open');admissionButton.setAttribute('aria-expanded',String(open));});nav.addEventListener('click',function(event){if(event.target.closest('.admission-submenu a')){admissionMenu.classList.remove('open');admissionButton.setAttribute('aria-expanded','false');}if(event.target.closest('a')){nav.classList.remove('open');button.setAttribute('aria-expanded','false');}});document.addEventListener('click',function(event){if(!admissionMenu.contains(event.target)){admissionMenu.classList.remove('open');admissionButton.setAttribute('aria-expanded','false');}});document.getElementById('year').textContent=String(new Date().getFullYear());})();
   </script>
   <script type="module" src="../public-content-realtime.js?v=1"></script>
+
+  <script>
+  /* Lightweight pointer-driven 3D tilt; disabled for touch and reduced-motion users. */
+  (function(){
+    if(!window.matchMedia('(hover:hover) and (pointer:fine)').matches ||
+       window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const targets=document.querySelectorAll('.hero-card.portal-preview,.feature,.portal-card,.public-card,.gallery-event,.apk-card,.admission-card');
+    targets.forEach(el=>{
+      el.addEventListener('pointermove',event=>{
+        const r=el.getBoundingClientRect();
+        const x=(event.clientX-r.left)/r.width-.5;
+        const y=(event.clientY-r.top)/r.height-.5;
+        const lift=el.matches('.hero-card')?7:5;
+        el.style.transform='perspective(1000px) translateY(-'+lift+'px) rotateX('+(-y*5)+'deg) rotateY('+(x*6)+'deg)';
+      });
+      el.addEventListener('pointerleave',()=>{
+        el.style.transform='';
+      });
+    });
+  })();
+  </script>
 </body>
 </html>
