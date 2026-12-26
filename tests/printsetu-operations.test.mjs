@@ -141,3 +141,11 @@ test("counter document-print iframe is constrained to the available mobile width
   assert.match(counter, /#frame-docprint\{display:block;width:100%;max-width:100%;min-width:0/);
   assert.match(counter, /@media\(max-width:600px\)/);
 });
+
+test("counter customer-history search strips LIKE wildcards and bounds phone digits", () => {
+  assert.match(edge, /const rawPhone = String\(input\.phone \|\| ""\);/);
+  assert.match(edge, /rawPhone\.replace\(\/\\D\/g, ""\)\.slice\(0, 15\)/);
+  assert.match(edge, /if \(phone\.length < 5\)/);
+  assert.match(edge, /ilike\("phone", "%" \+ phone \+ "%"/);
+  assert.doesNotMatch(edge, /ilike\("phone", "%" \+ rawPhone/);
+});
