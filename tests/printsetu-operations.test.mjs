@@ -189,3 +189,16 @@ test("driver-reported WARNING telemetry is accepted by schema but excluded from 
   assert.match(balancing, /\["READY", "PRINTING"\]/);
   assert.doesNotMatch(balancing, /\["READY", "PRINTING", "WARNING"\]/);
 });
+
+test("document templates tool is wired into the customer portal and counter dashboard", () => {
+  const templates = readFileSync("document-templates.js", "utf8");
+  assert.match(templates, /window\.DocumentTemplates\s*=\s*\{\s*mount:\s*mount\s*\}/);
+  assert.match(templates, /resume:\s*\{/);
+  assert.match(templates, /affidavit:\s*\{/);
+  assert.match(templates, /bonafide:\s*\{/);
+  assert.match(customer, /id="tabTpl"/);
+  assert.match(customer, /document-templates\.js/);
+  assert.match(customer, /window\.DocumentTemplates\.mount/);
+  assert.match(counter, /data-view="templates"/);
+  assert.match(counter, /print\.html\?tool=tpl/);
+});

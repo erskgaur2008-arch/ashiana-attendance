@@ -44,6 +44,7 @@ body.tool{background:transparent}body.tool .card{box-shadow:none;border:0;paddin
 .hide{display:none!important}
 body.tool header,body.tool #intro,body.tool .tabs,body.tool #nmBox,body.tool #cpWrap,body.tool #exRow,body.tool #clRow,body.tool #ntBox,body.tool #send,body.tool main>p.mut{display:none!important}
 body.tool #toolActs{display:grid!important;gap:8px;margin-top:12px}body.tool main{padding-top:6px}
+body.tool.tplform #toolActs{display:none!important}
 body.tool #pp,body.tool #paperWrap{display:block}
 .file .acts{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .file .acts .cropbtn{color:var(--g);border:1px solid var(--bd);border-radius:8px;padding:2px 9px;background:#fff}
@@ -114,7 +115,7 @@ input,select,textarea{display:block;width:100%;max-width:100%;min-width:0;font-s
 <header><b>🖨️ PrintSetu</b><span id="hsub">Ashiana Public School · Office print service</span></header>
 <main>
   <div class="card mut" id="intro">File chunein, details bharein aur bhej dein. Office se print ke baad apna naam batakar le lein.</div>
-  <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button><button type="button" class="tab" id="tabPp">🧑 Passport photo</button></div>
+  <div class="tabs"><button type="button" class="tab on" id="tabDoc">📄 Document / Photo</button><button type="button" class="tab" id="tabId">🪪 ID card</button><button type="button" class="tab" id="tabPp">🧑 Passport photo</button><button type="button" class="tab" id="tabTpl">📝 Templates</button></div>
   <div class="card">
     <div id="docMode">
       <label class="drop" id="drop" for="file">📄 File chunne ke liye tap karein<br><span class="mut">PDF, photo, Word, PowerPoint, text · max 15 MB</span></label>
@@ -133,6 +134,7 @@ input,select,textarea{display:block;width:100%;max-width:100%;min-width:0;font-s
       <div id="pvbox" role="status"></div>
     </div>
     <div id="ppMode" class="hide"><div id="ppRoot"></div></div>
+    <div id="tplMode" class="hide"><div id="tplRoot"></div></div>
     <div id="idMode" class="hide">
       <div class="mut">ID card ki photo chunein. Card tedha ya table par rakha ho to bhi apne aap pehchan kar seedha aur crop hokar A4 page par asli size (85.6 × 54 mm) mein aayega.</div>
       <div class="slot"><div class="top"><b>Aage ka hissa (Front) *</b><span class="acts"><button type="button" id="cropF">✂ Crop</button><button type="button" id="rotF">↻ Ghumayein</button></span></div><input type="file" id="fF" accept="image/jpeg,image/png,image/webp"><div class="fine"><span class="mut">Seedha karein:</span><button type="button" id="lessF" aria-label="1 degree left">−1°</button><b id="angleF">0°</b><button type="button" id="moreF" aria-label="1 degree right">+1°</button><button type="button" id="resetF">Reset</button></div></div>
@@ -880,10 +882,12 @@ $("cropF").onclick=()=>cropSlot("front");$("cropB").onclick=()=>cropSlot("back")
 /* ---------- mode switch ---------- */
 function setMode(m){
  mode=m;
- $("docMode").classList.toggle("hide",m!=="doc");$("idMode").classList.toggle("hide",m!=="id");$("ppMode").classList.toggle("hide",m!=="pp");
- $("tabDoc").classList.toggle("on",m==="doc");$("tabId").classList.toggle("on",m==="id");$("tabPp").classList.toggle("on",m==="pp");
- $("commonBox").classList.toggle("hide",m==="pp");
+ $("docMode").classList.toggle("hide",m!=="doc");$("idMode").classList.toggle("hide",m!=="id");$("ppMode").classList.toggle("hide",m!=="pp");$("tplMode").classList.toggle("hide",m!=="tpl");
+ $("tabDoc").classList.toggle("on",m==="doc");$("tabId").classList.toggle("on",m==="id");$("tabPp").classList.toggle("on",m==="pp");$("tabTpl")?.classList.toggle("on",m==="tpl");
+ $("commonBox").classList.toggle("hide",m==="pp"||m==="tpl");
  if(m==="pp")initPp();
+ if(m==="tpl")initTpl();
+ document.body.classList.toggle("tplform",m==="tpl"&&TOOL==="tpl");
  $("paperWrap").classList.toggle("hide",m==="id");
  $("out").replaceChildren();
  if(m==="id")renderId();
@@ -891,6 +895,7 @@ function setMode(m){
 $("tabDoc").onclick=()=>setMode("doc");
 $("tabId").onclick=()=>setMode("id");
 $("tabPp").onclick=()=>setMode("pp");
+$("tabTpl")?.addEventListener("click",()=>setMode("tpl"));
 let ppReady=false;
 function initPp(){
  if(ppReady)return;ppReady=true;
@@ -899,6 +904,15 @@ function initPp(){
   say("Passport photo PDF taiyar hai. Apna naam likhkar \"Print ke liye bhejein\" dabayein.","ok");
   $("nm").focus();
  }})).catch(e=>{ppReady=false;say(e.message,"err");});
+}
+let tplReady=false;
+function initTpl(){
+ if(tplReady)return;tplReady=true;
+ loadScript("./document-templates.js").then(()=>window.DocumentTemplates.mount($("tplRoot"),{mode:"customer",exportName:exName,onUse(file){
+  files=[file];setMode("doc");draw();
+  say("Document taiyar hai. Apna naam likhkar \"Print ke liye bhejein\" dabayein.","ok");
+  $("nm").focus();
+ }})).catch(e=>{tplReady=false;say(e.message,"err");});
 }
 
 /* ---------- server calls & send ---------- */
@@ -951,11 +965,12 @@ function clearDocumentFiles(){
 }
 function clearToolWorkingData(){if(TOOL==="id")clearIdCardPhotos();else clearDocumentFiles();}
 function toolRun(btn,fn){return async()=>{const t=btn.textContent;btn.disabled=true;btn.textContent="Ban raha hai…";try{await fn(await toolPdf());}catch(e){say(e.message||"Kuch galat ho gaya.","err");}finally{btn.disabled=false;btn.textContent=t;}};}
-if(TOOL==="doc"||TOOL==="id"){
- document.body.classList.add("tool");setMode(TOOL);
- $("tClear").onclick=()=>{clearToolWorkingData();say("✅ Saaf ho gaya. Naya kaam shuru karein.","ok");};
- $("tPdf").onclick=toolRun($("tPdf"),async b=>{const name=exName((TOOL==="id"?"ID-card":"Document")+".pdf");const native=(()=>{try{return parent?.AshianaNative?.isAndroid?.()?parent.AshianaNative:null;}catch(_){return null;}})();if(native)await native.saveBlob(b,name,"application/pdf");else{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}});
- $("tPrint").onclick=toolRun($("tPrint"),async b=>{const name=exName((TOOL==="id"?"ID-card":"Document")+"-print.pdf");const native=(()=>{try{return parent?.AshianaNative?.isAndroid?.()?parent.AshianaNative:null;}catch(_){return null;}})();if(native){await native.saveBlob(b,name,"application/pdf");clearToolWorkingData();say("✅ Print file save ho gayi. Naya kaam shuru kar sakte hain.","ok");return;}const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";const objectUrl=URL.createObjectURL(b);fr.src=objectUrl;document.body.append(fr);fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();fr.contentWindow.addEventListener("afterprint",()=>{clearToolWorkingData();say("✅ Print complete. Naya kaam shuru kar sakte hain.","ok");},{once:true});}catch(_){window.open(fr.src,"_blank");}setTimeout(()=>{fr.remove();URL.revokeObjectURL(objectUrl);},60000);};});
+if(TOOL==="doc"||TOOL==="id"||TOOL==="tpl"){
+ document.body.classList.add("tool");setMode(TOOL==="tpl"?"tpl":TOOL);
+ const toolLabel=()=>TOOL==="id"?"ID-card":"Document";
+ $("tClear").onclick=()=>{clearToolWorkingData();if(TOOL==="tpl"){tplReady=false;setMode("tpl");}say("✅ Saaf ho gaya. Naya kaam shuru karein.","ok");};
+ $("tPdf").onclick=toolRun($("tPdf"),async b=>{const name=exName(toolLabel()+".pdf");const native=(()=>{try{return parent?.AshianaNative?.isAndroid?.()?parent.AshianaNative:null;}catch(_){return null;}})();if(native)await native.saveBlob(b,name,"application/pdf");else{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}});
+ $("tPrint").onclick=toolRun($("tPrint"),async b=>{const name=exName(toolLabel()+"-print.pdf");const native=(()=>{try{return parent?.AshianaNative?.isAndroid?.()?parent.AshianaNative:null;}catch(_){return null;}})();if(native){await native.saveBlob(b,name,"application/pdf");clearToolWorkingData();say("✅ Print file save ho gayi. Naya kaam shuru kar sakte hain.","ok");return;}const fr=document.createElement("iframe");fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";const objectUrl=URL.createObjectURL(b);fr.src=objectUrl;document.body.append(fr);fr.onload=()=>{try{fr.contentWindow.focus();fr.contentWindow.print();fr.contentWindow.addEventListener("afterprint",()=>{clearToolWorkingData();say("✅ Print complete. Naya kaam shuru kar sakte hain.","ok");},{once:true});}catch(_){window.open(fr.src,"_blank");}setTimeout(()=>{fr.remove();URL.revokeObjectURL(objectUrl);},60000);};});
  const tell=()=>{try{parent.postMessage({printTool:TOOL,h:document.documentElement.scrollHeight},location.origin);}catch(_){}};
  new ResizeObserver(tell).observe(document.body);tell();
 }
