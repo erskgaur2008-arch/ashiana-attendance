@@ -85,6 +85,7 @@ jobs:
           cp classes-subjects.js mobile/www/
           cp academic-session-rollover.js mobile/www/
           cp admission-leads.js mobile/www/
+          cp admission-content-manager.js mobile/www/
           cp website-management.js mobile/www/
           cp ios-pwa.css mobile/www/
           cp manifest.webmanifest mobile/www/
@@ -166,6 +167,7 @@ jobs:
           test -s mobile/www/classes-subjects.js
           test -s mobile/www/academic-session-rollover.js
           test -s mobile/www/admission-leads.js
+          test -s mobile/www/admission-content-manager.js
           test -s mobile/www/website-management.js
       - name: Install dependencies
         shell: bash
