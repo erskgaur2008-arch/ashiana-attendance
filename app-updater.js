@@ -192,7 +192,15 @@
     } catch (error) {
       console.error("[AppUpdater] APK download/install failed:", error);
       hideProgress();
-      setStatus("Download failed. Please tap Retry Download.");
+      const reason = String(error?.message || error || "").trim();
+      const network = /network|timeout|timed out|unable to resolve host|failed to connect|ENOTFOUND|ECONNRESET|ERR_INTERNET_DISCONNECTED/i.test(reason);
+      setStatus(
+        (network
+          ? "Download failed — internet connection drop ho gaya lagta hai. Wi-Fi ya stronger network try karke dobara download karein."
+          : reason
+            ? "Download failed: " + reason.slice(0, 220)
+            : "Download failed. Please tap Retry Download.")
+      );
       actionButton.textContent = "Retry Download";
       actionButton.onclick = downloadAndInstall;
     } finally {
