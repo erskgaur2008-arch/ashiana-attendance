@@ -1,0 +1,76 @@
+name: Cleanup stale branches
+
+# One-time (reusable) manual cleanup: deletes the branches listed in
+# scripts/stale-branches-2026-12-29.txt. Trigger this by hand from the
+# GitHub Actions tab ("Run workflow") — works fine from a phone browser.
+# Type DELETE in the confirm box, or nothing gets deleted (dry run).
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DELETE in caps to actually delete the branches. Anything else = dry run (list only, nothing deleted).'
+        required: true
+        default: 'no'
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Delete stale branches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          FILE="scripts/stale-branches-2026-12-29.txt"
+          if [ ! -f "$FILE" ]; then
+            echo "Branch list file $FILE not found."
+            exit 1
+          fi
+
+          DRY_RUN=true
+          if [ "${{ github.event.inputs.confirm }}" = "DELETE" ]; then
+            DRY_RUN=false
+          fi
+
+          deleted=0
+          skipped=0
+          missing=0
+
+          while IFS= read -r branch; do
+            # skip blank lines
+            [ -z "$branch" ] && continue
+            # never touch main or the branch running this workflow
+            if [ "$branch" = "main" ] || [ "$branch" = "${{ github.ref_name }}" ]; then
+              echo "SKIP (protected): $branch"
+              skipped=$((skipped+1))
+              continue
+            fi
+
+            if ! git ls-remote --exit-code --heads origin "$branch" > /dev/null 2>&1; then
+              echo "MISSING (already gone): $branch"
+              missing=$((missing+1))
+              continue
+            fi
+
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "WOULD DELETE: $branch"
+            else
+              echo "DELETING: $branch"
+              git push origin --delete "$branch" || echo "  (failed to delete $branch, continuing)"
+              deleted=$((deleted+1))
+            fi
+          done < "$FILE"
+
+          echo ""
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "DRY RUN complete — no branches were deleted. Re-run with confirm=DELETE to actually delete."
+          else
+            echo "Done. Deleted: $deleted, skipped(protected): $skipped, already missing: $missing"
+          fi
